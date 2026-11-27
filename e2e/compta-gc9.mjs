@@ -19,6 +19,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import pg from "pg";
+import { allerA, attendreElement, declencherAction, recharger } from "./attente.mjs";
 
 const B = process.env.E2E_BASE_URL ?? "http://localhost:3100";
 const DB = process.env.E2E_DATABASE_URL ?? "postgresql://postgres:pw@localhost:55497/e2e";
@@ -48,19 +49,13 @@ async function contexte(email) {
   }
   return ctx;
 }
-const calme = (p) => p.waitForLoadState("networkidle", { timeout: 4000 }).catch(() => {});
 async function ouvrir(email, chemin, taille) {
   const ctx = await contexte(email);
   const p = await ctx.newPage();
   if (taille) await p.setViewportSize(taille);
   p.on("pageerror", (e) => erreursJs.push(`${email} : ${e.message}`));
-  await p.goto(`${B}${chemin}`);
-  await calme(p);
+  await allerA(p, `${B}${chemin}`);
   return p;
-}
-async function recharger(p) {
-  await p.reload();
-  await calme(p);
 }
 const RFCRH = "compta-rfcrh@simassurances.test";
 const DIRECTION = "compta-direction@simassurances.test";
@@ -85,11 +80,7 @@ async function rejouer(email, req, modifier = null) {
   return rep.text();
 }
 async function cliquerEtCapturer(page, locator) {
-  const [req] = await Promise.all([page.waitForRequest((r) => r.method() === "POST" && !!r.headers()["next-action"]), locator.click()]);
-  await page.waitForResponse((r) => r.request() === req).catch(() => {});
-  await calme(page);
-  await page.waitForTimeout(700);
-  return req;
+  return declencherAction(page, () => locator.click());
 }
 const carte = async (p, nature, cle) => nombre(await p.locator(`[data-carte-solde="${nature}"] [data-montant="${cle}"]`).innerText());
 /** Payé de chaque ligne en base (règlements + compensations), et lignes payées au-delà de leur dû. */
@@ -384,15 +375,14 @@ if (partie("9g")) {
   const fiche = await ouvrir(RFCRH, `/compta/partenaires/${idCab}?nature=COMMISSION`);
   const ficheCommission = { du: await carte(fiche, "COMMISSION", "du"), paye: await carte(fiche, "COMMISSION", "paye"), avance: await carte(fiche, "COMMISSION", "avance") };
   await Promise.all([fiche.waitForURL(/\/releve/), fiche.locator("[data-lien-releve]").click()]);
-  await calme(fiche);
+  await attendreElement(fiche);
   const r = fiche;
   verifier("9g. depuis la fiche : le relevé de commission, avec la mention de référence", /nature=COMMISSION/.test(r.url()) && (await r.locator("[data-reference-compta]").innerText()).includes(R1));
   verifier("9g. mêmes chiffres que la fiche (dû, payé, avance)", (await total(r, "du")) === ficheCommission.du && (await total(r, "paye")) === ficheCommission.paye && (await total(r, "avance")) === ficheCommission.avance, JSON.stringify(ficheCommission));
   const types = async (p) => (await p.locator("[data-releve-mouvements] [data-mouvement]").evaluateAll((els) => els.map((e) => e.getAttribute("data-mouvement")))).join(",");
   verifier("9g. commission du cabinet : deux imputations et leurs deux annulations ; leur somme est le payé (0)", (await types(r)) === "COMPENSATION,COMPENSATION,ANNULATION,ANNULATION" && (await sommeMouvements(r)) === (await total(r, "paye")) && (await total(r, "paye")) === 0, await types(r));
   const payeSql = Number((await un(`SELECT coalesce(sum(montant),0)::float AS s FROM "CptReglementPartenaire" g WHERE "partenaireId" = $1 AND nature = 'HONORAIRES' AND NOT EXISTS (SELECT 1 FROM "CptAnnulationRemuneration" x WHERE x."reglementId" = g.id)`, [idCab])).s);
-  await r.goto(`${B}/compta/partenaires/${idCab}/releve?nature=HONORAIRES`);
-  await calme(r);
+  await allerA(r, `${B}/compta/partenaires/${idCab}/releve?nature=HONORAIRES`);
   verifier("9g. par défaut : le trimestre civil en cours", (await r.locator("[data-libelle-periode]").innerText()).trim() === libelleTrimestre, libelleTrimestre);
   const periodeCab = { ouverture: await soldePeriode(r, "ouverture"), du: await soldePeriode(r, "du-periode"), verse: await soldePeriode(r, "verse-periode"), cloture: await soldePeriode(r, "cloture") };
   verifier("9g. solde d'ouverture juste (recalcul SQL : 5 000), clôture = ouverture + dû − versements = 0", periodeCab.ouverture === (await ouvertureSql(idCab, "HONORAIRES")) && periodeCab.ouverture === 5000 && periodeCab.cloture === periodeCab.ouverture + periodeCab.du - periodeCab.verse && periodeCab.cloture === 0, JSON.stringify(periodeCab));
@@ -406,7 +396,7 @@ if (partie("9g")) {
   const lignesTrimestre = Number((await un(`SELECT count(*)::int AS n FROM "CptLigneRemuneration" l JOIN "CptEcheance" e ON e.id = l."echeanceId" WHERE l."partenaireBeneficiaireId" = $1 AND e."datePrevue" BETWEEN $2 AND $3`, [idTer, debut, fin])).n);
   verifier("9g. T6 ter, trimestre en cours : ses échéances seulement, ouverture recoupée en SQL", (await tTrimestre.locator("[data-releve-ligne]").count()) === lignesTrimestre && lignesTrimestre > 0 && lignesTrimestre < 12 && (await soldePeriode(tTrimestre, "ouverture")) === (await ouvertureSql(idTer, "COMMISSION")), `${lignesTrimestre} échéances`);
   await Promise.all([tTrimestre.waitForURL(/periode=tout/), tTrimestre.locator("[data-tout-historique]").click()]);
-  await calme(tTrimestre);
+  await attendreElement(tTrimestre);
   verifier("9g. « Tout l'historique » : ouverture 0, clôture = reste dû à ce jour", (await soldePeriode(tTrimestre, "ouverture")) === 0 && (await soldePeriode(tTrimestre, "cloture")) === (await total(tTrimestre, "reste-du")));
   await tTrimestre.close();
   const t = await ouvrir(DIRECTION, `/compta/partenaires/${idTer}/releve?nature=COMMISSION&periode=tout`);

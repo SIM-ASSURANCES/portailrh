@@ -10,6 +10,7 @@
 //  7. mobile 390 px sans défilement horizontal, aucune erreur JavaScript.
 import { chromium } from "playwright";
 import pg from "pg";
+import { attendreElement, declencherAction } from "./attente.mjs";
 
 const B = process.env.E2E_BASE_URL ?? "http://localhost:3100";
 const DB = process.env.E2E_DATABASE_URL ?? "postgresql://postgres:pw@localhost:55497/e2e";
@@ -46,8 +47,7 @@ async function ouvrir(email, parametres = "") {
   p.on("pageerror", (e) => erreursJs.push(`${email} : ${e.message}`));
   await p.goto(`${B}/compta/referentiels?onglet=odoo${parametres}`);
   await p.waitForSelector("h1");
-  await p.waitForSelector('[data-referentiel="odoo"]');
-  await p.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+  await attendreElement(p, '[data-referentiel="odoo"]');
   return p;
 }
 
@@ -62,10 +62,7 @@ const mots = async (entite, id) => (await db.query(`SELECT mot FROM "CptMot" WHE
 async function enregistrer(p, id, valeurs) {
   const l = ligne(p, id);
   for (const [nom, valeur] of Object.entries(valeurs)) await l.locator(`[name="${nom}"]`).fill(valeur);
-  const [requete] = await Promise.all([p.waitForRequest((r) => r.method() === "POST" && !!r.headers()["next-action"]), l.locator('button[type="submit"]').click()]);
-  await p.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
-  await p.waitForTimeout(500);
-  return requete;
+  return declencherAction(p, () => l.locator('button[type="submit"]').click());
 }
 
 // ---------- Fiches d'essai (SQL) ----------
@@ -216,8 +213,7 @@ await pm.fill('input[name="email"]', RFCRH);
 await pm.fill('input[name="password"]', "password123");
 await Promise.all([pm.waitForURL((u) => !u.pathname.startsWith("/login")), pm.click('button[type="submit"]')]);
 await pm.goto(`${B}/compta/referentiels?onglet=odoo`);
-await pm.waitForSelector('[data-referentiel="odoo"]');
-await pm.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+await attendreElement(pm, '[data-referentiel="odoo"]');
 const larg = await pm.evaluate(() => ({ doc: document.documentElement.scrollWidth, vue: window.innerWidth }));
 verifier("7. mobile 390 px : onglet Odoo sans défilement horizontal", larg.doc <= larg.vue, JSON.stringify(larg));
 await mobile.close();

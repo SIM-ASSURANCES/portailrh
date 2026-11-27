@@ -45,6 +45,12 @@ cela enrôle une signature de test pour tous les comptes et crée un déclencheu
 `next build` doit avoir été lancé avant `base-jetable.sh`. Le script écrit seulement dans la base jetable
 (`E2E_DATABASE_URL`, par défaut `postgresql://postgres:pw@localhost:55497/e2e`).
 
+## Attentes (jamais « networkidle », jamais de délai fixe)
+
+Le flux temps réel du portail garde une requête ouverte : le réseau n'est jamais au repos. `e2e/attente.mjs` est la seule façon d'attendre dans
+les scripts Gestion Compta, Congés et FeedbackApp : `allerA` / `recharger` / `attendreElement` (élément précis, hydraté par React), `declencherAction`
+(action serveur appliquée à l'écran) et `attendreQue` (condition précise, à l'écran ou en base). Tout nouveau script s'en sert.
+
 ## Fiabilisation du pointage (2026-10-14)
 
 ```bash

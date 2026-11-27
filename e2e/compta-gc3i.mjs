@@ -9,6 +9,7 @@
 //  6. refus : route de dépôt refusée à la Direction ; formulaire absent sans `cpt.parametrer` ; mobile 390 px ; aucune erreur JS.
 import { chromium } from "playwright";
 import pg from "pg";
+import { attendreElement, declencherAction } from "./attente.mjs";
 
 const B = process.env.E2E_BASE_URL ?? "http://localhost:3100";
 const DB = process.env.E2E_DATABASE_URL ?? "postgresql://postgres:pw@localhost:55497/e2e";
@@ -41,8 +42,7 @@ async function ouvrir(email, chemin = "/compta/parametres") {
   const p = await ctx.newPage();
   p.on("pageerror", (e) => erreursJs.push(`${email} : ${e.message}`));
   await p.goto(`${B}${chemin}`);
-  await p.waitForSelector("h1");
-  await p.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+  await attendreElement(p);
   return p;
 }
 
@@ -114,8 +114,7 @@ await ligneNouveau.locator("[data-format-defaut]").click();
 await p.locator('[data-format-nom="Bordereau Courtier A"]').getByText("Par défaut", { exact: true }).waitFor({ timeout: 15000 });
 verifier("5. « Définir par défaut » : le nouveau format l'est, l'ancien ne l'est plus (un seul)", (await compter(`SELECT count(*)::int AS n FROM "CptFormatImport" WHERE type = 'PRODUCTION' AND "parDefaut"`)) === 1 && (await compter(`SELECT count(*)::int AS n FROM "CptFormatImport" WHERE nom = 'Bordereau Courtier A' AND "parDefaut"`)) === 1);
 verifier("5. audit « format_par_defaut » écrit", (await compter(`SELECT count(*)::int AS n FROM "CptAudit" WHERE action = 'format_par_defaut'`)) === 1);
-await ligneNouveau.locator("[data-format-bascule]").click();
-await p.waitForTimeout(1000);
+await declencherAction(p, () => ligneNouveau.locator("[data-format-bascule]").click());
 verifier("5. le format par défaut ne se désactive pas (reste actif)", (await compter(`SELECT count(*)::int AS n FROM "CptFormatImport" WHERE nom = 'Bordereau Courtier A' AND actif`)) === 1);
 await p.locator('[data-format-nom="Bordereau de production standard"] [data-format-bascule]').click();
 await p.locator('[data-format-nom="Bordereau de production standard"]').getByText("Inactif").waitFor({ timeout: 15000 });
@@ -145,8 +144,7 @@ await connexion.fill('input[name="email"]', RFCRH);
 await connexion.fill('input[name="password"]', "password123");
 await Promise.all([connexion.waitForURL((u) => !u.pathname.startsWith("/login")), connexion.click('button[type="submit"]')]);
 await connexion.goto(`${B}/compta/parametres`);
-await connexion.waitForSelector("h1");
-await connexion.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+await attendreElement(connexion);
 const debord = await connexion.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 verifier("6. mobile 390 px : aucun défilement horizontal de la page", debord <= 1, `débordement ${debord} px`);
 await ctxMobile.close();

@@ -5,6 +5,7 @@
 // E2E_SERVER_LOG=<fichier> : journal du serveur, contrôlé à la fin (aucune empreinte, aucune mention de la table).
 import { chromium } from "playwright";
 import pg from "pg";
+import { allerA, attendreElement, attendreQue, declencherAction, recharger } from "./attente.mjs";
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
@@ -58,7 +59,7 @@ async function connecter(email) {
   });
   const p = await ctx.newPage();
   p.on("pageerror", (e) => erreursJs.push(`${email} ${p.url()} : ${e.message}`));
-  await p.goto(`${B}/login`, { waitUntil: "networkidle" });
+  await allerA(p, `${B}/login`, 'input[name="email"]');
   await p.fill('input[name="email"]', email);
   await p.fill('input[name="password"]', "password123");
   await Promise.all([p.waitForURL((u) => !u.pathname.startsWith("/login")), p.click('button[type="submit"]')]);
@@ -74,7 +75,7 @@ for (const chemin of ["/feedback", "/feedback/nouveau", "/feedback/mes-retours",
 
 // ── 2 et 3. Collaborateur : envois par l'écran ────────────────────────────────────────────────────────────────────────
 const c = await connecter("collaborateur@simassurances.test");
-await c.p.goto(`${B}/feedback`, { waitUntil: "networkidle" });
+await allerA(c.p, `${B}/feedback`);
 const corps = await c.p.locator("main").innerText();
 const TEXTE = "Votre avis est anonyme : le portail n'affiche jamais son auteur, ni à la RH, ni à la Direction, ni aux administrateurs. Pour limiter chaque personne à un avis par collègue et par jour, une trace technique chiffrée est conservée jusqu'au lendemain, puis effacée automatiquement. Les avis sur les conditions de travail sont lus uniquement par la RH et la Direction générale.";
 const affiche = (await c.p.locator("[data-texte-anonymat]").innerText()).replace(/\s+/g, " ").replace(/’/g, "'").trim();
@@ -101,6 +102,13 @@ async function noterCollaboration(page) {
     throw new Error(`Étoiles introuvables (${await etoiles.count()}), ${await cartes.count()} boutons`);
   }
   await page.getByRole("button", { name: /^(Noter )?8( sur 10)?$/ }).click();
+}
+
+/** Le panneau de confirmation d'un envoi apparaît puis disparaît (minuterie de l'application, suivie du rafraîchissement). */
+async function finConfirmation(page) {
+  const panneau = page.locator(".animate-confirm-ring");
+  await panneau.waitFor();
+  await panneau.waitFor({ state: "detached" });
 }
 
 async function envoyerCollaboration(destinataire) {
@@ -133,9 +141,9 @@ async function rejouer(contexte, modele, remplacements = [], url = `${B}/feedbac
 let r = await rejouer(c.ctx, requeteCollab);
 verifier("2. Second avis sur Paul le même jour : refusé avec le bon message", r.texte.includes(MSG_COLLAB) && (await nbAvis()) === 1, r.texte.slice(-220));
 
-await c.p.getByRole("button", { name: "Conditions de travail" }).waitFor();
-await c.p.waitForTimeout(3500); // fin de la confirmation puis router.refresh()
+await finConfirmation(c.p);
 await c.p.getByRole("button", { name: "Collaboration entre collègues" }).click();
+await attendreQue(async () => (await c.p.locator(`form select option[value="${paul}"]`).innerText()).includes("déjà évalué aujourd'hui"));
 const optionPaul = await c.p.locator(`form select option[value="${paul}"]`).innerText();
 await c.p.locator("form select").selectOption(paul);
 verifier("2. Confort : Paul marqué « déjà évalué aujourd'hui », envoi grisé", optionPaul.includes("déjà évalué aujourd'hui") && (await c.p.locator("[data-avis-deja-donne]").innerText()) === MSG_COLLAB && (await c.p.getByRole("button", { name: "Envoyer mon avis" }).isDisabled()));
@@ -143,7 +151,7 @@ verifier("2. Confort : Paul marqué « déjà évalué aujourd'hui », envoi gri
 await envoyerCollaboration(emile);
 verifier("2. Avis sur un autre collègue le même jour : accepté", (await nbAvis()) === 2 && (await cles()).length === 2);
 
-await c.p.waitForTimeout(3500);
+await finConfirmation(c.p);
 await c.p.getByRole("button", { name: "Conditions de travail" }).click();
 for (let etape = 0; etape < 4; etape++) {
   // Choix : première option de chaque question à choix (les curseurs ont déjà une valeur).
@@ -159,7 +167,8 @@ const requeteCT = requete;
 verifier("3. Premier avis « Conditions de travail » : accepté", (await nbAvis()) === 3 && (await cles()).length === 3);
 r = await rejouer(c.ctx, requeteCT);
 verifier("3. Second avis « Conditions de travail » le même jour : refusé avec le bon message", r.texte.includes(MSG_CT) && (await nbAvis()) === 3, r.texte.slice(-220));
-await c.p.waitForTimeout(3500);
+await finConfirmation(c.p);
+await attendreQue(async () => (await c.p.locator("[data-avis-deja-donne]").innerText()) === MSG_CT);
 verifier("3. Confort : le formulaire annonce que l'avis du jour est donné", (await c.p.locator("[data-avis-deja-donne]").innerText()) === MSG_CT);
 verifier("2-3. Tous les nouveaux avis sont INTERNAL", (await un(`SELECT count(*)::int n FROM "Feedback" WHERE source <> 'INTERNAL'`)).n === 0);
 
@@ -185,17 +194,14 @@ verifier("Deux envois simultanés : un seul réussit", deux.filter((x) => x.text
 // La date entre dans l'empreinte (clé différente le lendemain : tests unitaires). Ici : la purge efface une trace vieillie.
 await q(`UPDATE "FeedbackQuota" SET jour = jour - 1 WHERE cle = $1`, [clePaul]);
 const a = await connecter("admin@simassurances.test");
-await a.p.goto(`${B}/admin/journal-technique`, { waitUntil: "networkidle" });
+await allerA(a.p, `${B}/admin/journal-technique`);
 await a.p.locator('xpath=//*[normalize-space(text())="Purge des journaux"]/ancestor::*[.//button[normalize-space(.)="Lancer maintenant"]][1]').getByRole("button", { name: "Lancer maintenant" }).click();
-for (let i = 0; i < 40 && (await cles()).includes(clePaul); i++) await a.p.waitForTimeout(250);
+await attendreQue(async () => !(await cles()).includes(clePaul), 10_000);
 const restantes = await cles();
 verifier("4. La purge efface la trace d'hier, garde celles du jour", !restantes.includes(clePaul) && restantes.length === 3, `${restantes.length} traces`);
 // La ligne d'exécution est écrite à la FIN de la tâche, après la suppression : on l'attend.
 let bilan;
-for (let i = 0; i < 60 && !bilan; i++) {
-  bilan = await un(`SELECT bilan FROM "ExecutionTache" WHERE tache = 'PURGE' AND declenchement = 'MANUEL' ORDER BY debut DESC LIMIT 1`);
-  if (!bilan) await a.p.waitForTimeout(250);
-}
+await attendreQue(async () => !!(bilan = await un(`SELECT bilan FROM "ExecutionTache" WHERE tache = 'PURGE' AND declenchement = 'MANUEL' ORDER BY debut DESC LIMIT 1`)));
 verifier("4. Bilan de la purge : 1 trace de quota comptée", bilan?.bilan?.quotasFeedbackSupprimes === 1, JSON.stringify(bilan?.bilan));
 r = await rejouer(c.ctx, requeteCollab);
 verifier("4. Trace purgée : un nouvel avis sur Paul est accepté", r.texte.includes(MSG_OK) && (await nbAvis()) === 5 && (await cles()).includes(clePaul), r.texte.slice(-200));
@@ -227,7 +233,7 @@ const phraseCT = contenuCT.split(". ")[0];
 for (const email of ["rh@simassurances.test", "dg@simassurances.test"]) {
   const qui = email.split("@")[0];
   const s = await connecter(email);
-  await s.p.goto(`${B}/feedback/admin`, { waitUntil: "networkidle" });
+  await allerA(s.p, `${B}/feedback/admin`);
   const tableau = await s.p.locator("table").innerText();
   verifier(`6. ${qui} : noms réels et avis « Conditions de travail » en modération`, tableau.includes(NOMS[paul]) && tableau.includes(NOMS[emile]) && tableau.includes("Conditions de travail") && tableau.includes(phraseCT));
   const csv = await (await s.ctx.request.get(`${B}/api/feedback/export`)).text();
@@ -266,19 +272,19 @@ for (const email of ["rh@simassurances.test", "dg@simassurances.test"]) {
   verifier("9. Filtre « Destinataire » : les seules personnes évaluées, triées", JSON.stringify(choix.slice(1)) === JSON.stringify([NOMS[chloe], NOMS[emile], NOMS[paul], NOMS[zoe]]), choix.join(" | "));
   await s.p.selectOption('select[name="destinataire"]', paul);
   await Promise.all([s.p.waitForURL((u) => u.searchParams.get("destinataire") === paul), s.p.getByRole("button", { name: "Filtrer" }).click()]);
-  await s.p.waitForLoadState("networkidle");
+  await attendreElement(s.p);
   const filtres = await noms();
   verifier("9. Filtre appliqué : seulement les 2 avis de Paul", filtres.length === 2 && filtres.every((n) => n === NOMS[paul]) && (await s.p.locator("table tbody tr").count()) === 2);
   const href = await s.p.getByRole("link", { name: "Exporter en CSV" }).getAttribute("href");
   const csvFiltre = await (await s.ctx.request.get(`${B}${href}`)).text();
   verifier("9. Export filtré : seulement Paul", href.includes(`destinataire=${paul}`) && csvFiltre.includes(NOMS[paul]) && !csvFiltre.includes(NOMS[emile]) && !csvFiltre.includes(phraseCT) && csvFiltre.trim().split("\n").length === 3);
-  await s.p.goto(`${B}/feedback/admin?type=CONDITIONS_TRAVAIL`, { waitUntil: "networkidle" });
+  await allerA(s.p, `${B}/feedback/admin?type=CONDITIONS_TRAVAIL`);
   verifier("9. Filtre « Type » = Conditions de travail", (await s.p.locator("table tbody tr").count()) === 1);
   await s.ctx.close();
 }
 
 // ── 7. Admin : pseudonymes seulement, aucun avis « Conditions de travail » ────────────────────────────────────────────
-await a.p.goto(`${B}/feedback/admin`, { waitUntil: "networkidle" });
+await allerA(a.p, `${B}/feedback/admin`);
 const affichage = await a.p.locator("main").innerText();
 verifier("7. Admin : pseudonymes, aucun nom réel à l'écran, 5 avis comptés", affichage.includes("Collaborateur #") && !affichage.includes("Qzxdestinataire") && affichage.includes("Messages (5)") && !affichage.includes(phraseCT));
 verifier("7. Admin : total des statistiques sans les conditions de travail (5)", /Total des messages\s*5/i.test(affichage));
@@ -292,29 +298,29 @@ for (const [nom, charge] of [["HTML", html], ["RSC", rsc]]) {
   verifier(`7. Admin, ${nom} : aucun avis « Conditions de travail » (id, texte, notes)`, !charge.includes(idCT) && !charge.includes(phraseCT) && !charge.includes("Tu disposes des outils"));
 }
 verifier("7. Admin : ni filtre « Destinataire », ni choix « Conditions de travail », ni tri", (await a.p.locator('select[name="destinataire"]').count()) === 0 && (await a.p.locator('select[name="type"] option[value="CONDITIONS_TRAVAIL"]').count()) === 0 && (await a.p.locator("thead button", { hasText: "Destinataire" }).count()) === 0);
-await a.p.goto(`${B}/feedback/admin?destinataire=${paul}&type=CONDITIONS_TRAVAIL`, { waitUntil: "networkidle" });
+await allerA(a.p, `${B}/feedback/admin?destinataire=${paul}&type=CONDITIONS_TRAVAIL`);
 verifier("9. Admin : ?destinataire=… et ?type=… passés à la main sont ignorés (toujours 5 avis)", (await a.p.locator("table tbody tr").count()) === 5 && !(await a.p.locator("main").innerText()).includes("Qzxdestinataire"));
 const csvAdmin = await (await a.ctx.request.get(`${B}/api/feedback/export?destinataire=${paul}&type=CONDITIONS_TRAVAIL`)).text();
 verifier("7. Admin, export (paramètres forcés) : 5 avis pseudonymisés, sans conditions de travail", csvAdmin.trim().split("\n").length === 6 && csvAdmin.includes("Collaborateur #") && !csvAdmin.includes("Qzxdestinataire") && !csvAdmin.includes(phraseCT) && !csvAdmin.includes(idCT));
 const refusExport = await c.ctx.request.get(`${B}/api/feedback/export`);
-await c.p.goto(`${B}/feedback/admin`);
+await allerA(c.p, `${B}/feedback/admin`);
 verifier("7. Collaborateur : modération et export refusés", refusExport.status() === 403 && c.p.url().includes("acces_refuse_moderation"), `${refusExport.status()} ${c.p.url()}`);
 
 // ── 10. Non-régression ────────────────────────────────────────────────────────────────────────────────────────────────
 const d = await connecter("responsable-technique@simassurances.test");
-await d.p.goto(`${B}/feedback/mes-retours`, { waitUntil: "networkidle" });
+await allerA(d.p, `${B}/feedback/mes-retours`);
 const textesPaul = await q(`SELECT content FROM "Feedback" WHERE "recipientId" = $1`, [paul]);
 let recus = await d.p.locator("main").innerText();
 verifier("10. « Mes critiques reçues » : le destinataire voit ses avis, jamais les conditions de travail", textesPaul.every((x) => recus.includes(x.content)) && !recus.includes(phraseCT));
 
 const rh = await connecter("rh@simassurances.test");
-await rh.p.goto(`${B}/feedback/admin?destinataire=${zoe}`, { waitUntil: "networkidle" });
+await allerA(rh.p, `${B}/feedback/admin?destinataire=${zoe}`);
 await rh.p.locator("table").getByRole("button", { name: "Modérer" }).click();
 await rh.p.getByLabel("Motif de modération").fill("Retrait de test e2e");
 await rh.p.getByRole("button", { name: "Confirmer le retrait" }).click();
 await rh.p.locator("table").getByText("Retiré par RH Test").waitFor();
 const zoeSession = await connecter("responsable-marketing@simassurances.test");
-await zoeSession.p.goto(`${B}/feedback/mes-retours`, { waitUntil: "networkidle" });
+await allerA(zoeSession.p, `${B}/feedback/mes-retours`);
 verifier("10. Modération : avis masqué pour son destinataire, « Voir » reste disponible", (await zoeSession.p.locator("main").innerText()).includes("pas encore reçu") && (await rh.p.locator("table").getByRole("button", { name: "Voir" }).count()) === 1);
 
 // ── Suite 3 et 2. Rétablir (RH), sur les deux types ────────────────────────────────────────────────────────────────────
@@ -328,7 +334,7 @@ const idZoe = (await un(`SELECT id FROM "Feedback" WHERE "recipientId" = $1`, [z
 const rhId = await userId("rh@simassurances.test");
 const etat = async (id) => (await un(`SELECT "isModerated", "motifModeration", "moderatedById", "moderatedAt" FROM "Feedback" WHERE id = $1`, [id]));
 const attendreEtat = async (id, masque) => {
-  for (let i = 0; i < 60 && (await etat(id)).isModerated !== masque; i++) await rh.p.waitForTimeout(250);
+  await attendreQue(async () => (await etat(id)).isModerated === masque);
 };
 
 async function modererParEcran(operation, id, motif) {
@@ -345,10 +351,10 @@ const requeteRetablir = requetesModeration.filter((x) => x.corps.includes("Réta
 const apres = await etat(idZoe);
 verifier("2. RH rétablit un avis « Collaboration » ; les colonnes du dernier masquage sont gardées", !apres.isModerated && apres.motifModeration === "Retrait de test e2e" && apres.moderatedById === rhId && apres.moderatedAt !== null);
 verifier("2. Un avis rétabli ne montre plus « Retiré par » ni motif à l'écran", !(await rh.p.locator("table").innerText()).includes("Retrait de test e2e"));
-await zoeSession.p.reload({ waitUntil: "networkidle" });
+await recharger(zoeSession.p);
 verifier("3. Rétabli : l'avis réapparaît dans « Mes critiques reçues »", (await zoeSession.p.locator("main").innerText()).includes((await un(`SELECT content FROM "Feedback" WHERE id = $1`, [idZoe])).content));
 
-await rh.p.goto(`${B}/feedback/admin?type=CONDITIONS_TRAVAIL`, { waitUntil: "networkidle" });
+await allerA(rh.p, `${B}/feedback/admin?type=CONDITIONS_TRAVAIL`);
 await modererParEcran("masquer", idCT, "MOTIFCT masquage e2e");
 const masquer = requetesModeration.filter((x) => x.corps.includes("MOTIFCT masquage e2e")).at(-1);
 const csvMasque = await (await rh.ctx.request.get(`${B}/api/feedback/export?type=CONDITIONS_TRAVAIL`)).text();
@@ -387,7 +393,7 @@ r = await rejouerAdmin(requeteRetablir, "identifiant-inexistant", "Tentative adm
 verifier("1. Même réponse pour un identifiant inexistant", r.texte.includes("Message introuvable."));
 r = await rejouerAdmin(masquer, idZoe, "Masquage par l'admin");
 verifier("1. Admin masque un avis « Collaboration » : fonctionne", r.texte.includes("a été modéré") && (await etat(idZoe)).isModerated, r.texte.slice(-120));
-await zoeSession.p.reload({ waitUntil: "networkidle" });
+await recharger(zoeSession.p);
 verifier("3. Masqué : l'avis disparaît de « Mes critiques reçues »", (await zoeSession.p.locator("main").innerText()).includes("pas encore reçu"));
 r = await rejouerAdmin(requeteRetablir, idZoe, "Rétablissement par l'admin");
 verifier("1. Admin rétablit un avis « Collaboration » : fonctionne", r.texte.includes("a été rétabli") && !(await etat(idZoe)).isModerated, r.texte.slice(-120));
@@ -402,33 +408,34 @@ a.p.on("request", (x) => {
     requeteLogs = { action: x.headers()["next-action"], type: x.headers()["content-type"], corps: x.postData() };
   }
 });
-await a.p.goto(`${B}/admin/logs`, { waitUntil: "networkidle" });
+await allerA(a.p, `${B}/admin/logs`);
 await a.p.getByRole("button", { name: "Actualiser" }).click();
-for (let i = 0; i < 40 && !requeteLogs; i++) await a.p.waitForTimeout(250);
+await attendreQue(() => !!requeteLogs, 10_000);
 const logsAdmin = await rejouer(a.ctx, { ...requeteLogs, corps: "[0,500]" }, [], `${B}/admin/logs`);
 verifier("Journal d'audit (Admin) : modération « Collaboration » visible, aucune trace des avis « Conditions de travail »", logsAdmin.texte.includes("moderation_masquage") && !logsAdmin.texte.includes("MOTIFCT") && !logsAdmin.texte.includes(idCT) && !logsAdmin.texte.includes("FeedbackConditionsTravail"));
 const logsCollab = await rejouer(c.ctx, { ...requeteLogs, corps: "[0,500]" }, [], `${B}/admin/logs`);
 const logsCollab2 = await rejouer(c.ctx, { ...requeteLogs, corps: "[0,500]" }, [], `${B}/feedback`);
 verifier("Journal d'audit : un compte non Admin qui appelle l'action directement n'obtient rien", [logsCollab, logsCollab2].every((x) => !x.texte.includes("totalCount") && !x.texte.includes("rh@simassurances.test") && !x.texte.includes("LOGIN_SUCCESS")), `${logsCollab.statut} / ${logsCollab2.statut}`);
 
-await a.p.goto(`${B}/admin/roles`, { waitUntil: "networkidle" });
+await allerA(a.p, `${B}/admin/roles`);
 const LIBELLE = "Voir les destinataires et les avis sur les conditions de travail (FeedbackApp)";
-const caseDe = (role) => a.p.locator("section", { has: a.p.getByRole("heading", { level: 2, name: role, exact: true }) }).getByLabel(LIBELLE);
+// Cartes de rôles pliables : on les déplie toutes (choix mémorisé par le navigateur), puis on cherche la carte au nom exact du rôle.
+await a.p.getByRole("button", { name: "Tout déplier" }).click();
+const caseDe = (role) => a.p.locator("li[data-role-id]", { has: a.p.locator("h2").getByText(role, { exact: true }) }).getByLabel(LIBELLE);
 const etats = {};
 for (const role of ["RH", "DG", "Admin", "Collaborateur", "Finance", "Assistant Finance"]) etats[role] = await caseDe(role).isChecked();
 verifier("10. /admin/roles : case cochée pour RH et DG seulement", etats.RH && etats.DG && !etats.Admin && !etats.Collaborateur && !etats.Finance && !etats["Assistant Finance"], JSON.stringify(etats));
 const porte = async (role) => (await un(`SELECT count(*)::int n FROM "RolePermission" rp JOIN "Role" r ON r.id = rp."roleId" JOIN "Permission" p ON p.id = rp."permissionId" WHERE r.name = $1 AND p.key = 'feedback.voir_details'`, [role])).n === 1;
 async function basculer(role, voulu) {
-  await caseDe(role).click();
-  for (let i = 0; i < 40 && (await porte(role)) !== voulu; i++) await a.p.waitForTimeout(250);
-  await a.p.waitForTimeout(500);
+  await declencherAction(a.p, () => caseDe(role).click());
+  await attendreQue(async () => (await porte(role)) === voulu, 10_000);
 }
 await basculer("RH", false);
-await rh.p.goto(`${B}/feedback/admin`, { waitUntil: "networkidle" });
+await allerA(rh.p, `${B}/feedback/admin`);
 const sansDroit = await rh.p.locator("main").innerText();
 verifier("10. Case décochée pour la RH : pseudonymes dès la page suivante", !(await porte("RH")) && !sansDroit.includes("Qzxdestinataire") && !sansDroit.includes(phraseCT));
-await d.p.goto(`${B}/feedback/mes-retours`);
-await a.p.reload({ waitUntil: "networkidle" });
+await allerA(d.p, `${B}/feedback/mes-retours`);
+await recharger(a.p);
 verifier("10. La case reste décochée après d'autres connexions et rechargements (aucune réattribution)", !(await porte("RH")) && !(await caseDe("RH").isChecked()));
 await basculer("RH", true);
 verifier("10. Case recochée", await porte("RH"));
@@ -436,7 +443,7 @@ verifier("10. Case recochée", await porte("RH"));
 // 390 px
 await rh.p.setViewportSize({ width: 390, height: 800 });
 for (const chemin of ["/feedback", "/feedback/admin"]) {
-  await rh.p.goto(`${B}${chemin}`, { waitUntil: "networkidle" });
+  await allerA(rh.p, `${B}${chemin}`);
   verifier(`390 px sans défilement horizontal : ${chemin}`, !(await rh.p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
 }
 

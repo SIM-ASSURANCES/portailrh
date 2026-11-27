@@ -8,6 +8,7 @@
 //  5. mobile 390 px sans défilement horizontal, aucune erreur JavaScript.
 import { chromium } from "playwright";
 import pg from "pg";
+import { attendreElement, declencherAction } from "./attente.mjs";
 
 const B = process.env.E2E_BASE_URL ?? "http://localhost:3100";
 const DB = process.env.E2E_DATABASE_URL ?? "postgresql://postgres:pw@localhost:55497/e2e";
@@ -40,8 +41,7 @@ async function ouvrir(email, onglet, q = "") {
   const p = await ctx.newPage();
   p.on("pageerror", (e) => erreursJs.push(`${email} : ${e.message}`));
   await p.goto(`${B}/compta/referentiels?onglet=${onglet}${q ? `&q=${encodeURIComponent(q)}` : ""}`);
-  await p.waitForSelector("h1");
-  await p.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+  await attendreElement(p);
   return p;
 }
 
@@ -61,9 +61,7 @@ async function remplirEtEnvoyer(p, titre, valeurs) {
     else if (type === "checkbox") await (valeur ? champ.check() : champ.uncheck());
     else await champ.fill(valeur);
   }
-  await Promise.all([p.waitForRequest((r) => r.method() === "POST" && !!r.headers()["next-action"]), f.locator('button[type="submit"]').click()]);
-  await p.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
-  await p.waitForTimeout(400);
+  await declencherAction(p, () => f.locator('button[type="submit"]').click());
 }
 
 const compter = async (sql, params = []) => Number((await db.query(sql, params)).rows[0].n);
@@ -122,11 +120,11 @@ const hrefClients = await p.locator('[data-onglet-compta="clients"]').getAttribu
 verifier("2. les liens d'onglets conservent la recherche", /q=epsilon/.test(hrefClients ?? ""), hrefClients ?? "");
 await p.locator('[data-onglet-compta="clients"]').click();
 await p.waitForURL((u) => u.searchParams.get("onglet") === "clients");
-await p.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+await attendreElement(p);
 verifier("2. cliquer l'onglet Clients applique la même recherche", (await liste(p, "clients")).includes("Aïssatou N'Diaye") && !(await liste(p, "clients")).includes("Yao Brou"));
 await p.locator("[data-recherche-effacer]").click();
 await p.waitForURL((u) => u.searchParams.get("q") === null);
-await p.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+await attendreElement(p);
 verifier("2. « Effacer » rétablit la liste complète", (await liste(p, "clients")).includes("Yao Brou") && (await liste(p, "clients")).includes("Aïssatou N'Diaye"));
 await p.close();
 
@@ -138,7 +136,7 @@ await p.close();
 p = await ouvrir(RFCRH, "partenaires");
 await p.locator('input[name="q"]').fill("courtier");
 await Promise.all([p.waitForURL((u) => u.searchParams.get("q") === "courtier"), p.getByRole("button", { name: "Rechercher" }).click()]);
-await p.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+await attendreElement(p);
 verifier("2. le bouton « Rechercher » lance la recherche et garde l'onglet", new URL(p.url()).searchParams.get("onglet") === "partenaires" && (await liste(p, "partenaires")).includes("Courtier Épsilon"));
 await p.close();
 
@@ -204,8 +202,7 @@ await pm.fill('input[name="password"]', "password123");
 await Promise.all([pm.waitForURL((u) => !u.pathname.startsWith("/login")), pm.click('button[type="submit"]')]);
 for (const o of ["clients", "partenaires"]) {
   await pm.goto(`${B}/compta/referentiels?onglet=${o}&q=diaye`);
-  await pm.waitForSelector("h1");
-  await pm.waitForLoadState("networkidle");
+  await attendreElement(pm);
   const larg = await pm.evaluate(() => ({ doc: document.documentElement.scrollWidth, vue: window.innerWidth }));
   verifier(`5. mobile 390 px : ${o} avec recherche sans défilement horizontal`, larg.doc <= larg.vue, JSON.stringify(larg));
 }

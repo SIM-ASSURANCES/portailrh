@@ -5,6 +5,7 @@
 //   6c : les indicateurs de la semaine (mêmes chiffres que les listes, taxe d'avance annoncée pour le lot GC-8, écart technique / réel).
 import { chromium } from "playwright";
 import pg from "pg";
+import { attendreElement } from "./attente.mjs";
 
 const B = process.env.E2E_BASE_URL ?? "http://localhost:3100";
 const DB = process.env.E2E_DATABASE_URL ?? "postgresql://postgres:pw@localhost:55497/e2e";
@@ -37,7 +38,7 @@ async function ouvrir(email, chemin = "/compta/controle") {
   const p = await ctx.newPage();
   p.on("pageerror", (e) => erreursJs.push(`${email} : ${e.message}`));
   await p.goto(`${B}${chemin}`);
-  await p.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+  await attendreElement(p);
   return p;
 }
 
@@ -218,7 +219,7 @@ const ctxMobile = await browser.newContext({ viewport: { width: 390, height: 844
   const m = await ctxMobile.newPage();
   m.on("pageerror", (e) => erreursJs.push(`mobile : ${e.message}`));
   await m.goto(`${B}/compta/controle`);
-  await m.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+  await attendreElement(m);
   const debordement = await m.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   verifier("5. mobile 390 px : aucun défilement horizontal de la page", debordement <= 0, `${debordement} px`);
   verifier("5. mobile : les deux listes sont affichées", (await m.locator("[data-liste-encaissements-sans-contrat]").count()) === 1 && (await m.locator("[data-liste-contrats-sans-encaissement]").count()) === 1);

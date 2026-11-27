@@ -9,6 +9,7 @@
 //  6. mobile sans défilement horizontal, aucune erreur JavaScript.
 import { chromium } from "playwright";
 import pg from "pg";
+import { attendreElement, attendreQue, declencherAction } from "./attente.mjs";
 
 const B = process.env.E2E_BASE_URL ?? "http://localhost:3100";
 const DB = process.env.E2E_DATABASE_URL ?? "postgresql://postgres:pw@localhost:55497/e2e";
@@ -41,8 +42,7 @@ async function ouvrir(email, onglet) {
   const p = await ctx.newPage();
   p.on("pageerror", (e) => erreursJs.push(`${email} : ${e.message}`));
   await p.goto(`${B}/compta/referentiels?onglet=${onglet}`);
-  await p.waitForSelector("h1");
-  await p.waitForLoadState("networkidle");
+  await attendreElement(p);
   return p;
 }
 
@@ -66,17 +66,12 @@ async function remplirEtEnvoyer(p, titre, valeurs) {
     else if (type === "checkbox") await (valeur ? champ.check() : champ.uncheck());
     else await champ.fill(valeur);
   }
-  const [requete] = await Promise.all([
-    p.waitForRequest((r) => r.method() === "POST" && !!r.headers()["next-action"]),
-    f.locator('button[type="submit"]').click(),
-  ]);
-  await p.waitForLoadState("networkidle");
-  await p.waitForTimeout(400);
-  return requete;
+  return declencherAction(p, () => f.locator('button[type="submit"]').click());
 }
 
+/** Attend que le texte précis soit à l'écran (la liste se rafraîchit après l'action). */
 async function aEcran(p, extrait) {
-  return (await texte(p)).includes(extrait);
+  return attendreQue(async () => (await texte(p)).includes(extrait));
 }
 
 /** Rejoue une Server Action capturée avec la session d'un autre compte (mêmes en-têtes, corps éventuellement modifié). */
@@ -100,7 +95,7 @@ const compter = async (table, where = "TRUE") => Number((await db.query(`SELECT 
   verifier("1. RFCRH : les sept onglets sont présents (six référentiels + correspondances Odoo, GC-2e)", JSON.stringify(onglets) === JSON.stringify([...ONGLETS, "odoo"]), JSON.stringify(onglets));
   for (const o of ONGLETS) {
     await p.goto(`${B}/compta/referentiels?onglet=${o}`);
-    await p.waitForLoadState("networkidle");
+    await attendreElement(p);
     verifier(`1. RFCRH : un formulaire de création sur l'onglet ${o}`, (await p.locator("form[data-formulaire-cpt]").count()) === 1);
   }
   await p.close();
@@ -109,7 +104,7 @@ const compter = async (table, where = "TRUE") => Number((await db.query(`SELECT 
   verifier("1. Direction : accès en lecture (titre « Référentiels »)", (await dir.locator("h1").first().innerText()).trim() === "Référentiels");
   for (const o of ONGLETS) {
     await dir.goto(`${B}/compta/referentiels?onglet=${o}`);
-    await dir.waitForLoadState("networkidle");
+    await attendreElement(dir);
     verifier(`1. Direction : aucun formulaire sur ${o}, « Consultation seule » affichée`, (await dir.locator("form[data-formulaire-cpt]").count()) === 0 && (await aEcran(dir, "Consultation seule")));
   }
   await dir.close();
@@ -119,7 +114,7 @@ const compter = async (table, where = "TRUE") => Number((await db.query(`SELECT 
     verifier(`1. ${nom} : peut saisir un client (formulaire présent)`, (await c.locator("form[data-formulaire-cpt]").count()) === 1);
     for (const o of ["partenaires", "produits", "comptes", "taux", "conventions"]) {
       await c.goto(`${B}/compta/referentiels?onglet=${o}`);
-      await c.waitForLoadState("networkidle");
+      await attendreElement(c);
       verifier(`1. ${nom} : aucun formulaire sur ${o}`, (await c.locator("form[data-formulaire-cpt]").count()) === 0);
     }
     await c.close();
@@ -148,13 +143,11 @@ verifier("2. modification enregistrée", (await compter("CptPartenaire", `coordo
 verifier("2. audit : création ×2 et modification ×1", (await compter("CptAudit", `entite = 'CptPartenaire' AND action = 'creation'`)) === 2 && (await compter("CptAudit", `entite = 'CptPartenaire' AND action = 'modification'`)) === 1);
 
 // Désactivation / réactivation
-await pp.getByRole("button", { name: "Désactiver" }).first().click();
-await pp.waitForLoadState("networkidle");
-await pp.waitForTimeout(400);
+await declencherAction(pp, () => pp.getByRole("button", { name: "Désactiver" }).first().click());
+await pp.getByRole("button", { name: "Désactiver" === "Désactiver" ? "Réactiver" : "Désactiver" }).first().waitFor();
 verifier("4. désactivation d'un partenaire (badge et base)", (await aEcran(pp, "Désactivé")) && (await compter("CptPartenaire", `actif = false`)) === 1);
-await pp.getByRole("button", { name: "Réactiver" }).first().click();
-await pp.waitForLoadState("networkidle");
-await pp.waitForTimeout(400);
+await declencherAction(pp, () => pp.getByRole("button", { name: "Réactiver" }).first().click());
+await pp.getByRole("button", { name: "Réactiver" === "Désactiver" ? "Réactiver" : "Désactiver" }).first().waitFor();
 verifier("4. réactivation", (await compter("CptPartenaire", `actif = false`)) === 0);
 verifier("4. audit : activation et désactivation tracées", (await compter("CptAudit", `entite = 'CptPartenaire' AND action IN ('activation','desactivation')`)) === 2);
 await pp.close();
@@ -243,14 +236,10 @@ verifier("3. un produit précis ne chevauche pas « tous produits »", (await co
 const ligneAlpha = pv.locator('[data-referentiel="conventions"] tr', { hasText: "Tous produits" }).first();
 await ligneAlpha.locator('button[data-action="cloturer"]').click();
 await ligneAlpha.locator('input[type="date"]').fill("2024-12-31");
-await ligneAlpha.getByRole("button", { name: "Confirmer" }).click();
-await pv.waitForLoadState("networkidle");
-await pv.waitForTimeout(400);
+await declencherAction(pv, () => ligneAlpha.getByRole("button", { name: "Confirmer" }).click());
 verifier("3. date de fin avant la date d'effet refusée", (await aEcran(pv, "ne peut pas précéder")) && (await compter("CptConvention", `"dateFin" IS NOT NULL`)) === 0);
 await ligneAlpha.locator('input[type="date"]').fill("2025-05-31");
-await ligneAlpha.getByRole("button", { name: "Confirmer" }).click();
-await pv.waitForLoadState("networkidle");
-await pv.waitForTimeout(400);
+await declencherAction(pv, () => ligneAlpha.getByRole("button", { name: "Confirmer" }).click());
 verifier("3. convention clôturée au 31/05/2025", (await compter("CptConvention", `"dateFin" = '2025-05-31'`)) === 1);
 verifier("3. audit : clôture tracée avec avant/après", (await compter("CptAudit", `entite = 'CptConvention' AND action = 'cloture' AND avant IS NOT NULL AND apres IS NOT NULL`)) === 1);
 await remplirEtEnvoyer(pv, "Ajouter une convention de rémunération", { ...base, taux: "12", dateEffet: "2025-06-01" });
@@ -303,8 +292,7 @@ await pm.fill('input[name="password"]', "password123");
 await Promise.all([pm.waitForURL((u) => !u.pathname.startsWith("/login")), pm.click('button[type="submit"]')]);
 for (const o of ["partenaires", "taux", "conventions"]) {
   await pm.goto(`${B}/compta/referentiels?onglet=${o}`);
-  await pm.waitForSelector("h1");
-  await pm.waitForLoadState("networkidle");
+  await attendreElement(pm);
   const larg = await pm.evaluate(() => ({ doc: document.documentElement.scrollWidth, vue: window.innerWidth }));
   verifier(`6. mobile 390 px : ${o} sans défilement horizontal`, larg.doc <= larg.vue, JSON.stringify(larg));
 }

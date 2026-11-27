@@ -10,6 +10,7 @@
 //   7e : prévision d'encaissements par semaine et par mois, chaque ligne recoupée par un calcul SQL indépendant, promesses, accès, 390 px.
 import { chromium } from "playwright";
 import pg from "pg";
+import { attendreElement } from "./attente.mjs";
 
 const B = process.env.E2E_BASE_URL ?? "http://localhost:3100";
 const DB = process.env.E2E_DATABASE_URL ?? "postgresql://postgres:pw@localhost:55497/e2e";
@@ -37,20 +38,13 @@ async function contexte(email) {
   }
   return ctx;
 }
-// Jamais « networkidle » : le flux temps réel du portail (SSE) garde une requête ouverte, le réseau n'est jamais au repos. On
-// attend le titre de la page ET son hydratation par React (clé interne posée sur l'élément), sans délai fixe.
-const hydratee = (p) =>
-  p.waitForFunction(() => {
-    const titre = document.querySelector("h1");
-    return !!titre && Object.keys(titre).some((k) => k.startsWith("__reactFiber"));
-  });
 async function ouvrir(email, chemin, taille) {
   const ctx = await contexte(email);
   const p = await ctx.newPage();
   if (taille) await p.setViewportSize(taille);
   p.on("pageerror", (e) => erreursJs.push(`${email} : ${e.message}`));
   await p.goto(`${B}${chemin}`, { waitUntil: "domcontentloaded" });
-  await hydratee(p);
+  await attendreElement(p);
   return p;
 }
 

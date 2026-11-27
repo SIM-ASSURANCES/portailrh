@@ -10,6 +10,7 @@
 import { execSync } from "node:child_process";
 import { chromium } from "playwright";
 import pg from "pg";
+import { attendreElement, declencherAction } from "./attente.mjs";
 
 const B = process.env.E2E_BASE_URL ?? "http://localhost:3100";
 const DB = process.env.E2E_DATABASE_URL ?? "postgresql://postgres:pw@localhost:55497/e2e";
@@ -45,7 +46,7 @@ async function ouvrir(email, chemin, taille) {
   if (taille) await p.setViewportSize(taille);
   p.on("pageerror", (e) => erreursJs.push(`${email} : ${e.message}`));
   await p.goto(`${B}${chemin}`);
-  await p.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+  await attendreElement(p);
   return p;
 }
 const RFCRH = "compta-rfcrh@simassurances.test";
@@ -66,10 +67,7 @@ async function rejouer(email, req, modifier = null) {
 }
 /** Clique et renvoie la requête d'action serveur émise. */
 async function cliquerEtCapturer(page, locator) {
-  const [req] = await Promise.all([page.waitForRequest((r) => r.method() === "POST" && !!r.headers()["next-action"]), locator.click()]);
-  await page.waitForLoadState("networkidle").catch(() => {});
-  await page.waitForTimeout(500);
-  return req;
+  return declencherAction(page, () => locator.click());
 }
 const aPayerAffiche = async (p) => nombre(await p.locator("[data-a-payer]").innerText());
 const sommeLignes = async (where = "TRUE") => Number((await un(`SELECT coalesce(sum(montant),0)::float AS s FROM "CptLigneTaxe" WHERE ${where}`)).s);
@@ -102,7 +100,7 @@ if (partie("8c")) {
   await db.query(`INSERT INTO "CptTauxTca" (id, branche, taux, "dateEffet", "creeParId") VALUES ('taux-inc', 'INCENDIE', 0.125, '2000-01-01', (SELECT id FROM "User" WHERE email = $1))`, [RFCRH]);
   reqRattraper = await cliquerEtCapturer(p, p.locator("[data-rattraper-taxes]"));
   await p.reload();
-  await p.waitForLoadState("networkidle").catch(() => {});
+  await attendreElement(p);
   verifier("8c. taux saisi puis « Recalculer » : la liste est vide et la taxe de 278 est ajoutée (1 287)", (await p.locator("[data-taux-manquants-vide]").count()) === 1 && (await aPayerAffiche(p)) === 1287, await p.locator("[data-a-payer]").innerText());
   verifier("8c. rattrapage : une seule ligne écrite pour le contrat INCENDIE (278)", (await sommeLignes(`"contratId" IN (SELECT id FROM "CptContrat" WHERE "numPolice" = 'POL-GC8-INC')`)) === 278);
   const rejeuRattrapage = await rejouer(DIRECTION, reqRattraper);
@@ -117,14 +115,13 @@ if (partie("8c")) {
   const f = p.locator("[data-avance-taxe]");
   await f.locator('input[name="reference"]').fill("CPE-2026-000000");
   await f.locator('input[name="produitCode"]').fill("RELAXMOTO");
-  await f.locator('button[type="submit"]').click();
-  await p.waitForTimeout(700);
+  await declencherAction(p, () => f.locator('button[type="submit"]').click());
   verifier("8c. avance sur une référence inconnue : refusée, rien n'est écrit", (await sommeLignes(`origine = 'AVANCE' AND montant = 68`)) === 0);
   await f.locator('input[name="reference"]').fill("CPE-2026-955555");
   reqAvance = await cliquerEtCapturer(p, f.locator('button[type="submit"]'));
   verifier("8c. avance par produit : 1 000 à 7,25 % → taxe 68 dans le mois de la date de valeur", (await sommeLignes(`origine = 'AVANCE' AND montant = 68 AND "moisDeclaration" = '2026-02-01'`)) === 68);
   await p.reload();
-  await p.waitForLoadState("networkidle").catch(() => {});
+  await attendreElement(p);
   totalFevrier = await sommeLignes();
   verifier("8c. le mois affiche 1 287 + 68 = 1 355", (await aPayerAffiche(p)) === 1355 && totalFevrier === 1355, await p.locator("[data-a-payer]").innerText());
   const rejeuAvance = await rejouer(DIRECTION, reqAvance);
@@ -186,7 +183,7 @@ if (partie("8d")) {
   verifier("8d. paiement : déclaration PAYEE avec sa quittance", payee.statut === "PAYEE" && payee.quittanceNumero === "Q-FEV-2026" && payee.q === declarationFevrier.a_payer + 13, JSON.stringify(payee));
   verifier("8d. trop-payé de 13 : un crédit à récupérer", Number((await un(`SELECT coalesce(sum(montant),0)::float AS s FROM "CptCreditTaxe" WHERE statut = 'A_RECUPERER'`)).s) === 13);
   await p.reload();
-  await p.waitForLoadState("networkidle").catch(() => {});
+  await attendreElement(p);
   verifier("8d. l'écran affiche la quittance", /Q-FEV-2026/.test(await p.locator("[data-quittance]").innerText()));
   const rejeuPaiementDirection = await rejouer(DIRECTION, reqPaiement);
   verifier("8d. rejeu direct du paiement sans cpt.payer_tca : refusé", /Action non autoris/.test(rejeuPaiementDirection), rejeuPaiementDirection.slice(0, 120));
@@ -283,7 +280,7 @@ if (partie("8f")) {
   verifier("8f. rattachement de l'encaissement taxé d'avance : avance 68 + rattachement 68 + imputation −68, total toujours 68", apres.length === 3 && apres.reduce((s, l) => s + l.montant, 0) === 68, JSON.stringify(apres));
   verifier("8f. février est déclaré : les deux lignes de correction vont au premier mois non déclaré (mai, après avril)", apres.filter((l) => l.origine !== "AVANCE").every((l) => l.mois === "2026-05"), JSON.stringify(apres));
   await p.reload();
-  await p.waitForLoadState("networkidle").catch(() => {});
+  await attendreElement(p);
   verifier("8f. la carte repasse à 0 : l'avance est imputée", Number(((await p.locator("[data-avances-non-imputees]").innerText()).match(/(\d+) FCFA/) ?? [])[1]) === 0);
   const m = await ouvrir(RFCRH, "/compta/tca/suivi?mois=2026-02", { width: 390, height: 844 });
   verifier("8f. 390 px : pas de défilement horizontal de la page", await m.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
