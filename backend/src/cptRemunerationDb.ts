@@ -5,6 +5,7 @@ import type { BaseConventionCpt, FaitGenerateurCpt, ModeReglementCpt, NatureRemu
 import { etatHonorairesCpt, type EtatHonorairesCpt } from "./cptHonoraires";
 import {
   beneficiaireConventionCpt,
+  contratALaDateCpt,
   lignesContratCpt,
   payeDecideEnUneFoisCpt,
   soldesParNatureCpt,
@@ -28,7 +29,7 @@ import {
  */
 export type RemunerationDbCpt = Pick<
   PrismaClient,
-  "cptPartenaire" | "cptConvention" | "cptContrat" | "cptLigneRemuneration" | "cptDecisionModeRemuneration"
+  "cptPartenaire" | "cptConvention" | "cptContrat" | "cptLigneRemuneration" | "cptDecisionModeRemuneration" | "cptRattachement"
 >;
 
 const ZERO = BigInt(0);
@@ -47,26 +48,31 @@ export const SELECT_CONTRAT_REMUNERATION_CPT = {
   id: true,
   numPolice: true,
   statut: true,
+  abandonneLe: true,
   declarePaye: true,
   dateEffet: true,
   partenaireApporteurId: true,
   produit: { select: { code: true } },
   client: { select: { id: true, nom: true } },
   partenaireApporteur: { select: { id: true, nom: true, estClient: true } },
-  echeances: { select: { id: true, rang: true, datePrevue: true, etat: true, primeHt: true, accessoires: true, primeTtc: true, montantDu: true, montantRegle: true } },
+  echeances: { select: { id: true, rang: true, datePrevue: true, etat: true, abandonneeLe: true, primeHt: true, accessoires: true, primeTtc: true, montantDu: true, montantRegle: true } },
 } satisfies Prisma.CptContratSelect;
 
 type ContratLu = Prisma.CptContratGetPayload<{ select: typeof SELECT_CONTRAT_REMUNERATION_CPT }>;
 
-export function versContratRemunerationCpt(c: ContratLu): ContratRemunerationCpt {
-  return {
+/** Contrat sous la forme que lit le moteur. Avec `aLaDate` : tel qu'il était ce jour-là (`regleApres` : encaissé validé depuis). */
+export function versContratRemunerationCpt(c: ContratLu, aLaDate: string | null = null, regleApres: ReadonlyMap<string, bigint> = new Map()): ContratRemunerationCpt {
+  const contrat = {
     id: c.id,
     numPolice: c.numPolice,
-    statut: c.statut,
+    statut: c.statut as string,
+    abandonneLe: c.abandonneLe ? jour(c.abandonneLe) : null,
     produitCode: c.produit.code,
     apporteurId: c.partenaireApporteurId,
     dateEffet: jour(c.dateEffet),
     echeances: c.echeances.map((e) => ({
+      abandonneeLe: e.abandonneeLe ? jour(e.abandonneeLe) : null,
+      regleApres: regleApres.get(e.id) ?? ZERO,
       id: e.id,
       rang: e.rang,
       datePrevue: jour(e.datePrevue),
@@ -78,6 +84,7 @@ export function versContratRemunerationCpt(c: ContratLu): ContratRemunerationCpt
       montantRegle: centimesSignesRemunerationCpt(e.montantRegle),
     })),
   };
+  return aLaDate ? contratALaDateCpt(contrat, aLaDate) : contrat;
 }
 
 function syntheseDe(c: ContratLu, aujourdhui: string): SyntheseContratCreanceCpt {
@@ -135,7 +142,17 @@ function filtreContratsConcernes(conventions: readonly ConventionRemunerationCpt
   return [...filtres.values()];
 }
 
-export async function chargerLignesEnregistreesCpt(db: RemunerationDbCpt, partenaireId: string): Promise<LigneEnregistreeCpt[]> {
+/** Premier instant APRÈS le jour demandé (les horodatages de saisie sont comparés à lui). */
+const lendemain = (au: string) => new Date(new Date(`${au}T00:00:00.000Z`).getTime() + 86_400_000);
+
+/**
+ * Lignes figées et leur payé. Avec `aLaDate` (C-43), seules les opérations DATÉES au plus tard ce jour-là comptent : un règlement par
+ * sa date, une compensation par son jour de saisie, une réimputation par sa date ; une annulation postérieure n'a pas encore eu lieu.
+ */
+export async function chargerLignesEnregistreesCpt(db: RemunerationDbCpt, partenaireId: string, aLaDate: string | null = null): Promise<LigneEnregistreeCpt[]> {
+  const jourLimite = aLaDate ? new Date(`${aLaDate}T00:00:00.000Z`) : null;
+  // Opération active : jamais annulée, ou annulée après la date demandée.
+  const active = jourLimite ? { OR: [{ annulation: null }, { annulation: { is: { date: { gt: jourLimite } } } }] } : { annulation: null };
   const lignes = await db.cptLigneRemuneration.findMany({
     where: { partenaireBeneficiaireId: partenaireId },
     select: {
@@ -146,10 +163,16 @@ export async function chargerLignesEnregistreesCpt(db: RemunerationDbCpt, parten
       conventionId: true,
       du: true,
       // Une opération annulée (C-38) ne compte plus nulle part : ses affectations restent en base mais ne sont pas lues.
-      affectationsReglement: { where: { reglement: { annulation: null } }, select: { montant: true, reglement: { select: { modeDerogation: true, creeAt: true } } } },
-      affectationsCompensation: { where: { compensation: { annulation: null } }, select: { montant: true } },
+      affectationsReglement: {
+        where: { reglement: { ...active, ...(jourLimite ? { date: { lte: jourLimite } } : {}) } },
+        select: { montant: true, reglement: { select: { modeDerogation: true, creeAt: true } } },
+      },
+      affectationsCompensation: { where: { compensation: { ...active, ...(aLaDate ? { creeAt: { lt: lendemain(aLaDate) } } : {}) } }, select: { montant: true } },
       // Réimputations de trop-versé (C-42) : un règlement sans argent qui circule, il compte dans le payé.
-      affectationsReimputation: { select: { montant: true, recuperation: { select: { creeAt: true } } } },
+      affectationsReimputation: {
+        where: jourLimite ? { recuperation: { date: { lte: jourLimite } } } : {},
+        select: { montant: true, recuperation: { select: { creeAt: true } } },
+      },
     },
   });
   return lignes.map((l) => {
@@ -242,14 +265,33 @@ export async function listerPartenairesRemuneresCpt(db: RemunerationDbCpt): Prom
   });
 }
 
-/** `null` si le partenaire n'existe pas. */
-export async function chargerRemunerationPartenaireCpt(db: RemunerationDbCpt, partenaireId: string, aujourdhui: string): Promise<RemunerationPartenaireCpt | null> {
+/** Encaissé de chaque échéance validé APRÈS le jour demandé (`montantRegle` ne porte que des rattachements validés, RG-01). */
+async function chargerRegleApres(db: Pick<PrismaClient, "cptRattachement">, echeanceIds: readonly string[], au: string): Promise<Map<string, bigint>> {
+  if (echeanceIds.length === 0) return new Map();
+  const groupes = await db.cptRattachement.groupBy({
+    by: ["echeanceId"],
+    where: { echeanceId: { in: [...echeanceIds] }, statut: "VALIDE", valideAt: { gte: lendemain(au) } },
+    _sum: { montant: true },
+  });
+  return new Map(groupes.map((g) => [g.echeanceId, centimesSignesRemunerationCpt(g._sum.montant)]));
+}
+
+/**
+ * `null` si le partenaire n'existe pas. `aLaDate` (jour passé, C-43) : la rémunération TELLE QU'ELLE ÉTAIT ce jour-là (primes
+ * abandonnées, encaissé, opérations et décisions de mode datés au plus tard ce jour). Sans elle : la situation d'aujourd'hui.
+ */
+export async function chargerRemunerationPartenaireCpt(
+  db: RemunerationDbCpt,
+  partenaireId: string,
+  aujourdhui: string,
+  aLaDate: string | null = null,
+): Promise<RemunerationPartenaireCpt | null> {
   const partenaire = await db.cptPartenaire.findUnique({ where: { id: partenaireId }, select: { id: true, nom: true, estClient: true, estGestionnaire: true } });
   if (!partenaire) return null;
-  const enregistrees = await chargerLignesEnregistreesCpt(db, partenaireId);
+  const enregistrees = await chargerLignesEnregistreesCpt(db, partenaireId, aLaDate);
   const [conventions, decisionsLues, creance] = await Promise.all([
     conventionsDuBeneficiaire(db, partenaireId, enregistrees.map((l) => l.conventionId)),
-    db.cptDecisionModeRemuneration.findMany({ where: { partenaireId }, select: { contratId: true, partenaireId: true, nature: true, mode: true, creeAt: true } }),
+    db.cptDecisionModeRemuneration.findMany({ where: { partenaireId, ...(aLaDate ? { creeAt: { lt: lendemain(aLaDate) } } : {}) }, select: { contratId: true, partenaireId: true, nature: true, mode: true, creeAt: true } }),
     chargerCreancePartenaire(db, partenaire, aujourdhui),
   ]);
   const decisions: DecisionModeCpt[] = decisionsLues.map((d) => ({
@@ -265,11 +307,12 @@ export async function chargerRemunerationPartenaireCpt(db: RemunerationDbCpt, pa
   if (figes.length > 0) filtres.push({ id: { in: figes } });
   const contratsLus = filtres.length > 0 ? await db.cptContrat.findMany({ where: { OR: filtres }, select: SELECT_CONTRAT_REMUNERATION_CPT }) : [];
 
+  const regleApres = aLaDate ? await chargerRegleApres(db, contratsLus.flatMap((c) => c.echeances.map((e) => e.id)), aLaDate) : new Map<string, bigint>();
   const lignes: LigneRemunerationCalculeeCpt[] = [];
   const conflits: ConflitConventionCpt[] = [];
   const contrats = new Map<string, ContratRemunereInfoCpt>();
   for (const c of contratsLus) {
-    const r = lignesContratCpt({ contrat: versContratRemunerationCpt(c), conventions, enregistrees, decisions });
+    const r = lignesContratCpt({ contrat: versContratRemunerationCpt(c, aLaDate, regleApres), conventions, enregistrees, decisions });
     const siennes = r.lignes.filter((l) => l.beneficiaireId === partenaireId);
     conflits.push(...r.conflits.filter((x) => x.beneficiaireId === partenaireId));
     if (siennes.length === 0) continue;

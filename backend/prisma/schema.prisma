@@ -2914,6 +2914,8 @@ model CptContrat {
   /// Montants lus dans le bordereau à la création du contrat (C-39) ; nul = colonne absente ou vide, ou import antérieur.
   commissionDeclaree        Decimal?          @db.Decimal(14, 2)
   gestionDeclaree           Decimal?          @db.Decimal(14, 2)
+  /// Jour du passage à ANNULE ou RESILIE, posé par la base (C-43) ; nul = inconnu (avant la migration).
+  abandonneLe               DateTime?         @db.Date
   contratOrigineId          String?
   contratOrigine            CptContrat?       @relation("CptContratOrigine", fields: [contratOrigineId], references: [id], onDelete: Restrict)
   contratsSuivants          CptContrat[]      @relation("CptContratOrigine")
@@ -2983,6 +2985,8 @@ model CptEcheance {
   montantDu    Decimal         @db.Decimal(14, 2)
   montantRegle Decimal         @default(0) @db.Decimal(14, 2)
   etat         CptEtatEcheance @default(OUVERTE)
+  /// Jour du passage à ANNULEE, posé par la base (C-43) ; nul = inconnu (avant la migration).
+  abandonneeLe DateTime?       @db.Date
   creeAt       DateTime        @default(now())
   majAt        DateTime        @updatedAt
 

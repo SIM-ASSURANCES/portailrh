@@ -11,6 +11,7 @@ import {
   LIBELLE_MOUVEMENT_TROP_VERSE_CPT,
   LIBELLE_NATURE_REMUNERATION_CPT,
   libellePeriodeReleveCpt,
+  libelleSituationReleveCpt,
   lirePeriodeReleveCpt,
   NATURES_REMUNERATION_CPT,
   prisma,
@@ -60,7 +61,7 @@ export default async function ReleveRemunerationPage({
     ["exigible", "Exigible", s.exigible],
     ["payable", "Payable", s.payable],
     ["paye", "Payé", s.paye],
-    ["reste-payable", "Net à verser aujourd'hui", s.montantReglable],
+    ["reste-payable", releve.situationAu ? "Net à verser à cette date" : "Net à verser aujourd'hui", s.montantReglable],
     ["reste-du", "Reste dû", s.resteDu],
     ["avance", "Avance", s.avanceNette],
     ["a-regulariser", "À régulariser", s.aRegulariser],
@@ -144,7 +145,15 @@ export default async function ReleveRemunerationPage({
       </section>
 
       <section className={SECTION} data-total-releve>
-        <h2 className="text-base font-bold text-foreground">Situation à ce jour (toutes échéances)</h2>
+        <h2 className="text-base font-bold text-foreground" data-libelle-situation>
+          {libelleSituationReleveCpt(releve.situationAu)} (toutes échéances)
+        </h2>
+        {releve.situationAu && (
+          <p className="text-xs text-muted-foreground">
+            Période passée : montants tels qu&apos;ils étaient à sa date de fin. Une prime abandonnée ou une opération datée après n&apos;y entre pas. La situation du jour se lit
+            sur la fiche du partenaire.
+          </p>
+        )}
         <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
           {totaux.map(([cle, libelle, v]) => (
             <div key={cle}>

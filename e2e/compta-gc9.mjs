@@ -1,6 +1,6 @@
 // Gestion Compta, lot GC-9 — RÉMUNÉRATION DES PARTENAIRES (sans GC-9d). Sur base JETABLE et neuve (voir e2e/README.md : `next build` puis
 // `bash e2e/base-jetable.sh`) : ce script ÉCRIT en base et ne se rejoue pas sur la même base. Données 100 % synthétiques.
-// Parties : E2E_PARTIES="9e,9f,9h,9g,9t,9q,9v" (défaut : toutes ; les parties suivantes supposent les précédentes).
+// Parties : E2E_PARTIES="9e,9f,9h,9g,9t,9q,9v,9r" (défaut : toutes ; les parties suivantes supposent les précédentes).
 //   9e : mention « Gestion Compta est la référence » et message des bordereaux, quatre soldes, T6 ter, T6, T6 bis par les écrans ; règlement et affectation,
 //        jamais au-delà du net payable (même par rejeu avec un paramètre d'avance),
 //        décision « en une fois », refus serveur par rejeu sans permission, deux règlements simultanés, 390 px ;
@@ -15,19 +15,22 @@
 //        PDF et actions, y compris pour un rôle à qui l'on ne donne que la permission de régler ;
 //   9v : trop-versé (Q26, C-42) : double paiement annulé en « versement fait », remboursement par un relevé importé et classé « pas une
 //        prime » en le liant, « 100 versés au lieu de 80 » réimputé sur 80 puis 20 remboursés, auteur du règlement et comptes sans droit
-//        refusés (rejeu réseau), relevé, carte du contrôle hebdomadaire.
+//        refusés (rejeu réseau), relevé, carte du contrôle hebdomadaire ;
+//   9r : relevé d'un trimestre passé identique (écran, CSV, Excel, PDF) avant et après l'annulation d'une échéance et la résiliation d'un
+//        contrat survenues après ce trimestre (C-43).
 import { execFileSync, execSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
+import ExcelJS from "exceljs";
 import pg from "pg";
 import { allerA, attendreElement, declencherAction, recharger } from "./attente.mjs";
 
 const B = process.env.E2E_BASE_URL ?? "http://localhost:3100";
 const DB = process.env.E2E_DATABASE_URL ?? "postgresql://postgres:pw@localhost:55497/e2e";
 if (!/localhost:55497|e2e/i.test(DB)) throw new Error("E2E_DATABASE_URL doit viser une base jetable.");
-const PARTIES = (process.env.E2E_PARTIES ?? "9e,9f,9h,9g,9t,9q,9v").split(",");
+const PARTIES = (process.env.E2E_PARTIES ?? "9e,9f,9h,9g,9t,9q,9v,9r").split(",");
 const partie = (p) => PARTIES.includes(p);
 
 const db = new pg.Client({ connectionString: DB });
@@ -736,6 +739,53 @@ if (partie("9v")) {
   const m = await ouvrir(RFCRH, `/compta/partenaires/${idQv}`, { width: 390, height: 844 });
   verifier("9v. 390 px : fiche avec trop-versé sans défilement horizontal de la page", await m.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
   await m.close();
+}
+
+// =====================================================================================================================
+// 9r — relevé reproductible d'une période passée (Q24, C-43). Suppose 9v (courtier « Double » : POL-D1 réglé, POL-D2 rien de versé).
+// =====================================================================================================================
+if (partie("9r")) {
+  const idDouble = await idPartenaire("Courtier Double");
+  const T1 = "du=2026-01-01&au=2026-03-31";
+  const ctx = await contexte(RFCRH);
+  /** Les quatre sorties du relevé de commission pour une période : texte de l'écran, CSV, cellules Excel, texte du PDF. */
+  async function sorties(periode) {
+    const p = await ouvrir(RFCRH, `/compta/partenaires/${idDouble}/releve?nature=COMMISSION&${periode}`);
+    const ecran = (await p.locator("main").innerText()).replace(/\s+/g, " ");
+    const chiffres = {
+      cloture: nombre(await p.locator('[data-solde-periode="cloture"]').innerText()),
+      duPeriode: nombre(await p.locator('[data-solde-periode="du-periode"]').innerText()),
+      du: nombre(await p.locator('[data-total="du"]').innerText()),
+      situation: (await p.locator("[data-libelle-situation]").innerText()).trim(),
+    };
+    await p.close();
+    const url = (f) => `${B}/api/compta/export/remuneration?partenaire=${idDouble}&nature=COMMISSION&format=${f}&${periode}`;
+    const csv = await (await ctx.request.get(url("csv"))).text();
+    const classeur = new ExcelJS.Workbook();
+    await classeur.xlsx.load(await (await ctx.request.get(url("xlsx"))).body());
+    const cellules = [];
+    classeur.worksheets[0].eachRow((r) => cellules.push(JSON.stringify(r.values)));
+    const pdf = await (await ctx.request.get(`${B}/api/compta/partenaires/${idDouble}/releve?nature=COMMISSION&${periode}`)).body();
+    const dossier = mkdtempSync(join(tmpdir(), "gc9-r-"));
+    writeFileSync(join(dossier, "r.pdf"), pdf);
+    const textePdf = execFileSync("pdftotext", ["-enc", "UTF-8", "-layout", join(dossier, "r.pdf"), "-"]).toString("utf8");
+    rmSync(dossier, { recursive: true, force: true });
+    return { ecran, csv, excel: cellules.join("\n"), pdf: textePdf, chiffres };
+  }
+  const avant = await sorties(T1);
+  const toutAvant = await sorties("periode=tout");
+  verifier("9r. T1 2026 avant : dû de la période 200, « Situation au 31/03/2026 »", avant.chiffres.duPeriode === 200 && avant.chiffres.situation.startsWith("Situation au 31/03/2026"), JSON.stringify(avant.chiffres));
+
+  // Annulation d'échéance (POL-D2) et résiliation (POL-D1) survenues APRÈS le trimestre : la base les date d'aujourd'hui.
+  await sql(`UPDATE "CptEcheance" SET etat = 'ANNULEE' WHERE "contratId" = (SELECT id FROM "CptContrat" WHERE "numPolice" = 'POL-D2')`);
+  await sql(`UPDATE "CptContrat" SET statut = 'RESILIE' WHERE "numPolice" = 'POL-D1'`);
+  verifier("9r. la base a daté les deux abandons du jour", (await compter("CptEcheance", `"abandonneeLe" = (now() AT TIME ZONE 'UTC')::date`)) >= 1 && (await compter("CptContrat", `"numPolice" = 'POL-D1' AND "abandonneLe" = (now() AT TIME ZONE 'UTC')::date`)) === 1);
+  const apres = await sorties(T1);
+  const toutApres = await sorties("periode=tout");
+  for (const [cle, nom] of [["ecran", "écran"], ["csv", "CSV"], ["excel", "Excel"], ["pdf", "PDF"]]) {
+    verifier(`9r. T1 2026, ${nom} : identique avant et après les abandons postérieurs`, avant[cle] === apres[cle] && avant[cle].length > 100, `${avant[cle].length} / ${apres[cle].length}`);
+  }
+  verifier("9r. la situation du jour, elle, change : dû de 200 à 0 sur tout l'historique", toutAvant.chiffres.du === 200 && toutApres.chiffres.du === 0 && toutApres.chiffres.situation.startsWith("Situation à ce jour"), `${toutAvant.chiffres.du} → ${toutApres.chiffres.du}`);
 }
 
 verifier("aucune erreur JavaScript", erreursJs.length === 0, erreursJs.slice(0, 3).join(" | "));

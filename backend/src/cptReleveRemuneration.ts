@@ -15,7 +15,8 @@ import { LIBELLE_RECUPERATION_CPT, type TypeRecuperationCpt } from "./cptTropVer
  *
  * Période (Q24, C-40) : le relevé montre les échéances PRÉVUES et les mouvements DATÉS entre `du` et `au`. Son solde est le reste dû :
  * solde d'ouverture (dû des échéances prévues avant `du` − mouvements datés avant `du`) + dû des échéances de la période
- * − versements de la période = solde de clôture. Le dû est celui d'aujourd'hui (une prime abandonnée depuis réduit son échéance).
+ * − versements de la période = solde de clôture. Pour une période PASSÉE (C-43), les lignes sont celles de la date de fin : le dû, le
+ * payé et la situation affichée sont ceux de ce jour-là, et un abandon de prime daté après ne les change pas.
  */
 
 const ZERO = BigInt(0);
@@ -176,8 +177,19 @@ export interface SoldePeriodeCpt {
   cloture: bigint;
 }
 
+/** Date à laquelle le relevé est calculé : la fin d'une période passée ; `null` = situation du jour. */
+export function dateDeCalculReleveCpt(periode: PeriodeReleveCpt, aujourdhui: string): string | null {
+  return periode.au !== null && periode.au < aujourdhui ? periode.au : null;
+}
+
+export function libelleSituationReleveCpt(situationAu: string | null): string {
+  return situationAu ? `Situation au ${situationAu.split("-").reverse().join("/")}` : "Situation à ce jour";
+}
+
 export interface ReleveRemunerationCpt {
   nature: NatureRemunerationCpt;
+  /** Fin de la période passée à laquelle tout est calculé ; nul : situation du jour. */
+  situationAu: string | null;
   periode: PeriodeReleveCpt;
   soldePeriode: SoldePeriodeCpt;
   libelleNature: string;
@@ -200,6 +212,8 @@ export function construireReleveRemunerationCpt(entree: {
   reimputations?: readonly ReimputationReleveCpt[];
   creances?: readonly CreanceReleveCpt[];
   periode?: PeriodeReleveCpt;
+  /** Les lignes fournies sont celles de ce jour (période passée). */
+  situationAu?: string | null;
 }): ReleveRemunerationCpt {
   const { nature } = entree;
   const periode = entree.periode ?? TOUT_HISTORIQUE_CPT;
@@ -297,6 +311,7 @@ export function construireReleveRemunerationCpt(entree: {
   const tropVerse: TropVerseReleveCpt | null =
     tropOuverture === ZERO && tropPeriode.length === 0 ? null : { ouverture: tropOuverture, mouvements: tropPeriode, cloture: tropOuverture + somme(tropPeriode, (m) => m.montant) };
   return {
+    situationAu: entree.situationAu ?? null,
     tropVerse,
     nature,
     periode,
@@ -304,7 +319,7 @@ export function construireReleveRemunerationCpt(entree: {
     libelleNature: LIBELLE_NATURE_REMUNERATION_CPT[nature],
     lignes: lignesPeriode,
     mouvements: mouvementsPeriode,
-    // Situation à ce jour : calculée sur toutes les lignes, quelle que soit la période.
+    // Situation (du jour, ou de la fin d'une période passée) : calculée sur toutes les lignes, quelle que soit la période.
     solde: soldeNatureCpt(nature, lignes),
     honoraires,
   };

@@ -229,6 +229,39 @@ export function partEncaisseeCpt(montant: bigint, echeance: Pick<EcheanceRemuner
   return minimum(montant, arrondiUnite(montant * echeance.montantRegle, echeance.montantDu));
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// État d'un contrat à une date passée (C-43) : relevé reproductible
+// ---------------------------------------------------------------------------------------------------------------------
+
+export interface ContratDateCpt extends ContratRemunerationCpt {
+  /** Jour du passage à ANNULE ou RESILIE ; nul = inconnu. */
+  abandonneLe: string | null;
+  echeances: readonly (EcheanceRemunerationCpt & {
+    /** Jour du passage à ANNULEE ; nul = inconnu. */
+    abandonneeLe: string | null;
+    /** Encaissé validé APRÈS la date demandée, à retirer de `montantRegle`. */
+    regleApres: bigint;
+  })[];
+}
+
+/**
+ * Le contrat tel qu'il était le jour `au` : un abandon DATÉ après `au` n'a pas encore eu lieu ; l'encaissé ne compte que les
+ * rattachements validés au plus tard ce jour-là. Un abandon sans date connue reste appliqué (aucune date n'est inventée).
+ */
+export function contratALaDateCpt(contrat: ContratDateCpt, au: string): ContratRemunerationCpt {
+  const posterieur = (date: string | null) => date !== null && date > au;
+  const abandonne = contrat.statut === "ANNULE" || contrat.statut === "RESILIE";
+  return {
+    ...contrat,
+    statut: abandonne && posterieur(contrat.abandonneLe) ? "EN_COURS" : contrat.statut,
+    echeances: contrat.echeances.map((e) => ({
+      ...e,
+      etat: e.etat === "ANNULEE" && posterieur(e.abandonneeLe) ? "OUVERTE" : e.etat,
+      montantRegle: max0(e.montantRegle - e.regleApres),
+    })),
+  };
+}
+
 /** Prime qui ne sera plus encaissée : échéance annulée, ou contrat annulé ou résilié. */
 export function primeAbandonneeCpt(contrat: Pick<ContratRemunerationCpt, "statut">, echeance: Pick<EcheanceRemunerationCpt, "etat">): boolean {
   return echeance.etat === "ANNULEE" || contrat.statut === "ANNULE" || contrat.statut === "RESILIE";

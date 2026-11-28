@@ -1,5 +1,5 @@
 import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
-import { LIBELLE_MOUVEMENT_TROP_VERSE_CPT, libellePeriodeReleveCpt, titreMouvementReleveCpt, type ReleveRemunerationCpt } from "backend";
+import { LIBELLE_MOUVEMENT_TROP_VERSE_CPT, libellePeriodeReleveCpt, libelleSituationReleveCpt, titreMouvementReleveCpt, type ReleveRemunerationCpt } from "backend";
 
 import { COLORS } from "@/lib/pdf/colors";
 import { formatDate, formatMontant } from "@/lib/pdf/format";
@@ -80,7 +80,7 @@ export function RelevePdfRemuneration({ partenaire, releve, edite }: { partenair
               </View>
             ))}
           </View>
-          <Text style={styles.section}>Situation à ce jour</Text>
+          <Text style={styles.section}>{libelleSituationReleveCpt(releve.situationAu)}</Text>
           <View style={styles.resume}>
             {cartes.map(([libelle, v]) => (
               <View key={libelle} style={styles.carte}>

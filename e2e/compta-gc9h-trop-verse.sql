@@ -111,6 +111,25 @@ SELECT pg_temp.doit_echouer('l''affectation d''une réimputation ne se modifie p
 SELECT pg_temp.doit_echouer('l''affectation d''une réimputation ne se supprime pas', $q$DELETE FROM "CptAffectationReimputation" WHERE id = 'ar1'$q$, 'CPT_REMUNERATION_IMMUABLE');
 SELECT pg_temp.doit_echouer('le caractère « versement fait » d''une annulation ne se modifie pas', $q$UPDATE "CptAnnulationRemuneration" SET "versementEffectue" = false, "sansVersement" = true WHERE id = 'x1'$q$, 'CPT_REMUNERATION_IMMUABLE');
 
+-- 3 bis. Dates d'abandon posées par la base (C-43, migration 20261203090000_compta_dates_abandon).
+CREATE FUNCTION pg_temp.attendre(p_condition boolean, p_message text) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN IF p_condition IS NOT TRUE THEN RAISE EXCEPTION '%', p_message; END IF; END; $$;
+SELECT pg_temp.doit_reussir('échéance annulée : date du jour posée par la base, gardée ensuite, effacée au retour', $q$DO $d$ BEGIN
+  UPDATE "CptEcheance" SET etat = 'ANNULEE' WHERE id = 'ec1';
+  PERFORM pg_temp.attendre((SELECT "abandonneeLe" = (now() AT TIME ZONE 'UTC')::date FROM "CptEcheance" WHERE id = 'ec1'), 'date du jour absente');
+  UPDATE "CptEcheance" SET "abandonneeLe" = '2020-01-01', "majAt" = now() WHERE id = 'ec1';
+  PERFORM pg_temp.attendre((SELECT "abandonneeLe" = (now() AT TIME ZONE 'UTC')::date FROM "CptEcheance" WHERE id = 'ec1'), 'la première date doit être gardée');
+  UPDATE "CptEcheance" SET etat = 'OUVERTE' WHERE id = 'ec1';
+  PERFORM pg_temp.attendre((SELECT "abandonneeLe" IS NULL FROM "CptEcheance" WHERE id = 'ec1'), 'date non effacée');
+END $d$$q$);
+SELECT pg_temp.doit_reussir('contrat résilié puis annulé : la première date reste ; retour en cours : effacée', $q$DO $d$ BEGIN
+  UPDATE "CptContrat" SET statut = 'RESILIE', "abandonneLe" = '2026-03-15' WHERE id = 'k1';
+  UPDATE "CptContrat" SET statut = 'ANNULE' WHERE id = 'k1';
+  PERFORM pg_temp.attendre((SELECT "abandonneLe" = '2026-03-15' FROM "CptContrat" WHERE id = 'k1'), 'date fournie non gardée');
+  UPDATE "CptContrat" SET statut = 'EN_COURS' WHERE id = 'k1';
+  PERFORM pg_temp.attendre((SELECT "abandonneLe" IS NULL FROM "CptContrat" WHERE id = 'k1'), 'date non effacée');
+END $d$$q$);
+
 -- 4. Après la mise en service, TRUNCATE aussi est interdit.
 INSERT INTO "CptMiseEnService" ("activeeParId", "sauvegardeSha256") VALUES ('u-test', 'sha-synthetique');
 SELECT pg_temp.doit_echouer('créances : TRUNCATE interdit après la mise en service', $q$TRUNCATE "CptTropVerse" CASCADE$q$, 'CPT_IMMUABLE');
