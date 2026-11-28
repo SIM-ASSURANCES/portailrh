@@ -131,7 +131,7 @@ SELECT pg_temp.doit_reussir('contrat résilié puis annulé : la première date 
 END $d$$q$);
 
 -- 3 ter. Alerte d'écart marquée traitée (C-44, migration 20261204090000_compta_ecarts_traites).
-INSERT INTO "CptAlerteControle" (id,objet,"objetId",palier,detail) VALUES ('al1','ECART_REMUNERATION','k1|COMMISSION|50000','ALERTE','{}'), ('al2','ENCAISSEMENT_SANS_CONTRAT','e1','RELANCE',NULL);
+INSERT INTO "CptAlerteControle" (id,objet,"objetId",palier,detail) VALUES ('al1','ECART_REMUNERATION','k1|COMMISSION|50000','ALERTE','{}'), ('al2','ENCAISSEMENT','e1','RELANCE',NULL);
 SELECT pg_temp.doit_echouer('traitement incomplet (sans auteur) refusé', $q$UPDATE "CptAlerteControle" SET "traiteeAt" = now(), "motifTraitement" = 'Convention vérifiée' WHERE id = 'al1'$q$, 'CptAlerteControle_traitement_check');
 SELECT pg_temp.doit_echouer('motif de traitement trop court refusé', $q$UPDATE "CptAlerteControle" SET "traiteeAt" = now(), "traiteeParId" = 'u-dir', "motifTraitement" = 'ok' WHERE id = 'al1'$q$, 'CptAlerteControle_traitement_check');
 SELECT pg_temp.doit_echouer('seule une alerte d''écart se traite', $q$UPDATE "CptAlerteControle" SET "traiteeAt" = now(), "traiteeParId" = 'u-dir', "motifTraitement" = 'Convention vérifiée' WHERE id = 'al2'$q$, 'CptAlerteControle_traitement_check');

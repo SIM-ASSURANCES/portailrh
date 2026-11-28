@@ -2,7 +2,7 @@
 # Gestion Compta, lot GC-1c : vérifie module, permissions, rôles de départ, attribution au DG superviseur et seed sur une base
 # PostgreSQL 16 JETABLE (conteneur créé puis supprimé ici, jamais la base de développement).
 #   1. migrations depuis zéro, `migrate diff` vide ;
-#   2. module, 18 + 1 permissions, 5 rôles et leurs 27 attributions ;
+#   2. module, 19 + 1 permissions, 5 rôles et leurs 29 attributions ;
 #   3. rejeu de la migration sur une base « existante » (rôle DG, rôle Finance) : le DG reçoit exactement 3 permissions, par
 #      permission sœur, aucun autre rôle n'est touché, le rejeu est sans effet ;
 #   4. seed : comptes de test, DG superviseur, paramètres, rejeu, absence de comptes en production, refus si mise en service.
@@ -39,14 +39,14 @@ echo "== 1. Migrations depuis zéro =="
 
 echo "== 2. Module, permissions, rôles =="
 verifier "module compta créé et actif" "t" "SELECT \"isActive\" FROM \"Module\" WHERE key = 'compta'"
-verifier "18 permissions dans le module compta" "18" "SELECT count(*) FROM \"Permission\" p JOIN \"Module\" m ON m.id = p.\"moduleId\" WHERE m.key = 'compta'"
+verifier "19 permissions dans le module compta (18 du socle + la lecture de la rémunération, C-36)" "19" "SELECT count(*) FROM \"Permission\" p JOIN \"Module\" m ON m.id = p.\"moduleId\" WHERE m.key = 'compta'"
 verifier "cpt.mettre_en_service dans le module technique systeme" "systeme" "SELECT m.key FROM \"Permission\" p JOIN \"Module\" m ON m.id = p.\"moduleId\" WHERE p.key = 'cpt.mettre_en_service'"
 verifier "5 rôles « Compta – »" "5" "SELECT count(*) FROM \"Role\" WHERE name LIKE 'Compta – %'"
 verifier "aucun rôle Compta n'est admin ni bénéficiaire de délégation" "0" "SELECT count(*) FROM \"Role\" WHERE name LIKE 'Compta – %' AND (\"estAdmin\" OR \"peutEtreBeneficiaireDelegation\")"
-verifier "27 attributions rôle-permission pour les rôles Compta" "27" "SELECT count(*) FROM \"RolePermission\" rp JOIN \"Role\" r ON r.id = rp.\"roleId\" WHERE r.name LIKE 'Compta – %'"
-verifier "RFCRH : 13 permissions" "13" "SELECT count(*) FROM \"RolePermission\" rp JOIN \"Role\" r ON r.id = rp.\"roleId\" WHERE r.name = 'Compta – RFCRH'"
+verifier "29 attributions rôle-permission pour les rôles Compta" "29" "SELECT count(*) FROM \"RolePermission\" rp JOIN \"Role\" r ON r.id = rp.\"roleId\" WHERE r.name LIKE 'Compta – %'"
+verifier "RFCRH : 14 permissions" "14" "SELECT count(*) FROM \"RolePermission\" rp JOIN \"Role\" r ON r.id = rp.\"roleId\" WHERE r.name = 'Compta – RFCRH'"
 verifier "RFCRH ne peut pas confirmer un rattachement (étape 1)" "0" "SELECT count(*) FROM \"RolePermission\" rp JOIN \"Role\" r ON r.id = rp.\"roleId\" JOIN \"Permission\" p ON p.id = rp.\"permissionId\" WHERE r.name = 'Compta – RFCRH' AND p.key = 'cpt.confirmer_rattachement'"
-verifier "Direction : consulter + trancher_litige seulement" "cpt.consulter,cpt.trancher_litige" "SELECT string_agg(p.key, ',' ORDER BY p.key) FROM \"RolePermission\" rp JOIN \"Role\" r ON r.id = rp.\"roleId\" JOIN \"Permission\" p ON p.id = rp.\"permissionId\" WHERE r.name = 'Compta – Direction'"
+verifier "Direction : consulter, lecture de la rémunération et trancher_litige seulement" "cpt.consulter,cpt.consulter_remuneration,cpt.trancher_litige" "SELECT string_agg(p.key, ',' ORDER BY p.key) FROM \"RolePermission\" rp JOIN \"Role\" r ON r.id = rp.\"roleId\" JOIN \"Permission\" p ON p.id = rp.\"permissionId\" WHERE r.name = 'Compta – Direction'"
 verifier "mise en service dans aucun rôle Compta" "0" "SELECT count(*) FROM \"RolePermission\" rp JOIN \"Role\" r ON r.id = rp.\"roleId\" JOIN \"Permission\" p ON p.id = rp.\"permissionId\" WHERE r.name LIKE 'Compta – %' AND p.key = 'cpt.mettre_en_service'"
 
 echo "== 3. Rejeu sur une base « existante » : le DG superviseur, par permission sœur =="
@@ -61,8 +61,8 @@ verifier "DG : exactement 3 permissions cpt" "cpt.consulter,cpt.mettre_en_servic
 verifier "règle par permission sœur : un autre rôle qui la porte la reçoit aussi" "3" "SELECT count(*) FROM \"RolePermission\" rp JOIN \"Permission\" p ON p.id = rp.\"permissionId\" WHERE rp.\"roleId\" = 'r-autre' AND p.key LIKE 'cpt.%'"
 verifier "Finance (sans permission sœur) ne reçoit rien" "0" "SELECT count(*) FROM \"RolePermission\" rp JOIN \"Permission\" p ON p.id = rp.\"permissionId\" WHERE rp.\"roleId\" = 'r-fin' AND p.key LIKE 'cpt.%'"
 verifier "aucun autre rôle existant n'est touché" "$AVANT" "SELECT count(*) FROM \"RolePermission\" rp JOIN \"Role\" r ON r.id = rp.\"roleId\" WHERE r.name NOT LIKE 'Compta – %' AND r.id NOT IN ('r-dg','r-autre')"
-verifier "rejeu : toujours 27 attributions Compta" "27" "SELECT count(*) FROM \"RolePermission\" rp JOIN \"Role\" r ON r.id = rp.\"roleId\" WHERE r.name LIKE 'Compta – %'"
-verifier "rejeu : toujours 19 permissions cpt et 5 rôles" "19/5" "SELECT (SELECT count(*) FROM \"Permission\" WHERE key LIKE 'cpt.%') || '/' || (SELECT count(*) FROM \"Role\" WHERE name LIKE 'Compta – %')"
+verifier "rejeu : toujours 29 attributions Compta" "29" "SELECT count(*) FROM \"RolePermission\" rp JOIN \"Role\" r ON r.id = rp.\"roleId\" WHERE r.name LIKE 'Compta – %'"
+verifier "rejeu : toujours 20 permissions cpt et 5 rôles" "20/5" "SELECT (SELECT count(*) FROM \"Permission\" WHERE key LIKE 'cpt.%') || '/' || (SELECT count(*) FROM \"Role\" WHERE name LIKE 'Compta – %')"
 psql_cpt -c "DELETE FROM \"RolePermission\" WHERE \"roleId\" IN ('r-dg','r-autre','r-fin')" >/dev/null
 psql_cpt -c "DELETE FROM \"Role\" WHERE id IN ('r-dg','r-autre','r-fin')" >/dev/null
 
@@ -70,12 +70,12 @@ echo "== 4. Seed =="
 (cd backend && npx tsx prisma/seed.ts >/dev/null 2>&1) || { echo "KO : le seed a échoué"; exit 1; }
 verifier "seed : 5 comptes de test Compta" "5" "SELECT count(*) FROM \"User\" WHERE email LIKE 'compta-%@simassurances.test'"
 verifier "seed : chaque compte a son rôle de départ" "5" "SELECT count(*) FROM \"User\" u JOIN \"Role\" r ON r.id = u.\"roleId\" WHERE u.email LIKE 'compta-%@simassurances.test' AND r.name LIKE 'Compta – %'"
-verifier "seed : le rôle DG porte les 3 permissions superviseur" "cpt.consulter,cpt.mettre_en_service,cpt.trancher_litige" "SELECT string_agg(p.key, ',' ORDER BY p.key) FROM \"RolePermission\" rp JOIN \"Role\" r ON r.id = rp.\"roleId\" JOIN \"Permission\" p ON p.id = rp.\"permissionId\" WHERE r.name = 'DG' AND p.key LIKE 'cpt.%'"
+verifier "seed : le rôle DG porte ses 4 permissions de superviseur" "cpt.consulter,cpt.consulter_remuneration,cpt.mettre_en_service,cpt.trancher_litige" "SELECT string_agg(p.key, ',' ORDER BY p.key) FROM \"RolePermission\" rp JOIN \"Role\" r ON r.id = rp.\"roleId\" JOIN \"Permission\" p ON p.id = rp.\"permissionId\" WHERE r.name = 'DG' AND p.key LIKE 'cpt.%'"
 verifier "seed : aucun autre rôle non Compta ne porte de permission cpt" "0" "SELECT count(*) FROM \"RolePermission\" rp JOIN \"Role\" r ON r.id = rp.\"roleId\" JOIN \"Permission\" p ON p.id = rp.\"permissionId\" WHERE p.key LIKE 'cpt.%' AND r.name NOT LIKE 'Compta – %' AND r.name <> 'DG'"
-verifier "seed : 27 attributions pour les rôles Compta" "27" "SELECT count(*) FROM \"RolePermission\" rp JOIN \"Role\" r ON r.id = rp.\"roleId\" WHERE r.name LIKE 'Compta – %'"
-verifier "seed : 12 paramètres par défaut" "12" 'SELECT count(*) FROM "CptParametre"'
+verifier "seed : 29 attributions pour les rôles Compta" "29" "SELECT count(*) FROM \"RolePermission\" rp JOIN \"Role\" r ON r.id = rp.\"roleId\" WHERE r.name LIKE 'Compta – %'"
+verifier "seed : 13 paramètres par défaut (12 du socle + la tolérance d'écart, C-39)" "13" 'SELECT count(*) FROM "CptParametre"'
 (cd backend && npx tsx prisma/seed.ts >/dev/null 2>&1) || { echo "KO : le seed rejoué a échoué"; exit 1; }
-verifier "seed rejoué : toujours 5 comptes Compta, 12 paramètres, 27 attributions" "5/12/27" "SELECT (SELECT count(*) FROM \"User\" WHERE email LIKE 'compta-%@simassurances.test') || '/' || (SELECT count(*) FROM \"CptParametre\") || '/' || (SELECT count(*) FROM \"RolePermission\" rp JOIN \"Role\" r ON r.id = rp.\"roleId\" WHERE r.name LIKE 'Compta – %')"
+verifier "seed rejoué : toujours 5 comptes Compta, 13 paramètres, 29 attributions" "5/13/29" "SELECT (SELECT count(*) FROM \"User\" WHERE email LIKE 'compta-%@simassurances.test') || '/' || (SELECT count(*) FROM \"CptParametre\") || '/' || (SELECT count(*) FROM \"RolePermission\" rp JOIN \"Role\" r ON r.id = rp.\"roleId\" WHERE r.name LIKE 'Compta – %')"
 (cd backend && NODE_ENV=production npx tsx prisma/seed.ts >/dev/null 2>&1) || { echo "KO : le seed en production a échoué"; exit 1; }
 verifier "seed en production : aucun compte de test Compta" "0" "SELECT count(*) FROM \"User\" WHERE email LIKE 'compta-%@simassurances.test'"
 verifier "seed en production : les rôles Compta existent quand même" "5" "SELECT count(*) FROM \"Role\" WHERE name LIKE 'Compta – %'"

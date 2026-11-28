@@ -85,7 +85,8 @@ for (const [cle, libelle] of Object.entries(TACHES)) {
   const carte = p.locator(`[data-tache="${cle}"]`);
   verifier(`4. le moniteur affiche la tâche ${cle}`, (await carte.count()) === 1 && (await carte.innerText()).includes(libelle));
 }
-// GC-6b : les relances et le résumé du lundi ne sont plus vides ; le rappel de la taxe (GC-8) l'est encore, il sert de témoin.
+// Plus aucune tâche n'est vide depuis GC-8f : le rappel de la taxe sert de témoin. Le module a été mis en service plus haut (trace) :
+// son premier passage réserve sans rien envoyer. Lancer ce script avec PLANIFICATEUR_ACTIF=false, sinon le planificateur le précède.
 await p.locator('[data-tache="COMPTA_RAPPEL_TCA"]').getByRole("button", { name: "Lancer maintenant" }).click();
 // Base jetable neuve, planificateur coupé : la première ligne COMPTA_RAPPEL_TCA est celle du clic.
 let ligne;
@@ -94,9 +95,9 @@ for (let i = 0; i < 30 && !ligne; i++) {
   if (!ligne) await new Promise((r) => setTimeout(r, 500));
 }
 verifier("4. « Lancer maintenant » écrit une exécution MANUELLE réussie", ligne?.declenchement === "MANUEL" && ligne?.statut === "SUCCES", JSON.stringify(ligne));
-verifier("4. le bilan est celui d'une tâche vide", ligne?.bilan?.enAttenteDuModule === true && ligne?.bilan?.traites === 0 && ligne?.bilan?.erreurs === 0);
+verifier("4. bilan lisible du premier passage : rien d'envoyé, aucune erreur", ligne?.bilan?.premierPassage === true && ligne?.bilan?.notifications === 0 && ligne?.bilan?.erreurs === 0, JSON.stringify(ligne?.bilan));
 await p.goto(`${B}/admin/journal-technique`);
-verifier("4. le moniteur dit « Aucun traitement pour l'instant »", /Aucun traitement pour l'instant/.test(await p.locator('[data-tache="COMPTA_RAPPEL_TCA"]').innerText()));
+verifier("4. le moniteur affiche ce bilan en clair", /0 élément traité, 0 erreur/.test(await p.locator('[data-tache="COMPTA_RAPPEL_TCA"]').innerText()), await p.locator('[data-tache="COMPTA_RAPPEL_TCA"]').innerText());
 const incidents = (await db.query(`SELECT count(*)::int AS n FROM "JournalTechnique" WHERE contexte->>'tache' LIKE 'COMPTA\\_%'`)).rows[0].n;
 verifier("4. aucun incident technique n'est journalisé par ces tâches", incidents === 0, `${incidents} incident(s)`);
 

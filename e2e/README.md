@@ -53,6 +53,9 @@ les scripts Gestion Compta, Congés et FeedbackApp : `allerA` / `recharger` / `a
 
 Gestion Compta : `COMPTA_PG_PORT` (script de schéma) et `E2E_PG_PORT` + `E2E_DATABASE_URL` (base jetable) changent les ports quand Windows réserve 55497 / 55498.
 
+`compta-gc1e.mjs` et `compta-gc6b.mjs` se lancent sur une base démarrée avec `PLANIFICATEUR_ACTIF=false`. `conges-recette.mjs` ne passe que du
+lundi au vendredi : son scénario 11 saisit un congé daté du jour, refusé un week-end (règle R4).
+
 ## Fiabilisation du pointage (2026-10-14)
 
 ```bash
