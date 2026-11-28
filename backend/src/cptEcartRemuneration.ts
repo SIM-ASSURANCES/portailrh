@@ -48,5 +48,16 @@ export function detecterEcartsRemunerationCpt(entree: {
   return ecarts;
 }
 
+/**
+ * Alertes non traitées réparties selon la tolérance D'AUJOURD'HUI (C-44) : un écart qu'elle couvre sort de la liste « à traiter »
+ * sans être effacé ni marqué traité ; il y revient si la tolérance redescend.
+ */
+export function repartirEcartsSelonToleranceCpt<T extends { ecart: bigint }>(alertes: readonly T[], toleranceCentimes: bigint): { aTraiter: T[]; sousTolerance: T[] } {
+  const aTraiter: T[] = [];
+  const sousTolerance: T[] = [];
+  for (const a of alertes) ((a.ecart < ZERO ? -a.ecart : a.ecart) <= toleranceCentimes ? sousTolerance : aTraiter).push(a);
+  return { aTraiter, sousTolerance };
+}
+
 /** Une seule alerte par contrat, nature et écart : cette clé est unique en base (`CptAlerteControle`). */
 export const cleEcartRemunerationCpt = (contratId: string, nature: NatureBordereauCpt, ecart: bigint): string => `${contratId}|${nature}|${ecart}`;

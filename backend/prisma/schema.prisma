@@ -197,6 +197,7 @@ model User {
   cptCompensationsValidees     CptCompensation[]             @relation("CptCompensationValideePar")
   cptAnnulationsRemuneration   CptAnnulationRemuneration[]   @relation("CptAnnulationRemunerationCreePar")
   cptTropVersesCrees           CptTropVerse[]                @relation("CptTropVerseCreePar")
+  cptAlertesTraitees          CptAlerteControle[]        @relation("CptAlerteControleTraiteePar")
   cptRecuperationsTropVerse    CptRecuperationTropVerse[]    @relation("CptRecuperationTropVerseCreePar")
 }
 
@@ -3197,6 +3198,11 @@ model CptAlerteControle {
   creeAt    DateTime          @default(now())
   /// Montants d'une alerte d'écart de rémunération (C-39) ; nul pour les paliers de relance.
   detail    Json?
+  /// Alerte d'écart marquée traitée (C-44) : les trois ensemble, une fois pour toutes.
+  traiteeAt       DateTime?
+  traiteeParId    String?
+  traiteePar      User?     @relation("CptAlerteControleTraiteePar", fields: [traiteeParId], references: [id], onDelete: Restrict)
+  motifTraitement String?
 
   @@unique([objet, objetId, palier])
   @@index([objet, palier])

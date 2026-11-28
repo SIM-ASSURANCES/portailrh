@@ -22,8 +22,11 @@ import {
   TAILLE_PAGE_SUIVI_CPT,
   totalTropVerseARecupererCpt,
   type FiltresSuiviCpt,
+  type ListeEcartsRemunerationCpt,
   type RechercheBruteCpt,
 } from "backend";
+
+import { TraiterEcart } from "./TraiterEcart";
 
 /**
  * Contrôle hebdomadaire (lot GC-6, docs/PLAN_GESTION_COMPTA.md) : les deux listes de travail issues du rapprochement. Lecture :
@@ -130,7 +133,7 @@ export default async function ControleHebdomadairePage({ searchParams }: { searc
         <p className="text-xs text-muted-foreground">Les chiffres ci-dessus portent sur toutes les lignes, sans tenir compte des filtres des listes.</p>
       </section>
 
-      {ecarts && <EcartsRemuneration ecarts={ecarts} />}
+      {ecarts && <EcartsRemuneration ecarts={ecarts} autorise={hasPermission(session, "cpt.gerer_conventions")} />}
 
       <form method="get" className="flex flex-wrap items-end gap-3" data-filtres-controle>
         <label className="block w-full text-sm sm:w-40">
@@ -303,49 +306,101 @@ export default async function ControleHebdomadairePage({ searchParams }: { searc
   );
 }
 
-function EcartsRemuneration({ ecarts }: { ecarts: Awaited<ReturnType<typeof listerEcartsRemunerationCpt>> }) {
+function TableEcarts({
+  lignes,
+  etat,
+  autorise = false,
+}: {
+  lignes: ListeEcartsRemunerationCpt["aTraiter"];
+  etat: "a-traiter" | "traitee" | "sous-tolerance";
+  autorise?: boolean;
+}) {
+  return (
+    <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
+      <table className="w-full min-w-[720px] text-left text-sm">
+        <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
+          <tr>
+            {["Police", "Nature", "Bordereau", "D'après les conventions", "Écart", "Relevé le", ...(etat === "a-traiter" ? ["Traitement"] : etat === "traitee" ? ["Traitée"] : [])].map((t) => (
+              <th key={t} className="px-3 py-2">
+                {t}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {lignes.map((e) => {
+            const cle = `${e.numPolice}-${e.nature}`;
+            return (
+              <tr
+                key={e.id}
+                className="border-b border-border last:border-0 align-top"
+                {...(etat === "a-traiter" ? { "data-ecart": cle } : etat === "traitee" ? { "data-ecart-traite": cle } : { "data-ecart-sous-tolerance": cle })}
+              >
+                <td className="whitespace-nowrap px-3 py-2 font-semibold text-foreground">{e.numPolice}</td>
+                <td className="px-3 py-2">{LIBELLE_NATURE_REMUNERATION_CPT[e.nature]}</td>
+                <td className="whitespace-nowrap px-3 py-2 tabular-nums">{formaterMontantCpt(e.declare)}</td>
+                <td className="whitespace-nowrap px-3 py-2 tabular-nums">{formaterMontantCpt(e.attendu)}</td>
+                <td className="whitespace-nowrap px-3 py-2 font-semibold tabular-nums" data-montant-ecart>
+                  {formaterMontantCpt(e.ecart)}
+                </td>
+                <td className="whitespace-nowrap px-3 py-2">{formaterDateCpt(e.detecteLe)}</td>
+                {etat === "a-traiter" && (
+                  <td className="px-3 py-2">
+                    <TraiterEcart alerteId={e.id} autorise={autorise} />
+                  </td>
+                )}
+                {etat === "traitee" && e.traitement && (
+                  <td className="px-3 py-2">
+                    {formaterDateCpt(e.traitement.le)} · {e.traitement.par}
+                    <span className="block text-xs text-muted-foreground">{e.traitement.motif}</span>
+                  </td>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function EcartsRemuneration({ ecarts, autorise }: { ecarts: ListeEcartsRemunerationCpt; autorise: boolean }) {
   return (
     <section className="space-y-3" data-ecarts-remuneration>
       <h2 className="text-base font-bold text-foreground">
-        Écarts de commission et de frais de gestion <span className="text-sm font-normal text-muted-foreground">({ecarts.total.toLocaleString("fr-FR")})</span>
+        Écarts de commission et de frais de gestion à traiter{" "}
+        <span className="text-sm font-normal text-muted-foreground">({ecarts.nbATraiter.toLocaleString("fr-FR")})</span>
       </h2>
       <p className="text-sm text-muted-foreground">
-        Montants du bordereau de production différents du total calculé avec les conventions, relevés à l&apos;import. Montants en FCFA, au moment de la détection.
+        Montants du bordereau de production différents du total calculé avec les conventions, relevés à l&apos;import. Montants en FCFA, au moment de la détection. Tolérance
+        actuelle : {formaterMontantCpt(ecarts.toleranceFcfa)} FCFA (réglable dans « Paramètres »).
       </p>
-      {ecarts.lignes.length === 0 ? (
+      {ecarts.aTraiter.length === 0 ? (
         <p className="rounded-lg border border-border bg-muted/40 px-4 py-6 text-center text-sm text-muted-foreground" data-aucun-ecart>
-          Aucun écart relevé.
+          Aucun écart à traiter.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
-          <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
-              <tr>
-                {["Police", "Nature", "Bordereau", "D'après les conventions", "Écart", "Relevé le"].map((t) => (
-                  <th key={t} className="px-3 py-2">
-                    {t}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {ecarts.lignes.map((e) => (
-                <tr key={e.id} className="border-b border-border last:border-0" data-ecart={`${e.numPolice}-${e.nature}`}>
-                  <td className="whitespace-nowrap px-3 py-2 font-semibold text-foreground">{e.numPolice}</td>
-                  <td className="px-3 py-2">{LIBELLE_NATURE_REMUNERATION_CPT[e.nature]}</td>
-                  <td className="whitespace-nowrap px-3 py-2 tabular-nums">{formaterMontantCpt(e.declare)}</td>
-                  <td className="whitespace-nowrap px-3 py-2 tabular-nums">{formaterMontantCpt(e.attendu)}</td>
-                  <td className="whitespace-nowrap px-3 py-2 font-semibold tabular-nums" data-montant-ecart>
-                    {formaterMontantCpt(e.ecart)}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2">{formaterDateCpt(e.detecteLe)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <TableEcarts lignes={ecarts.aTraiter} etat="a-traiter" autorise={autorise} />
       )}
-      {ecarts.total > ecarts.lignes.length && <p className="text-xs text-muted-foreground">Les {ecarts.lignes.length} plus récents sont affichés.</p>}
+      {ecarts.nbATraiter > ecarts.aTraiter.length && <p className="text-xs text-muted-foreground">Les {ecarts.aTraiter.length} plus récents sont affichés.</p>}
+      {ecarts.nbTraitees > 0 && (
+        <details data-ecarts-traites>
+          <summary className="cursor-pointer text-sm font-semibold text-primary">Alertes traitées ({ecarts.nbTraitees.toLocaleString("fr-FR")})</summary>
+          <div className="mt-2">
+            <TableEcarts lignes={ecarts.traitees} etat="traitee" />
+          </div>
+        </details>
+      )}
+      {ecarts.nbSousTolerance > 0 && (
+        <details data-ecarts-sous-tolerance>
+          <summary className="cursor-pointer text-sm font-semibold text-primary">
+            Écarts couverts par la tolérance actuelle, non traités ({ecarts.nbSousTolerance.toLocaleString("fr-FR")})
+          </summary>
+          <div className="mt-2">
+            <TableEcarts lignes={ecarts.sousTolerance} etat="sous-tolerance" />
+          </div>
+        </details>
+      )}
     </section>
   );
 }

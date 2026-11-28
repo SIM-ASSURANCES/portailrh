@@ -881,6 +881,7 @@ export async function supprimerUtilisateurAction(
     cptAnnulationsRemunerationFaites,
     cptCreancesTropVerseCreees,
     cptRecuperationsTropVerseFaites,
+    cptAlertesEcartTraitees,
     justificationsDecidees,
     lignesSoumisesAuDG,
     lignesDecideesParDG,
@@ -980,6 +981,7 @@ export async function supprimerUtilisateurAction(
     prisma.cptAnnulationRemuneration.count({ where: { creeParId: userId } }),
     prisma.cptTropVerse.count({ where: { creeParId: userId } }),
     prisma.cptRecuperationTropVerse.count({ where: { creeParId: userId } }),
+    prisma.cptAlerteControle.count({ where: { traiteeParId: userId } }),
     // Pointage V2 : justifications de retard / départ anticipé décidées par ce compte (RESTRICT).
     prisma.justificationPointage.count({ where: { decideurId: userId } }),
     // Soumission au DG ligne par ligne (2026-10-10) : 2 relations vers User supplémentaires (SET NULL en base).
@@ -1079,6 +1081,7 @@ export async function supprimerUtilisateurAction(
   if (cptCompensationsFaites > 0) blocages.push(`validé ${cptCompensationsFaites} compensation(s) de Gestion Compta`);
   if (cptAnnulationsRemunerationFaites > 0) blocages.push(`annulé ${cptAnnulationsRemunerationFaites} règlement(s) ou compensation(s) de Gestion Compta`);
   if (cptCreancesTropVerseCreees > 0) blocages.push(`créé ${cptCreancesTropVerseCreees} créance(s) trop-versé de Gestion Compta`);
+  if (cptAlertesEcartTraitees > 0) blocages.push(`traité ${cptAlertesEcartTraitees} alerte(s) d'écart de Gestion Compta`);
   if (cptRecuperationsTropVerseFaites > 0) blocages.push(`enregistré ${cptRecuperationsTropVerseFaites} récupération(s) de trop-versé de Gestion Compta`);
   if (justificationsDecidees > 0)
     blocages.push(`décidé ${justificationsDecidees} justification(s) de retard ou de départ anticipé`);

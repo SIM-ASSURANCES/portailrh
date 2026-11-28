@@ -1,5 +1,7 @@
 import type { Prisma, PrismaClient } from "./generated/prisma/client";
-import { cleEcartRemunerationCpt, detecterEcartsRemunerationCpt, type NatureBordereauCpt } from "./cptEcartRemuneration";
+import { ecrireAudit } from "./cptAudit";
+import { cleEcartRemunerationCpt, detecterEcartsRemunerationCpt, repartirEcartsSelonToleranceCpt, type NatureBordereauCpt } from "./cptEcartRemuneration";
+import { lireMotifRemunerationCpt } from "./cptReglementPartenaire";
 import { texteDepuisCentimes } from "./cptEcheancier";
 import { chargerParametresCpt } from "./cptParametres";
 import type { NatureRemunerationCpt } from "./cptReferentiels";
@@ -94,16 +96,89 @@ export async function alerterEcartsRemunerationCpt(db: EcartRemunerationDbCpt, c
 export interface LigneEcartRemunerationCpt extends DetailEcartRemunerationCpt {
   id: string;
   detecteLe: Date;
+  traitement: { le: Date; par: string; motif: string } | null;
 }
 
 export const TAILLE_LISTE_ECARTS_CPT = 100;
 
-/** Les alertes d'écart les plus récentes (écran de contrôle). Montre des montants de rémunération : lecture C-36 exigée par l'écran. */
-export async function listerEcartsRemunerationCpt(db: Pick<PrismaClient, "cptAlerteControle">): Promise<{ lignes: LigneEcartRemunerationCpt[]; total: number }> {
+export interface ListeEcartsRemunerationCpt {
+  /** Ni traitées, ni couvertes par la tolérance actuelle ; les plus récentes d'abord. */
+  aTraiter: LigneEcartRemunerationCpt[];
+  nbATraiter: number;
+  /** Non traitées mais couvertes par la tolérance actuelle : consultables. */
+  sousTolerance: LigneEcartRemunerationCpt[];
+  nbSousTolerance: number;
+  /** Marquées traitées : consultables, les plus récemment traitées d'abord. */
+  traitees: LigneEcartRemunerationCpt[];
+  nbTraitees: number;
+  toleranceFcfa: number;
+}
+
+/** Les alertes d'écart (écran de contrôle). Montre des montants de rémunération : lecture C-36 exigée par l'écran. */
+export async function listerEcartsRemunerationCpt(db: Pick<PrismaClient, "cptAlerteControle" | "cptParametre">): Promise<ListeEcartsRemunerationCpt> {
   const where = { objet: "ECART_REMUNERATION" } as const;
-  const [lues, total] = await Promise.all([
-    db.cptAlerteControle.findMany({ where, orderBy: [{ creeAt: "desc" }, { objetId: "asc" }], take: TAILLE_LISTE_ECARTS_CPT }),
-    db.cptAlerteControle.count({ where }),
+  const inclusion = { traiteePar: { select: { fullName: true } } } as const;
+  const [parametres, ouvertes, traitees, nbTraitees] = await Promise.all([
+    chargerParametresCpt(db),
+    db.cptAlerteControle.findMany({ where: { ...where, traiteeAt: null }, orderBy: [{ creeAt: "desc" }, { objetId: "asc" }], include: inclusion }),
+    db.cptAlerteControle.findMany({ where: { ...where, traiteeAt: { not: null } }, orderBy: [{ traiteeAt: "desc" }, { objetId: "asc" }], take: TAILLE_LISTE_ECARTS_CPT, include: inclusion }),
+    db.cptAlerteControle.count({ where: { ...where, traiteeAt: { not: null } } }),
   ]);
-  return { total, lignes: lues.map((a) => ({ ...(a.detail as unknown as DetailEcartRemunerationCpt), id: a.id, detecteLe: a.creeAt })) };
+  const ligne = (a: (typeof ouvertes)[number]): LigneEcartRemunerationCpt => ({
+    ...(a.detail as unknown as DetailEcartRemunerationCpt),
+    id: a.id,
+    detecteLe: a.creeAt,
+    traitement: a.traiteeAt ? { le: a.traiteeAt, par: a.traiteePar?.fullName ?? "—", motif: a.motifTraitement ?? "" } : null,
+  });
+  const toleranceFcfa = parametres["remuneration.tolerance_ecart_fcfa"];
+  // L'écart enregistré est un montant en texte, signé, à deux décimales.
+  const enCentimes = ouvertes.map((a) => {
+    const l = ligne(a);
+    return { l, ecart: BigInt(Math.round(Number(l.ecart) * 100)) };
+  });
+  const { aTraiter, sousTolerance } = repartirEcartsSelonToleranceCpt(enCentimes, BigInt(Math.round(toleranceFcfa * 100)));
+  return {
+    aTraiter: aTraiter.slice(0, TAILLE_LISTE_ECARTS_CPT).map((x) => x.l),
+    nbATraiter: aTraiter.length,
+    sousTolerance: sousTolerance.slice(0, TAILLE_LISTE_ECARTS_CPT).map((x) => x.l),
+    nbSousTolerance: sousTolerance.length,
+    traitees: traitees.map(ligne),
+    nbTraitees,
+    toleranceFcfa,
+  };
+}
+
+export type ResultatTraitementEcartCpt = { ok: true } | { ok: false; message: string };
+
+/**
+ * Marque une alerte d'écart « traitée » : motif obligatoire, auteur et date, une fois pour toutes. Mise à jour conditionnée à l'état
+ * non traité (deux clics simultanés : un seul passe). Elle ne réapparaît pas tant que l'écart est le même (clé unique de l'alerte).
+ * `cpt.gerer_conventions` et la lecture de la rémunération sont vérifiées par l'action.
+ */
+export async function traiterEcartRemunerationCpt(
+  db: Prisma.TransactionClient,
+  p: { alerteId: string; motif: unknown; userId: string; ip?: string | null; maintenant?: Date },
+): Promise<ResultatTraitementEcartCpt> {
+  const motif = lireMotifRemunerationCpt(p.motif);
+  if (!motif.ok) return { ok: false, message: motif.message };
+  const maintenant = p.maintenant ?? new Date();
+  const { count } = await db.cptAlerteControle.updateMany({
+    where: { id: p.alerteId, objet: "ECART_REMUNERATION", traiteeAt: null },
+    data: { traiteeAt: maintenant, traiteeParId: p.userId, motifTraitement: motif.motif },
+  });
+  if (count === 0) {
+    const existe = await db.cptAlerteControle.findFirst({ where: { id: p.alerteId, objet: "ECART_REMUNERATION" }, select: { id: true } });
+    return { ok: false, message: existe ? "Cette alerte est déjà traitée." : "Alerte introuvable." };
+  }
+  const alerte = await db.cptAlerteControle.findUniqueOrThrow({ where: { id: p.alerteId }, select: { detail: true } });
+  await ecrireAudit(db, {
+    entite: "CptAlerteControle",
+    entiteId: p.alerteId,
+    action: "traitement_ecart_remuneration",
+    apres: alerte.detail as Record<string, unknown>,
+    motif: motif.motif,
+    userId: p.userId,
+    ip: p.ip,
+  });
+  return { ok: true };
 }

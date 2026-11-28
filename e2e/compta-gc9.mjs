@@ -8,7 +8,8 @@
 //        permission, deux compensations simultanées, honoraires « à régulariser » après résiliation ;
 //   9h : annulations (Q22) : jamais par l'auteur, compensation d'abord, « aucun versement » exigé, deux annulations simultanées,
 //        le net payable revient et le RFCRH ressaisit un règlement correct ;
-//   9t : alerte d'écart de taux après un import de production par l'écran, jamais en double, lecture réservée ;
+//   9t : alerte d'écart de taux après un import de production par l'écran, jamais en double, lecture réservée ; marquée traitée (C-44),
+//        jamais recréée au second import, nouvelle alerte pour un écart différent ; tolérance modifiée à l'écran des paramètres ;
 //   9g : relevé par partenaire et par nature, par période (trimestre en cours par défaut, solde d'ouverture, tout l'historique) (écran, mêmes chiffres que la fiche), exports CSV / Excel et PDF recoupés, accès refusés,
 //        390 px. Le PDF est relu avec `pdftotext` ;
 //   9q : la lecture de la rémunération est réservée (cpt.consulter_remuneration) : rubrique, pages, onglet Conventions, exports,
@@ -501,9 +502,81 @@ if (partie("9t")) {
     verifier(`9t. ${compte.split("@")[0]} : contrôle hebdomadaire lisible, sans la liste des écarts ni ses montants`, (await p.locator("[data-ecarts-remuneration]").count()) === 0 && !(await p.content()).includes("POL-ALERTE-1-COMMISSION"));
     await p.close();
   }
+  // ---------- Marquer traitée (C-44) ----------
+  const lister = async (compte) => {
+    const p = await ouvrir(compte, "/compta/controle");
+    await p.locator("[data-ecarts-remuneration]").waitFor();
+    return p;
+  };
+  const dir = await lister(DIRECTION);
+  verifier("9t. Direction (sans cpt.gerer_conventions) : « Marquer traitée » visible et grisé avec la raison", (await dir.locator('[data-ecart="POL-ALERTE-1-COMMISSION"] [data-traiter-ecart]').isDisabled()) && /ne permet pas de gérer les conventions/.test(await dir.locator('[data-ecart="POL-ALERTE-1-COMMISSION"]').innerText()));
+  await dir.close();
+
+  const rf = await lister(RFCRH);
+  const aTraiter = rf.locator('[data-ecart="POL-ALERTE-1-COMMISSION"]');
+  await aTraiter.locator("[data-traiter-ecart]").click();
+  await aTraiter.locator('textarea[name="motif"]').fill("ok");
+  await declencherAction(rf, () => aTraiter.locator('button[type="submit"]').click());
+  verifier("9t. motif de moins de 10 caractères : refusé par le serveur", /motif est obligatoire/.test(await aTraiter.locator("[data-message-ecart]").innerText()) && (await compter("CptAlerteControle", `"traiteeAt" IS NOT NULL`)) === 0);
+  await aTraiter.locator('textarea[name="motif"]').fill("Taux exceptionnel convenu avec le courtier");
+  const reqTraiter = await declencherAction(rf, () => aTraiter.locator('button[type="submit"]').click());
+  await recharger(rf);
+  const traitee = await un(`SELECT a."traiteeAt" IS NOT NULL AS datee, a."motifTraitement" AS motif, u.email FROM "CptAlerteControle" a JOIN "User" u ON u.id = a."traiteeParId" WHERE a.objet = 'ECART_REMUNERATION'`);
+  verifier("9t. traitée : motif, auteur et date en base, audit", traitee?.datee && traitee.motif === "Taux exceptionnel convenu avec le courtier" && traitee.email === RFCRH && (await compter("CptAudit", `action = 'traitement_ecart_remuneration'`)) === 1, JSON.stringify(traitee));
+  verifier("9t. elle sort de la liste « à traiter » mais reste consultable avec son motif", (await rf.locator("[data-ecart]").count()) === 0 && (await rf.locator("[data-aucun-ecart]").count()) === 1 && (await rf.locator('[data-ecart-traite="POL-ALERTE-1-COMMISSION"]').count()) === 1 && /Taux exceptionnel convenu/.test((await rf.locator('[data-ecart-traite="POL-ALERTE-1-COMMISSION"]').textContent()) ?? ""));
+  await rf.close();
+  const repDeux = await rejouer(RFCRH, reqTraiter);
+  verifier("9t. une alerte traitée ne se traite pas deux fois", /déjà traitée/.test(repDeux), repDeux.slice(0, 160));
+  for (const compte of [DIRECTION, COMMERCIAL, PRODUCTION, COMPTABLE]) {
+    const rep = await rejouer(compte, reqTraiter);
+    verifier(`9t. rejeu direct de « marquer traitée » par ${compte.split("@")[0]} : refusé`, /Action non autoris/.test(rep) && (await compter("CptAudit", `action = 'traitement_ecart_remuneration'`)) === 1, rep.slice(0, 120));
+  }
+
+  // Second import du même écart : jamais recréée.
+  await importer("bordereau-alerte-3.csv", bordereau([...lignesBordereau, police("POL-ALERTE-4", { "Commission déclarée": "10000" })]));
+  verifier("9t. nouvel import au même écart : l'alerte traitée ne réapparaît pas", (await ecarts()).length === 1 && (await compter("CptAlerteControle", `objet = 'ECART_REMUNERATION' AND "traiteeAt" IS NULL`)) === 0);
+
+  // Un écart DIFFÉRENT (convention plus précise à 12 %) : nouvelles alertes.
+  await sql(`INSERT INTO "CptConvention" (id,"partenaireId","produitCode",nature,taux,base,"faitGenerateur","modeReglement","apporteurId","dateEffet","creeParId")
+             SELECT 'cv-alerte-12', p.id, 'ALERTE', 'COMMISSION', 0.12, 'TTC', 'EMISSION', 'AU_PRORATA', p.id, '2020-01-01', u.id FROM "CptPartenaire" p, "User" u WHERE p.nom = 'Courtier Alerte' AND u.email = $1`, [RFCRH]);
+  await importer("bordereau-alerte-4.csv", bordereau([...lignesBordereau, police("POL-ALERTE-5", {})]));
+  const nouveaux = await sql(`SELECT detail->>'numPolice' AS police, (detail->>'ecart')::float AS ecart FROM "CptAlerteControle" WHERE objet = 'ECART_REMUNERATION' AND "traiteeAt" IS NULL ORDER BY 1`);
+  verifier("9t. écart différent : nouvelle alerte pour le même contrat (+3 000), et −2 000 pour le contrat devenu non conforme", JSON.stringify(nouveaux) === JSON.stringify([{ police: "POL-ALERTE-1", ecart: 3000 }, { police: "POL-ALERTE-2", ecart: -2000 }]) && (await ecarts()).length === 3, JSON.stringify(nouveaux));
+
+  // ---------- Tolérance, à l'écran des paramètres ----------
+  const enregistrerTolerance = async (valeur) => {
+    const p = await ouvrir(RFCRH, "/compta/parametres");
+    await p.locator('[data-form-tolerance] input[name="tolerance"]').fill(valeur);
+    const req = await declencherAction(p, () => p.locator('[data-form-tolerance] button[type="submit"]').click());
+    const erreur = (await p.locator("[data-message-tolerance]").count()) ? await p.locator("[data-message-tolerance]").innerText() : "";
+    await p.close();
+    return { req, erreur };
+  };
+  const valeurTolerance = async () => (await un(`SELECT valeur FROM "CptParametre" WHERE cle = 'remuneration.tolerance_ecart_fcfa'`)).valeur;
+  const refusee = await enregistrerTolerance("-5");
+  verifier("9t. tolérance négative : refusée avec le message du paramètre", /n'est pas un montant/.test(refusee.erreur) && (await valeurTolerance()) === "0", refusee.erreur);
+  const acceptee = await enregistrerTolerance("2 500");
+  verifier("9t. tolérance de 2 500 enregistrée, avec auteur et audit", (await valeurTolerance()) === "2500" && (await compter("CptParametre", `cle = 'remuneration.tolerance_ecart_fcfa' AND "majParId" IS NOT NULL`)) === 1 && (await compter("CptAudit", `action = 'modification_parametre'`)) === 1);
+  for (const compte of [DIRECTION, COMMERCIAL, PRODUCTION]) {
+    const rep = await rejouer(compte, acceptee.req, () => ["999"]);
+    verifier(`9t. rejeu direct de la tolérance par ${compte.split("@")[0]} : refusé`, /Action non autoris/.test(rep) && (await valeurTolerance()) === "2500", rep.slice(0, 120));
+  }
+  const lecture = await ouvrir(DIRECTION, "/compta/parametres");
+  verifier("9t. Direction : tolérance lisible, champ et bouton grisés", (await lecture.locator('[data-form-tolerance] input[name="tolerance"]').isDisabled()) && (await lecture.locator('[data-form-tolerance] button[type="submit"]').isDisabled()) && (await lecture.locator('[data-form-tolerance] input[name="tolerance"]').inputValue()) === "2500");
+  await lecture.close();
+  const apresTolerance = await lister(RFCRH);
+  verifier("9t. le petit écart (−2 000) disparaît de la liste à traiter, le gros (+3 000) reste ; rien n'est effacé", (await apresTolerance.locator('[data-ecart="POL-ALERTE-2-COMMISSION"]').count()) === 0 && (await apresTolerance.locator('[data-ecart="POL-ALERTE-1-COMMISSION"]').count()) === 1 && (await apresTolerance.locator('[data-ecart-sous-tolerance="POL-ALERTE-2-COMMISSION"]').count()) === 1 && (await ecarts()).length === 3);
+  await apresTolerance.close();
+  // À l'import, un écart sous la tolérance ne crée plus rien (12 500 déclarés contre 12 000).
+  await importer("bordereau-alerte-5.csv", bordereau([police("POL-ALERTE-6", { "Commission déclarée": "12500" })]));
+  verifier("9t. import : un écart de 500, sous la tolérance, ne crée aucune alerte", (await ecarts()).length === 3 && (await compter("CptContrat", `"numPolice" = 'POL-ALERTE-6'`)) === 1);
+
   const m = await ouvrir(RFCRH, "/compta/controle", { width: 390, height: 844 });
   verifier("9t. 390 px : contrôle hebdomadaire sans défilement horizontal de la page", await m.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
   await m.close();
+  const mp = await ouvrir(RFCRH, "/compta/parametres", { width: 390, height: 844 });
+  verifier("9t. 390 px : paramètres sans défilement horizontal de la page", await mp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+  await mp.close();
 }
 
 // =====================================================================================================================

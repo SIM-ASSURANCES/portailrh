@@ -130,6 +130,15 @@ SELECT pg_temp.doit_reussir('contrat résilié puis annulé : la première date 
   PERFORM pg_temp.attendre((SELECT "abandonneLe" IS NULL FROM "CptContrat" WHERE id = 'k1'), 'date non effacée');
 END $d$$q$);
 
+-- 3 ter. Alerte d'écart marquée traitée (C-44, migration 20261204090000_compta_ecarts_traites).
+INSERT INTO "CptAlerteControle" (id,objet,"objetId",palier,detail) VALUES ('al1','ECART_REMUNERATION','k1|COMMISSION|50000','ALERTE','{}'), ('al2','ENCAISSEMENT_SANS_CONTRAT','e1','RELANCE',NULL);
+SELECT pg_temp.doit_echouer('traitement incomplet (sans auteur) refusé', $q$UPDATE "CptAlerteControle" SET "traiteeAt" = now(), "motifTraitement" = 'Convention vérifiée' WHERE id = 'al1'$q$, 'CptAlerteControle_traitement_check');
+SELECT pg_temp.doit_echouer('motif de traitement trop court refusé', $q$UPDATE "CptAlerteControle" SET "traiteeAt" = now(), "traiteeParId" = 'u-dir', "motifTraitement" = 'ok' WHERE id = 'al1'$q$, 'CptAlerteControle_traitement_check');
+SELECT pg_temp.doit_echouer('seule une alerte d''écart se traite', $q$UPDATE "CptAlerteControle" SET "traiteeAt" = now(), "traiteeParId" = 'u-dir', "motifTraitement" = 'Convention vérifiée' WHERE id = 'al2'$q$, 'CptAlerteControle_traitement_check');
+SELECT pg_temp.doit_reussir('alerte marquée traitée', $q$UPDATE "CptAlerteControle" SET "traiteeAt" = now(), "traiteeParId" = 'u-dir', "motifTraitement" = 'Convention vérifiée' WHERE id = 'al1'$q$);
+SELECT pg_temp.doit_echouer('une alerte traitée ne redevient pas « à traiter »', $q$UPDATE "CptAlerteControle" SET "traiteeAt" = NULL, "traiteeParId" = NULL, "motifTraitement" = NULL WHERE id = 'al1'$q$, 'CPT_ALERTE_TRAITEE');
+SELECT pg_temp.doit_echouer('la même alerte (contrat, nature, écart) n''est jamais recréée', $q$INSERT INTO "CptAlerteControle" (id,objet,"objetId",palier) VALUES ('al3','ECART_REMUNERATION','k1|COMMISSION|50000','ALERTE')$q$, 'CptAlerteControle_objet_objetId_palier_key');
+
 -- 4. Après la mise en service, TRUNCATE aussi est interdit.
 INSERT INTO "CptMiseEnService" ("activeeParId", "sauvegardeSha256") VALUES ('u-test', 'sha-synthetique');
 SELECT pg_temp.doit_echouer('créances : TRUNCATE interdit après la mise en service', $q$TRUNCATE "CptTropVerse" CASCADE$q$, 'CPT_IMMUABLE');

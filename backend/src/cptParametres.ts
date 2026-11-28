@@ -13,7 +13,8 @@
 // Toutes les valeurs ci-dessous sont les chiffres du cahier des charges SIM-XX-XX ; celles que le cahier ne tranche pas
 // restent modifiables par le RFCRH (question Q16) plutôt que figées dans le code.
 
-import type { PrismaClient } from "./generated/prisma/client";
+import { ecrireAudit } from "./cptAudit";
+import type { Prisma, PrismaClient } from "./generated/prisma/client";
 
 export interface CptParametreDefinition {
   cle: string;
@@ -237,6 +238,44 @@ export interface SeuilsRelance {
 
 export function seuilsRelance(p: CptParametresValeurs): SeuilsRelance {
   return { relanceJours: p["relance.jours"], alerteJours: p["alerte.jours"], escaladeJours: p["escalade.jours"] };
+}
+
+/** Saisie d'un paramètre à l'écran : espaces de milliers retirés, virgule décimale acceptée ; la validation reste celle de la clé. */
+export const normaliserSaisieParametreCpt = (saisie: string): string => saisie.replace(/[\s\u00a0\u202f]/g, "").replace(",", ".");
+
+export type ResultatModificationParametreCpt = { ok: true; change: boolean } | { ok: false; message: string };
+
+/**
+ * Modifie UN paramètre, dans la transaction de l'appelant : valeur contrôlée par sa définition, cohérence entre paramètres revérifiée,
+ * auteur et date gardés sur la ligne, audit avec l'avant et l'après. La permission (`cpt.parametrer`) est vérifiée par l'action.
+ */
+export async function modifierParametreCpt(
+  db: Prisma.TransactionClient,
+  p: { cle: CptParametreCle; saisie: string; userId: string; ip?: string | null; maintenant?: Date },
+): Promise<ResultatModificationParametreCpt> {
+  await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('cpt:parametres'))`;
+  const texte = normaliserSaisieParametreCpt(p.saisie);
+  let valeur: number;
+  const courants = await chargerParametresCpt(db);
+  try {
+    valeur = lireValeurParametre(p.cle, texte);
+    verifierCoherence({ ...courants, [p.cle]: valeur });
+  } catch (e) {
+    if (e instanceof CptParametreError) return { ok: false, message: e.message };
+    throw e;
+  }
+  if (courants[p.cle] === valeur) return { ok: true, change: false };
+  await db.cptParametre.update({ where: { cle: p.cle }, data: { valeur: texte, majParId: p.userId, majAt: p.maintenant ?? new Date() } });
+  await ecrireAudit(db, {
+    entite: "CptParametre",
+    entiteId: p.cle,
+    action: "modification_parametre",
+    avant: { valeur: String(courants[p.cle]) },
+    apres: { valeur: texte },
+    userId: p.userId,
+    ip: p.ip,
+  });
+  return { ok: true, change: true };
 }
 
 /** Lit et type tous les paramètres (client ou transaction Prisma). */

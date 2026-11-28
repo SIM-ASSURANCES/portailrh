@@ -20,6 +20,7 @@ import {
   formatReleveProposeCpt,
   getTrustedClientIp,
   LIBELLE_TYPE_IMPORT_CPT,
+  modifierParametreCpt,
   prisma,
   proposerFormatProduction,
   validerDefinitionFormat,
@@ -192,6 +193,19 @@ export async function creerFormatReleveProposeAction(type: string): Promise<Resu
     publishDataChanged();
   }
   return resultat;
+}
+
+/** Tolérance de l'écart entre le bordereau de production et les conventions (C-39, C-44), en FCFA. */
+export async function modifierToleranceEcartAction(saisie: string): Promise<ResultatSimpleFormat> {
+  const session = await sessionParametrage();
+  if (!session) return { status: "error", message: MESSAGE_REFUS };
+  if (typeof saisie !== "string" || saisie.length > 20) return { status: "error", message: "Demande invalide." };
+  const ip = getTrustedClientIp(await headers());
+  const r = await prisma.$transaction((tx) => modifierParametreCpt(tx, { cle: "remuneration.tolerance_ecart_fcfa", saisie, userId: session.user.id, ip }));
+  if (!r.ok) return { status: "error", message: r.message };
+  revalidatePath("/compta", "layout");
+  publishDataChanged();
+  return { status: "success", message: r.change ? "Tolérance enregistrée." : "La tolérance est inchangée." };
 }
 
 /** Désigne le format par défaut de son type (l'ancien cesse de l'être). Un format inactif ne peut pas l'être. */

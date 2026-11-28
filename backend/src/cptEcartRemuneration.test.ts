@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { cleEcartRemunerationCpt, detecterEcartsRemunerationCpt } from "./cptEcartRemuneration";
+import { cleEcartRemunerationCpt, detecterEcartsRemunerationCpt, repartirEcartsSelonToleranceCpt } from "./cptEcartRemuneration";
+import { lireValeurParametre, normaliserSaisieParametreCpt } from "./cptParametres";
 import type { ContratRemunerationCpt, ConventionRemunerationCpt, LigneEnregistreeCpt } from "./cptRemuneration";
 
 const F = (fcfa: number) => BigInt(fcfa) * BigInt(100);
@@ -72,5 +73,34 @@ describe("Q19 — écart entre le bordereau et les conventions", () => {
   it("une seule clé d'alerte par contrat, nature et écart", () => {
     expect(cleEcartRemunerationCpt("k", "COMMISSION", F(3000))).toBe("k|COMMISSION|300000");
     expect(cleEcartRemunerationCpt("k", "COMMISSION", F(-3000))).not.toBe(cleEcartRemunerationCpt("k", "COMMISSION", F(3000)));
+  });
+});
+
+describe("C-44 — la tolérance d'aujourd'hui trie les alertes non traitées, sans en effacer", () => {
+  const alertes = [{ id: "petit", ecart: BigInt(500_00) }, { id: "negatif", ecart: BigInt(-500_00) }, { id: "gros", ecart: BigInt(5000_00) }];
+  const ids = (l: { id: string }[]) => l.map((a) => a.id);
+
+  it("tolérance nulle : tout est à traiter", () => {
+    expect(ids(repartirEcartsSelonToleranceCpt(alertes, BigInt(0)).aTraiter)).toEqual(["petit", "negatif", "gros"]);
+  });
+
+  it("tolérance égale à l'écart : il est couvert, dans les deux sens ; le reste demeure à traiter", () => {
+    const r = repartirEcartsSelonToleranceCpt(alertes, BigInt(500_00));
+    expect(ids(r.aTraiter)).toEqual(["gros"]);
+    expect(ids(r.sousTolerance)).toEqual(["petit", "negatif"]);
+  });
+
+  it("la clé d'une alerte : même écart, même alerte ; écart différent, nouvelle alerte", () => {
+    expect(cleEcartRemunerationCpt("k", "COMMISSION", BigInt(500_00))).toBe(cleEcartRemunerationCpt("k", "COMMISSION", BigInt(500_00)));
+    expect(cleEcartRemunerationCpt("k", "COMMISSION", BigInt(600_00))).not.toBe(cleEcartRemunerationCpt("k", "COMMISSION", BigInt(500_00)));
+  });
+});
+
+describe("C-44 — saisie de la tolérance", () => {
+  it("accepte espaces et virgule ; refuse le négatif, le texte et le hors bornes", () => {
+    const lire = (s: string) => lireValeurParametre("remuneration.tolerance_ecart_fcfa", normaliserSaisieParametreCpt(s));
+    expect(lire("1 000")).toBe(1000);
+    expect(lire("0,5")).toBe(0.5);
+    for (const refuse of ["-1", "abc", "", "100001", "1,234"]) expect(() => lire(refuse)).toThrow();
   });
 });
