@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import {
   CASE_AUCUN_VERSEMENT_CPT,
+  CASE_VERSEMENT_EFFECTUE_CPT,
   LIBELLE_MODE_PAIEMENT_PARTENAIRE_CPT,
   LIBELLE_MODE_REGLEMENT_CPT,
   LIBELLE_NATURE_REMUNERATION_CPT,
@@ -21,6 +22,7 @@ import {
   compenserRemunerationAction,
   deciderModeRemunerationAction,
   enregistrerReglementPartenaireAction,
+  reimputerTropVerseAction,
   type ResultatRemunerationAction,
 } from "./actions";
 
@@ -219,10 +221,22 @@ export function AnnulationOperation({ type, operationId, raison }: { type: TypeO
       <Textarea name="motif" label="Motif de l'annulation" required rows={2} hint="10 caractères au moins." error={erreurs.motif} />
       <Input name="pieceOdoo" label="Pièce de contre-passation (Odoo, facultatif)" error={erreurs.pieceOdoo} />
       {type === "REGLEMENT" && (
-        <label className="flex items-start gap-2 text-sm text-foreground">
-          <input type="checkbox" name="sansVersement" value="true" className="mt-1" />
-          <span>{CASE_AUCUN_VERSEMENT_CPT}</span>
-        </label>
+        <fieldset className="space-y-1">
+          <legend className="text-sm font-semibold text-foreground">L&apos;argent a-t-il été versé ?</legend>
+          {/* Aucun choix coché d'avance : la personne qui annule le dit explicitement (C-42). */}
+          {(
+            [
+              ["AUCUN", CASE_AUCUN_VERSEMENT_CPT],
+              ["EFFECTUE", CASE_VERSEMENT_EFFECTUE_CPT],
+            ] as const
+          ).map(([valeur, libelle]) => (
+            <label key={valeur} className="flex items-start gap-2 text-sm text-foreground">
+              <input type="radio" name="versement" value={valeur} className="mt-1" />
+              <span>{libelle}</span>
+            </label>
+          ))}
+          {erreurs.versement && <p className="text-sm text-danger">{erreurs.versement}</p>}
+        </fieldset>
       )}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="danger" loading={enCours} disabled={enCours}>
@@ -237,6 +251,44 @@ export function AnnulationOperation({ type, operationId, raison }: { type: TypeO
           {message}
         </p>
       )}
+    </form>
+  );
+}
+
+/** Réimputation d'une créance trop-versé sur le net payable du moment. `raison` : pourquoi elle est impossible (bouton grisé). */
+export function ReimputationForm({ tropVerseId, reference, raison }: { tropVerseId: string; reference: string; raison: string | null }) {
+  const { enCours, erreurs, message, lancer } = useAction();
+  const [version, setVersion] = useState(0);
+  function envoyer(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const saisie = { ...valeurs(e.currentTarget), tropVerseId };
+    lancer(
+      () => reimputerTropVerseAction(saisie),
+      () => setVersion((v) => v + 1),
+    );
+  }
+  return (
+    <form key={version} onSubmit={envoyer} data-form-reimputation={reference} className="grid gap-3 sm:grid-cols-3">
+      <Select name="nature" label="Réimputer sur" required placeholder="Choisir..." options={optionsNatures} error={erreurs.nature} />
+      <InputMontant name="montant" label="Montant (FCFA)" required error={erreurs.montant} />
+      <div className="sm:col-span-3">
+        <Textarea name="motif" label="Motif de la réimputation" required rows={2} hint="10 caractères au moins." error={erreurs.motif} />
+      </div>
+      <div className="sm:col-span-3">
+        <Button type="submit" variant="secondary" loading={enCours} disabled={enCours || raison !== null}>
+          Réimputer
+        </Button>
+        {raison && (
+          <p data-raison-reimputation className="mt-2 text-sm text-foreground">
+            {raison}
+          </p>
+        )}
+        {message && (
+          <p role="alert" data-message-reimputation className="mt-2 text-sm text-danger">
+            {message}
+          </p>
+        )}
+      </div>
     </form>
   );
 }

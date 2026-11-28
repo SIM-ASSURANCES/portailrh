@@ -168,34 +168,36 @@ model User {
   congesAnnules   DemandeConge[] @relation("CongeAnnulateur")
 
   /// Module Gestion Compta (docs/compta-conception.md §5.2) — toutes en `onDelete: Restrict`.
-  cptAudits             CptAudit[]            @relation("CptAuditUser")
-  cptMisesEnService     CptMiseEnService[]    @relation("CptMiseEnServiceActiveePar")
-  cptParametresMaj      CptParametre[]        @relation("CptParametreMajPar")
-  cptPiecesDeposees     CptPieceJointe[]      @relation("CptPieceJointeDeposeePar")
-  cptPeriodesCloturees  CptPeriode[]          @relation("CptPeriodeCloturePar")
-  cptTauxTcaCrees       CptTauxTca[]          @relation("CptTauxTcaCreePar")
-  cptConventionsCreees  CptConvention[]       @relation("CptConventionCreePar")
-  cptContratsCrees      CptContrat[]          @relation("CptContratCreePar")
-  cptActesCrees         CptActe[]             @relation("CptActeCreePar")
-  cptImportsFaits       CptImport[]           @relation("CptImportCreePar")
-  cptAnomaliesTraitees  CptAnomalie[]         @relation("CptAnomalieTraiteePar")
-  cptEncaissementsCrees CptEncaissement[]     @relation("CptEncaissementCreePar")
-  cptTransfertsCrees    CptTransfertInterne[] @relation("CptTransfertCreePar")
-  cptChequesCrees       CptCheque[]           @relation("CptChequeCreePar")
-  cptRattachementsProposes  CptRattachement[] @relation("CptRattachementProposePar")
-  cptRattachementsConfirmes CptRattachement[] @relation("CptRattachementConfirmePar")
-  cptRattachementsValides   CptRattachement[] @relation("CptRattachementValidePar")
-  cptRattachementsRejetes   CptRattachement[] @relation("CptRattachementRejetePar")
-  cptRelancesFaites         CptRelance[]      @relation("CptRelanceCreePar")
-  cptPromessesCreees        CptPromesse[]     @relation("CptPromesseCreePar")
-  cptLignesTaxeCreees       CptLigneTaxe[]       @relation("CptLigneTaxeCreePar")
-  cptDeclarationsTcaFaites  CptDeclarationTca[]  @relation("CptDeclarationTcaDeclarePar")
-  cptPaiementsTcaFaits      CptDeclarationTca[]  @relation("CptDeclarationTcaPayePar")
+  cptAudits                    CptAudit[]                    @relation("CptAuditUser")
+  cptMisesEnService            CptMiseEnService[]            @relation("CptMiseEnServiceActiveePar")
+  cptParametresMaj             CptParametre[]                @relation("CptParametreMajPar")
+  cptPiecesDeposees            CptPieceJointe[]              @relation("CptPieceJointeDeposeePar")
+  cptPeriodesCloturees         CptPeriode[]                  @relation("CptPeriodeCloturePar")
+  cptTauxTcaCrees              CptTauxTca[]                  @relation("CptTauxTcaCreePar")
+  cptConventionsCreees         CptConvention[]               @relation("CptConventionCreePar")
+  cptContratsCrees             CptContrat[]                  @relation("CptContratCreePar")
+  cptActesCrees                CptActe[]                     @relation("CptActeCreePar")
+  cptImportsFaits              CptImport[]                   @relation("CptImportCreePar")
+  cptAnomaliesTraitees         CptAnomalie[]                 @relation("CptAnomalieTraiteePar")
+  cptEncaissementsCrees        CptEncaissement[]             @relation("CptEncaissementCreePar")
+  cptTransfertsCrees           CptTransfertInterne[]         @relation("CptTransfertCreePar")
+  cptChequesCrees              CptCheque[]                   @relation("CptChequeCreePar")
+  cptRattachementsProposes     CptRattachement[]             @relation("CptRattachementProposePar")
+  cptRattachementsConfirmes    CptRattachement[]             @relation("CptRattachementConfirmePar")
+  cptRattachementsValides      CptRattachement[]             @relation("CptRattachementValidePar")
+  cptRattachementsRejetes      CptRattachement[]             @relation("CptRattachementRejetePar")
+  cptRelancesFaites            CptRelance[]                  @relation("CptRelanceCreePar")
+  cptPromessesCreees           CptPromesse[]                 @relation("CptPromesseCreePar")
+  cptLignesTaxeCreees          CptLigneTaxe[]                @relation("CptLigneTaxeCreePar")
+  cptDeclarationsTcaFaites     CptDeclarationTca[]           @relation("CptDeclarationTcaDeclarePar")
+  cptPaiementsTcaFaits         CptDeclarationTca[]           @relation("CptDeclarationTcaPayePar")
   cptLignesRemunerationCreees  CptLigneRemuneration[]        @relation("CptLigneRemunerationCreePar")
   cptDecisionsRemuneration     CptDecisionModeRemuneration[] @relation("CptDecisionModeRemunerationCreePar")
   cptReglementsPartenaireFaits CptReglementPartenaire[]      @relation("CptReglementPartenaireCreePar")
   cptCompensationsValidees     CptCompensation[]             @relation("CptCompensationValideePar")
   cptAnnulationsRemuneration   CptAnnulationRemuneration[]   @relation("CptAnnulationRemunerationCreePar")
+  cptTropVersesCrees           CptTropVerse[]                @relation("CptTropVerseCreePar")
+  cptRecuperationsTropVerse    CptRecuperationTropVerse[]    @relation("CptRecuperationTropVerseCreePar")
 }
 
 model Role {
@@ -2585,11 +2587,11 @@ model CptPieceJointe {
   deposeePar   User     @relation("CptPieceJointeDeposeePar", fields: [deposeeParId], references: [id], onDelete: Restrict)
   deposeeAt    DateTime @default(now())
 
-  import CptImport?
+  import             CptImport?
   /// Rattachements dont cette pièce est le reçu de confirmation du commercial (GC-5).
-  recusRattachements CptRattachement[] @relation("CptRattachementRecu")
+  recusRattachements CptRattachement[]   @relation("CptRattachementRecu")
   /// Déclarations de TCA dont cette pièce est la quittance (GC-8).
-  quittancesTca CptDeclarationTca[] @relation("CptDeclarationTcaQuittance")
+  quittancesTca      CptDeclarationTca[] @relation("CptDeclarationTcaQuittance")
 
   @@index([sha256])
 }
@@ -2697,15 +2699,16 @@ model CptPartenaire {
   creeAt          DateTime @default(now())
   majAt           DateTime @updatedAt
 
-  clientsOrigine          CptClient[]     @relation("CptClientPartenaireOrigine")
-  conventions             CptConvention[] @relation("CptConventionPartenaire")
-  conventionsApporteur    CptConvention[] @relation("CptConventionApporteur")
-  conventionsBeneficiaire CptConvention[] @relation("CptConventionBeneficiaire")
-  contratsApportes        CptContrat[]    @relation("CptContratApporteur")
+  clientsOrigine          CptClient[]                   @relation("CptClientPartenaireOrigine")
+  conventions             CptConvention[]               @relation("CptConventionPartenaire")
+  conventionsApporteur    CptConvention[]               @relation("CptConventionApporteur")
+  conventionsBeneficiaire CptConvention[]               @relation("CptConventionBeneficiaire")
+  contratsApportes        CptContrat[]                  @relation("CptContratApporteur")
   lignesRemuneration      CptLigneRemuneration[]        @relation("CptLigneRemunerationBeneficiaire")
   decisionsRemuneration   CptDecisionModeRemuneration[] @relation("CptDecisionModeRemunerationPartenaire")
   reglementsRecus         CptReglementPartenaire[]      @relation("CptReglementPartenaireDestinataire")
   compensations           CptCompensation[]             @relation("CptCompensationPartenaire")
+  tropVerses              CptTropVerse[]
 }
 
 model CptClient {
@@ -2983,9 +2986,9 @@ model CptEcheance {
   creeAt       DateTime        @default(now())
   majAt        DateTime        @updatedAt
 
-  rattachements CptRattachement[]
-  lignesTaxeImputees CptLigneTaxe[] @relation("CptLigneTaxeImputeeSur")
-  lignesTaxe         CptLigneTaxe[] @relation("CptLigneTaxeEcheance")
+  rattachements      CptRattachement[]
+  lignesTaxeImputees CptLigneTaxe[]    @relation("CptLigneTaxeImputeeSur")
+  lignesTaxe         CptLigneTaxe[]    @relation("CptLigneTaxeEcheance")
 
   lignesRemuneration CptLigneRemuneration[]
 
@@ -3124,12 +3127,14 @@ model CptEncaissement {
   creeAt               DateTime              @default(now())
   majAt                DateTime              @updatedAt
 
-  lignesTaxe       CptLigneTaxe[]
+  lignesTaxe CptLigneTaxe[]
 
   transfertSortant CptTransfertInterne? @relation("CptTransfertSortant")
   transfertEntrant CptTransfertInterne? @relation("CptTransfertEntrant")
   cheque           CptCheque?
   rattachements    CptRattachement[]
+
+  remboursementsTropVerse CptRecuperationTropVerse[]
 
   @@unique([compteId, referenceReleve])
   @@index([statut, dateValeur])
@@ -3198,41 +3203,41 @@ model CptAlerteControle {
 /// rattachement VALIDE rend la prime payée (RG-01). Les champs qui décrivent la proposition ne changent jamais (trigger SQL), le statut
 /// n'avance que dans un sens, et la validation est contrôlée EN BASE (Σ validés ≤ encaissement et ≤ montant dû, sous verrou).
 model CptRattachement {
-  id                 String                 @id @default(cuid())
-  encaissementId     String
-  encaissement       CptEncaissement        @relation(fields: [encaissementId], references: [id], onDelete: Restrict)
-  echeanceId         String
-  echeance           CptEcheance            @relation(fields: [echeanceId], references: [id], onDelete: Restrict)
-  montant            Decimal                @db.Decimal(14, 2)
-  methode            CptMethodeRattachement
-  niveauPreuve       CptNiveauPreuve
-  statut             CptStatutRattachement  @default(PROPOSE)
+  id                      String                 @id @default(cuid())
+  encaissementId          String
+  encaissement            CptEncaissement        @relation(fields: [encaissementId], references: [id], onDelete: Restrict)
+  echeanceId              String
+  echeance                CptEcheance            @relation(fields: [echeanceId], references: [id], onDelete: Restrict)
+  montant                 Decimal                @db.Decimal(14, 2)
+  methode                 CptMethodeRattachement
+  niveauPreuve            CptNiveauPreuve
+  statut                  CptStatutRattachement  @default(PROPOSE)
   /// Propositions d'un même groupe (méthode 4) : elles se valident ensemble.
-  groupe             String?
+  groupe                  String?
   /// Phrase du moteur (ou du commercial pour une identification manuelle) qui explique la proposition.
-  justification      String
+  justification           String
   /// Nul = proposé par le moteur.
-  proposeParId       String?
-  proposePar         User?                  @relation("CptRattachementProposePar", fields: [proposeParId], references: [id], onDelete: Restrict)
-  confirmeParId      String?
-  confirmePar        User?                  @relation("CptRattachementConfirmePar", fields: [confirmeParId], references: [id], onDelete: Restrict)
-  confirmeAt         DateTime?
+  proposeParId            String?
+  proposePar              User?                  @relation("CptRattachementProposePar", fields: [proposeParId], references: [id], onDelete: Restrict)
+  confirmeParId           String?
+  confirmePar             User?                  @relation("CptRattachementConfirmePar", fields: [confirmeParId], references: [id], onDelete: Restrict)
+  confirmeAt              DateTime?
   /// Reçu de la confirmation : référence saisie et/ou pièce jointe (l'un des deux au moins).
-  recuReference      String?
-  recuPieceId        String?
-  recuPiece          CptPieceJointe?        @relation("CptRattachementRecu", fields: [recuPieceId], references: [id], onDelete: Restrict)
+  recuReference           String?
+  recuPieceId             String?
+  recuPiece               CptPieceJointe?        @relation("CptRattachementRecu", fields: [recuPieceId], references: [id], onDelete: Restrict)
   commentaireConfirmation String?
-  valideParId        String?
-  validePar          User?                  @relation("CptRattachementValidePar", fields: [valideParId], references: [id], onDelete: Restrict)
-  valideAt           DateTime?
-  rejeteParId        String?
-  rejetePar          User?                  @relation("CptRattachementRejetePar", fields: [rejeteParId], references: [id], onDelete: Restrict)
-  rejeteAt           DateTime?
-  motifRejet         String?
+  valideParId             String?
+  validePar               User?                  @relation("CptRattachementValidePar", fields: [valideParId], references: [id], onDelete: Restrict)
+  valideAt                DateTime?
+  rejeteParId             String?
+  rejetePar               User?                  @relation("CptRattachementRejetePar", fields: [rejeteParId], references: [id], onDelete: Restrict)
+  rejeteAt                DateTime?
+  motifRejet              String?
   /// Repris de l'ancien classeur à la mise en service (GC-11) : pas d'étape de confirmation.
-  reprise            Boolean                @default(false)
-  creeAt             DateTime               @default(now())
-  majAt              DateTime               @updatedAt
+  reprise                 Boolean                @default(false)
+  creeAt                  DateTime               @default(now())
+  majAt                   DateTime               @updatedAt
 
   lignesTaxe CptLigneTaxe[]
 
@@ -3364,7 +3369,6 @@ model CptPromesse {
   @@index([statut, datePromise])
 }
 
-
 // ---------------------------------------------------------------------------------------------------------------------
 // GC-8 : taxe sur les contrats (TCA). Moteur : backend/src/cptTaxe.ts ; écritures : backend/src/cptTaxeDb.ts.
 // ---------------------------------------------------------------------------------------------------------------------
@@ -3464,8 +3468,8 @@ model CptDeclarationTca {
   payePar          User?                   @relation("CptDeclarationTcaPayePar", fields: [payeParId], references: [id], onDelete: Restrict)
   payeAt           DateTime?
 
-  lignes  CptLigneTaxe[]
-  credits CptCreditTaxe[] @relation("CptCreditTaxeNe")
+  lignes           CptLigneTaxe[]
+  credits          CptCreditTaxe[] @relation("CptCreditTaxeNe")
   creditsRecuperes CptCreditTaxe[] @relation("CptCreditTaxeRecupere")
 
   @@index([statut])
@@ -3527,6 +3531,8 @@ model CptLigneRemuneration {
 
   affectationsReglement    CptAffectationReglement[]
   affectationsCompensation CptAffectationCompensation[]
+
+  affectationsReimputation CptAffectationReimputation[]
 
   @@unique([contratId, echeanceId, partenaireBeneficiaireId, nature])
   @@index([partenaireBeneficiaireId, nature])
@@ -3643,9 +3649,70 @@ model CptAnnulationRemuneration {
   motif                String
   /// « Aucun versement n'a eu lieu, ou il a été rejeté par la banque » : exigé pour un règlement.
   sansVersement        Boolean                 @default(false)
+  /// « Le versement a bien été fait » (C-42) : l'annulation crée la créance trop-versé dans la même transaction.
+  versementEffectue    Boolean                 @default(false)
   pieceOdoo            String?
   dateComptabilisation DateTime?               @db.Date
   creeParId            String
   creePar              User                    @relation("CptAnnulationRemunerationCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
   creeAt               DateTime                @default(now())
+  tropVerse            CptTropVerse?
+}
+
+enum CptTypeRecuperation {
+  REMBOURSEMENT
+  REIMPUTATION
+}
+
+/// Créance de SIM sur un partenaire : somme réellement versée à tort (C-42). Ajout seul ; ce qui reste à récupérer est calculé.
+model CptTropVerse {
+  id           String                    @id @default(cuid())
+  partenaireId String
+  partenaire   CptPartenaire             @relation(fields: [partenaireId], references: [id], onDelete: Restrict)
+  /// Annulation « versement fait » d'origine : une seule créance par annulation.
+  annulationId String                    @unique
+  annulation   CptAnnulationRemuneration @relation(fields: [annulationId], references: [id], onDelete: Restrict)
+  montant      Decimal                   @db.Decimal(14, 2)
+  date         DateTime                  @db.Date
+  creeParId    String
+  creePar      User                      @relation("CptTropVerseCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
+  creeAt       DateTime                  @default(now())
+
+  recuperations CptRecuperationTropVerse[]
+
+  @@index([partenaireId])
+}
+
+/// Récupération d'une créance : remboursement bancaire (part « pas une prime » d'un encaissement) ou réimputation sur le net payable.
+model CptRecuperationTropVerse {
+  id             String                 @id @default(cuid())
+  tropVerseId    String
+  tropVerse      CptTropVerse           @relation(fields: [tropVerseId], references: [id], onDelete: Restrict)
+  type           CptTypeRecuperation
+  montant        Decimal                @db.Decimal(14, 2)
+  date           DateTime               @db.Date
+  motif          String
+  encaissementId String?
+  encaissement   CptEncaissement?       @relation(fields: [encaissementId], references: [id], onDelete: Restrict)
+  nature         CptNatureRemuneration?
+  creeParId      String
+  creePar        User                   @relation("CptRecuperationTropVerseCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
+  creeAt         DateTime               @default(now())
+
+  affectations CptAffectationReimputation[]
+
+  @@index([tropVerseId])
+  @@index([encaissementId])
+}
+
+model CptAffectationReimputation {
+  id                  String                   @id @default(cuid())
+  recuperationId      String
+  recuperation        CptRecuperationTropVerse @relation(fields: [recuperationId], references: [id], onDelete: Restrict)
+  ligneRemunerationId String
+  ligneRemuneration   CptLigneRemuneration     @relation(fields: [ligneRemunerationId], references: [id], onDelete: Restrict)
+  montant             Decimal                  @db.Decimal(14, 2)
+
+  @@unique([recuperationId, ligneRemunerationId])
+  @@index([ligneRemunerationId])
 }

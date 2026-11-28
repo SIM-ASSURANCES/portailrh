@@ -161,7 +161,7 @@ SELECT pg_temp.doit_echouer('affectation : DELETE interdit après la mise en ser
 SELECT pg_temp.doit_echouer('compensation : TRUNCATE interdit après la mise en service', $q$TRUNCATE "CptCompensation" CASCADE$q$, 'CPT_IMMUABLE');
 SELECT pg_temp.doit_echouer('ligne : TRUNCATE interdit après la mise en service', $q$TRUNCATE "CptLigneRemuneration" CASCADE$q$, 'CPT_IMMUABLE');
 SELECT pg_temp.doit_echouer('décision : DELETE interdit après la mise en service', $q$DELETE FROM "CptDecisionModeRemuneration" WHERE id='dm1'$q$, 'CPT_IMMUABLE');
-SELECT pg_temp.doit_echouer('annulation : TRUNCATE interdit après la mise en service', $q$TRUNCATE "CptAnnulationRemuneration"$q$, 'CPT_IMMUABLE');
+SELECT pg_temp.doit_echouer('annulation : TRUNCATE interdit après la mise en service', $q$TRUNCATE "CptAnnulationRemuneration" CASCADE$q$, 'CPT_IMMUABLE');
 
 -- 6. Indépendance
 SELECT pg_temp.doit_reussir('indépendance : triggers de la rémunération = fonctions cpt_*', $q$

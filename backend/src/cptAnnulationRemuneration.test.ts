@@ -77,8 +77,15 @@ describe("Q22 — annulation d'un règlement ou d'une compensation", () => {
   });
 });
 
+describe("C-42 — une réimputation compte dans le payé mais ne s'annule pas", () => {
+  it("annuler une compensation dont l'échéance a depuis été payée par une réimputation : impossible, sans proposer d'annuler la réimputation", () => {
+    const reimputation = operation("reimp", "2026-03-10T10:00:00.000Z", [["h2", 1000]], { type: "REIMPUTATION", reference: "" });
+    expect(raison(compensation, [r1, compensation, reimputation])).toBe("Annulation impossible : une échéance serait payée au-delà de son dû.");
+  });
+});
+
 describe("Q22 — saisie d'une annulation", () => {
-  const base = { type: "REGLEMENT", operationId: "x", motif: "Montant saisi par erreur", sansVersement: "true" };
+  const base = { type: "REGLEMENT", operationId: "x", motif: "Montant saisi par erreur", versement: "AUCUN" };
   const erreurs = (s: Record<string, unknown>) => {
     const r = validerSaisieAnnulationCpt(s);
     return r.ok ? {} : r.erreurs;
@@ -89,11 +96,18 @@ describe("Q22 — saisie d'une annulation", () => {
     expect(erreurs(base)).toEqual({});
   });
 
-  it("un règlement exige la case « aucun versement n'a eu lieu » ; une compensation non (aucun argent ne circule)", () => {
-    expect(erreurs({ ...base, sansVersement: "" }).sansVersement).toMatch(/Aucun versement n'a eu lieu/);
-    expect(erreurs({ ...base, type: "COMPENSATION", sansVersement: undefined })).toEqual({});
-    const r = validerSaisieAnnulationCpt({ ...base, type: "COMPENSATION" });
-    expect(r.ok && r.valeur.sansVersement).toBe(false);
+  it("un règlement exige un choix explicite entre les deux cas ; une compensation non (aucun argent ne circule)", () => {
+    expect(erreurs({ ...base, versement: undefined }).versement).toMatch(/aucun des deux cas/);
+    expect(erreurs({ ...base, versement: "PEUT-ETRE" }).versement).toBeDefined();
+    // L'ancienne case seule ne suffit plus : rien n'est choisi à la place de la personne.
+    expect(erreurs({ ...base, versement: undefined, sansVersement: "true" }).versement).toBeDefined();
+    const aucun = validerSaisieAnnulationCpt(base);
+    expect(aucun.ok && [aucun.valeur.sansVersement, aucun.valeur.versementEffectue]).toEqual([true, false]);
+    const fait = validerSaisieAnnulationCpt({ ...base, versement: "EFFECTUE" });
+    expect(fait.ok && [fait.valeur.sansVersement, fait.valeur.versementEffectue]).toEqual([false, true]);
+    expect(erreurs({ ...base, type: "COMPENSATION", versement: undefined })).toEqual({});
+    const r = validerSaisieAnnulationCpt({ ...base, type: "COMPENSATION", versement: "EFFECTUE" });
+    expect(r.ok && [r.valeur.sansVersement, r.valeur.versementEffectue]).toEqual([false, false]);
   });
 
   it("type inconnu ou opération absente : refusé ; pièce Odoo facultative de 60 caractères au plus", () => {

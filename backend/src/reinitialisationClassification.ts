@@ -141,6 +141,9 @@ export const CLASSIFICATION_TABLES: Record<string, ClassementTable> = {
   CptAffectationReglement: C("affectations des règlements de partenaires aux lignes de rémunération : jamais modifiées (trigger), remise à zéro propre au module (lot GC-11)"),
   CptCompensation: C("compensations explicites entre natures de rémunération : jamais modifiées (trigger), remise à zéro propre au module (lot GC-11), jamais supprimées après la mise en service (trigger)"),
   CptAffectationCompensation: C("effet des compensations sur les lignes de rémunération : jamais modifié (trigger), remise à zéro propre au module (lot GC-11)"),
+  CptTropVerse: C("créances « trop-versé » sur les partenaires (C-42) : jamais modifiées ni supprimées ligne par ligne (triggers), remise à zéro propre au module par TRUNCATE (lot GC-11)"),
+  CptRecuperationTropVerse: C("récupérations des créances « trop-versé » : mêmes gardes, même remise à zéro"),
+  CptAffectationReimputation: C("affectations des réimputations de trop-versé aux lignes de rémunération : mêmes gardes, même remise à zéro"),
   CptAnnulationRemuneration: C("annulations tracées de règlements et de compensations : jamais modifiées ni supprimées (trigger), remise à zéro propre au module (lot GC-11)"),
 };
 

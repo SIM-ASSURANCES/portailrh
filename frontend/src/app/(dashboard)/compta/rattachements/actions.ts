@@ -14,6 +14,7 @@ import { revalidatePath } from "next/cache";
 
 import {
   classerPasUnePrimeCpt,
+  classerRemboursementTropVerseCpt,
   confirmerRattachementsCpt,
   enCentimesEcheancier,
   getTrustedClientIp,
@@ -27,6 +28,7 @@ import {
 } from "backend";
 
 import { getSession, hasPermission } from "@/lib/auth";
+import { peutVoirRemunerationCpt } from "@/lib/compta/droitsRemuneration";
 import { publishDataChanged } from "@/lib/eventBus";
 
 export type ResultatRattachementCpt = { status: "success"; message: string } | { status: "error"; message: string };
@@ -168,18 +170,31 @@ export async function identifierManuellementCptAction(saisie: SaisieIdentificati
   return { status: "success", message: `Encaissement identifié sur la police ${contrat.numPolice} (échéance ${echeance.rang}) : en attente de validation du RFCRH.` };
 }
 
-/** Classe tout ou partie d'un encaissement « pas une prime » (motif écrit obligatoire, RG-03). */
-export async function classerPasUnePrimeCptAction(encaissementId: string, montant: string, motif: string): Promise<ResultatRattachementCpt> {
+/**
+ * Classe tout ou partie d'un encaissement « pas une prime » (motif écrit obligatoire, RG-03). Avec `tropVerseId`, la somme classée
+ * rembourse une créance trop-versé (C-42) : la lecture de la rémunération est alors exigée en plus (la créance en est une).
+ */
+export async function classerPasUnePrimeCptAction(encaissementId: string, montant: string, motif: string, tropVerseId?: string): Promise<ResultatRattachementCpt> {
   const session = await exigerUne("cpt.classer_pas_une_prime");
   if (!session) return NON_AUTORISE;
-  if (typeof encaissementId !== "string" || typeof montant !== "string" || typeof motif !== "string") return { status: "error", message: "Demande invalide." };
+  if (typeof encaissementId !== "string" || typeof montant !== "string" || typeof motif !== "string" || (tropVerseId !== undefined && typeof tropVerseId !== "string")) {
+    return { status: "error", message: "Demande invalide." };
+  }
+  if (tropVerseId && !peutVoirRemunerationCpt(session)) return NON_AUTORISE;
   const centimes = enCentimesEcheancier(montant);
   if (centimes === null || centimes <= BigInt(0)) return { status: "error", message: "Montant invalide." };
   const ip = getTrustedClientIp(await headers());
-  const r = await prisma.$transaction((tx) => classerPasUnePrimeCpt(tx, { userId: session.user.id, ip, encaissementId, montant: centimes, motif }), {
-    timeout: DELAI_TRANSACTION_MS,
-  });
+  const p = { userId: session.user.id, ip, encaissementId, montant: centimes, motif };
+  let r: { ok: true } | { ok: false; message: string };
+  try {
+    r = await prisma.$transaction((tx) => (tropVerseId ? classerRemboursementTropVerseCpt(tx, { ...p, tropVerseId }) : classerPasUnePrimeCpt(tx, p)), {
+      timeout: DELAI_TRANSACTION_MS,
+    });
+  } catch (e) {
+    console.error("[Gestion Compta] classement « pas une prime »", e);
+    return { status: "error", message: "Le classement n'a pas pu être enregistré. Rien n'a été écrit." };
+  }
   if (!r.ok) return { status: "error", message: r.message };
   rafraichir();
-  return { status: "success", message: "Montant classé « pas une prime »." };
+  return { status: "success", message: tropVerseId ? "Montant classé « pas une prime » et enregistré comme remboursement du trop-versé." : "Montant classé « pas une prime »." };
 }

@@ -51,6 +51,8 @@ Le flux temps réel du portail garde une requête ouverte : le réseau n'est jam
 les scripts Gestion Compta, Congés et FeedbackApp : `allerA` / `recharger` / `attendreElement` (élément précis, hydraté par React), `declencherAction`
 (action serveur appliquée à l'écran) et `attendreQue` (condition précise, à l'écran ou en base). Tout nouveau script s'en sert.
 
+Gestion Compta : `COMPTA_PG_PORT` (script de schéma) et `E2E_PG_PORT` + `E2E_DATABASE_URL` (base jetable) changent les ports quand Windows réserve 55497 / 55498.
+
 ## Fiabilisation du pointage (2026-10-14)
 
 ```bash

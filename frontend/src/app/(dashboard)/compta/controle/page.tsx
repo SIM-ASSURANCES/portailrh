@@ -20,6 +20,7 @@ import {
   pageDemandeeCpt,
   prisma,
   TAILLE_PAGE_SUIVI_CPT,
+  totalTropVerseARecupererCpt,
   type FiltresSuiviCpt,
   type RechercheBruteCpt,
 } from "backend";
@@ -43,6 +44,7 @@ export default async function ControleHebdomadairePage({ searchParams }: { searc
   const avancesNonImputees = await chargerAvancesNonImputeesCpt(prisma);
   // Montants de rémunération : lus seulement avec la lecture réservée (C-36) ; sans elle, la liste n'est même pas chargée.
   const ecarts = peutVoirRemunerationCpt(session) ? await listerEcartsRemunerationCpt(prisma) : null;
+  const tropVerse = peutVoirRemunerationCpt(session) ? await totalTropVerseARecupererCpt(prisma) : null;
 
   const [indicateurs, encaissements, contrats] = await Promise.all([
     chargerIndicateursHebdoCpt(prisma, maintenant),
@@ -112,6 +114,18 @@ export default async function ControleHebdomadairePage({ searchParams }: { searc
               tone={Number(indicateurs.ecartTechniqueReel.ecart) === 0 ? "success" : "warning"}
             />
           </div>
+          {tropVerse && (
+            <div data-indicateur="trop-verse" className="sm:col-span-2 lg:col-span-3">
+              <StatCard
+                icon="alert-triangle"
+                label="Trop-versé aux partenaires encore à récupérer"
+                value={`${formaterMontantCpt(Number(tropVerse.reste) / 100)} FCFA`}
+                hint={`${tropVerse.creances.toLocaleString("fr-FR")} créance(s) ouverte(s) : détail sur la fiche de chaque partenaire`}
+                tone={tropVerse.reste > BigInt(0) ? "danger" : "success"}
+                href="/compta/partenaires"
+              />
+            </div>
+          )}
         </div>
         <p className="text-xs text-muted-foreground">Les chiffres ci-dessus portent sur toutes les lignes, sans tenir compte des filtres des listes.</p>
       </section>

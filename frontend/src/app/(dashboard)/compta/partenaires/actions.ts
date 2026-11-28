@@ -7,7 +7,7 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 
-import { deciderModeRemunerationCpt, enregistrerAnnulationRemunerationCpt, enregistrerCompensationCpt, enregistrerReglementPartenaireCpt, getTrustedClientIp, prisma } from "backend";
+import { deciderModeRemunerationCpt, enregistrerAnnulationRemunerationCpt, enregistrerReimputationTropVerseCpt, enregistrerCompensationCpt, enregistrerReglementPartenaireCpt, getTrustedClientIp, prisma } from "backend";
 
 import { getSession, hasPermission } from "@/lib/auth";
 import { peutVoirRemunerationCpt } from "@/lib/compta/droitsRemuneration";
@@ -104,5 +104,28 @@ export async function annulerOperationRemunerationAction(saisie: Record<string, 
     return { status: "error", message: "L'annulation n'a pas pu être enregistrée. Rien n'a été écrit." };
   }
   rafraichir();
-  return { status: "success", message: "Annulation enregistrée : l'opération ne compte plus." };
+  return {
+    status: "success",
+    message: saisie.versement === "EFFECTUE" ? "Annulation enregistrée : la somme versée est à récupérer (créance trop-versé)." : "Annulation enregistrée : l'opération ne compte plus.",
+  };
+}
+
+/**
+ * Réimputation d'une créance trop-versé sur le net payable du moment (C-42), comme un règlement sans argent (`cpt.regler_partenaire`).
+ * Jamais l'auteur du règlement d'origine : la couche base et la base le revérifient.
+ */
+export async function reimputerTropVerseAction(saisie: Record<string, unknown>): Promise<ResultatRemunerationAction> {
+  const session = await exiger("cpt.regler_partenaire");
+  if (!session) return NON_AUTORISE;
+  if (!estObjet(saisie)) return SAISIE_INVALIDE;
+  const ip = getTrustedClientIp(await headers());
+  try {
+    const r = await prisma.$transaction((tx) => enregistrerReimputationTropVerseCpt(tx, saisie, { userId: session.user.id, ip }), { timeout: DELAI_TRANSACTION_MS, maxWait: 10_000 });
+    if (!r.ok) return { status: "error", message: r.message, erreurs: r.erreurs };
+  } catch (e) {
+    console.error("[Gestion Compta] réimputation d'un trop-versé", e);
+    return { status: "error", message: "La réimputation n'a pas pu être enregistrée. Rien n'a été écrit." };
+  }
+  rafraichir();
+  return { status: "success", message: "Réimputation enregistrée." };
 }

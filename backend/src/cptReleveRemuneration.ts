@@ -4,6 +4,7 @@ import { ventilerHonoraireCpt } from "./cptHonoraires";
 import { LIBELLE_NATURE_REMUNERATION_CPT, type NatureRemunerationCpt } from "./cptReferentiels";
 import { LIBELLE_MODE_PAIEMENT_PARTENAIRE_CPT, type ModePaiementPartenaireCpt } from "./cptReglementPartenaire";
 import { soldeNatureCpt, trierLignesRemunerationCpt, type LigneRemunerationCalculeeCpt, type SoldeNatureCpt } from "./cptRemuneration";
+import { LIBELLE_RECUPERATION_CPT, type TypeRecuperationCpt } from "./cptTropVerse";
 
 // Aucun import d'`enc*` ou de `treso*` (règle d'indépendance du module).
 
@@ -35,7 +36,48 @@ export interface AnnulationReleveCpt {
   date: string;
   creeAt: string;
   motif: string;
+  /** Le versement avait bien été fait : l'annulation a créé une créance trop-versé (C-42). */
+  versementEffectue?: boolean;
 }
+
+/** Réimputation de trop-versé sur la nature du relevé : un versement sans argent. */
+export interface ReimputationReleveCpt {
+  date: string;
+  creeAt: string;
+  montant: bigint;
+  motif: string;
+  /** Règlement annulé à l'origine de la créance. */
+  reglementReference: string;
+}
+
+/** Créance trop-versé née d'un règlement de la nature du relevé, avec ses récupérations. */
+export interface CreanceReleveCpt {
+  reglementReference: string;
+  date: string;
+  creeAt: string;
+  montant: bigint;
+  motif: string;
+  recuperations: { type: TypeRecuperationCpt; date: string; creeAt: string; montant: bigint; motif: string; encaissement: string | null }[];
+}
+
+export interface MouvementTropVerseReleveCpt {
+  type: "CREANCE" | TypeRecuperationCpt;
+  date: string;
+  creeAt: string;
+  reference: string;
+  detail: string;
+  /** Effet sur le reste à récupérer : positif pour la créance, négatif pour une récupération. */
+  montant: bigint;
+}
+
+export interface TropVerseReleveCpt {
+  ouverture: bigint;
+  mouvements: MouvementTropVerseReleveCpt[];
+  /** Reste à récupérer à la fin de la période. */
+  cloture: bigint;
+}
+
+export const LIBELLE_MOUVEMENT_TROP_VERSE_CPT: Record<MouvementTropVerseReleveCpt["type"], string> = { CREANCE: "Créance trop-versé", ...LIBELLE_RECUPERATION_CPT };
 
 export interface CompensationReleveCpt {
   date: string;
@@ -55,7 +97,7 @@ export interface LigneReleveCpt extends LigneRemunerationCalculeeCpt {
 }
 
 export interface MouvementReleveCpt {
-  type: "REGLEMENT" | "COMPENSATION" | "ANNULATION";
+  type: "REGLEMENT" | "COMPENSATION" | "ANNULATION" | "REIMPUTATION";
   date: string;
   creeAt: string;
   /** Numéro CPR d'un règlement ; vide pour une compensation. */
@@ -69,6 +111,7 @@ export const LIBELLE_MOUVEMENT_RELEVE_CPT: Record<MouvementReleveCpt["type"], st
   REGLEMENT: "Règlement",
   COMPENSATION: "Compensation",
   ANNULATION: "Annulation",
+  REIMPUTATION: "Réimputation",
 };
 
 /** Intitulé court d'un mouvement : le numéro d'un règlement (et de son annulation), sinon le type. */
@@ -141,6 +184,8 @@ export interface ReleveRemunerationCpt {
   lignes: LigneReleveCpt[];
   mouvements: MouvementReleveCpt[];
   solde: SoldeNatureCpt;
+  /** Nul quand la période n'a rien à montrer. */
+  tropVerse: TropVerseReleveCpt | null;
   honoraires: { surPrimesEncaissees: bigint; surPrimesNonEncaissees: bigint } | null;
 }
 
@@ -152,6 +197,8 @@ export function construireReleveRemunerationCpt(entree: {
   clients: ReadonlyMap<string, { clientNom: string }>;
   reglements: readonly ReglementReleveCpt[];
   compensations: readonly CompensationReleveCpt[];
+  reimputations?: readonly ReimputationReleveCpt[];
+  creances?: readonly CreanceReleveCpt[];
   periode?: PeriodeReleveCpt;
 }): ReleveRemunerationCpt {
   const { nature } = entree;
@@ -193,6 +240,14 @@ export function construireReleveRemunerationCpt(entree: {
         nom: `de la compensation du ${c.date.slice(8, 10)}/${c.date.slice(5, 7)}/${c.date.slice(0, 4)}`,
       })),
   ];
+  const reimputations: MouvementReleveCpt[] = (entree.reimputations ?? []).map((x) => ({
+    type: "REIMPUTATION",
+    date: x.date,
+    creeAt: x.creeAt,
+    reference: "",
+    detail: `Trop-versé du règlement ${x.reglementReference} réimputé, sans argent versé — ${x.motif}`,
+    montant: x.montant,
+  }));
   const mouvements: MouvementReleveCpt[] = operations
     .flatMap(({ mouvement, annulation, nom }) =>
       annulation
@@ -203,12 +258,13 @@ export function construireReleveRemunerationCpt(entree: {
               date: annulation.date,
               creeAt: annulation.creeAt,
               reference: mouvement.reference,
-              detail: `Annulation ${nom} — ${annulation.motif}`,
+              detail: `Annulation ${nom}${annulation.versementEffectue ? " (versement fait : créance trop-versé)" : ""} — ${annulation.motif}`,
               montant: -mouvement.montant,
             },
           ]
         : [mouvement],
     )
+    .concat(reimputations)
     .sort((a, b) => a.date.localeCompare(b.date) || a.creeAt.localeCompare(b.creeAt));
   const honoraires =
     nature === "HONORAIRES"
@@ -223,7 +279,25 @@ export function construireReleveRemunerationCpt(entree: {
   const mouvementsPeriode = mouvements.filter((m) => dedans(m.date));
   const duPeriode = somme(lignesPeriode, (l) => l.du);
   const versementsPeriode = somme(mouvementsPeriode, (m) => m.montant);
+  const mouvementsTropVerse: MouvementTropVerseReleveCpt[] = (entree.creances ?? [])
+    .flatMap((c) => [
+      { type: "CREANCE" as const, date: c.date, creeAt: c.creeAt, reference: c.reglementReference, detail: `Versement fait à tort — ${c.motif}`, montant: c.montant },
+      ...c.recuperations.map((x) => ({
+        type: x.type,
+        date: x.date,
+        creeAt: x.creeAt,
+        reference: c.reglementReference,
+        detail: `${x.encaissement ? `Encaissement ${x.encaissement} — ` : ""}${x.motif}`,
+        montant: -x.montant,
+      })),
+    ])
+    .sort((a, b) => a.date.localeCompare(b.date) || a.creeAt.localeCompare(b.creeAt));
+  const tropOuverture = somme(mouvementsTropVerse.filter((m) => avant(m.date)), (m) => m.montant);
+  const tropPeriode = mouvementsTropVerse.filter((m) => dedans(m.date));
+  const tropVerse: TropVerseReleveCpt | null =
+    tropOuverture === ZERO && tropPeriode.length === 0 ? null : { ouverture: tropOuverture, mouvements: tropPeriode, cloture: tropOuverture + somme(tropPeriode, (m) => m.montant) };
   return {
+    tropVerse,
     nature,
     periode,
     soldePeriode: { ouverture, duPeriode, versementsPeriode, cloture: ouverture + duPeriode - versementsPeriode },
@@ -315,5 +389,18 @@ export function lignesExportReleveRemunerationCpt(r: ReleveRemunerationCpt): Lig
     solde: nombre(r.soldePeriode.cloture),
     detail: "Solde d'ouverture + dû des échéances de la période − versements de la période",
   };
-  return [ouverture, ...echeances, ...mouvements, total, cloture];
+  const tropVerse: LigneExportCpt[] = r.tropVerse
+    ? [
+        { section: "Trop-versé : solde d'ouverture", date: r.periode.du, solde: nombre(r.tropVerse.ouverture), detail: "Reste à récupérer au début de la période" },
+        ...r.tropVerse.mouvements.map((m) => ({
+          section: `Trop-versé : ${LIBELLE_MOUVEMENT_TROP_VERSE_CPT[m.type].toLowerCase()}`,
+          date: m.date,
+          reference: m.reference,
+          mouvement: nombre(m.montant),
+          detail: m.detail,
+        })),
+        { section: "Trop-versé : reste à récupérer", date: r.periode.au, solde: nombre(r.tropVerse.cloture), detail: "Créance du partenaire envers SIM, jamais retenue sur ses paiements" },
+      ]
+    : [];
+  return [ouverture, ...echeances, ...mouvements, total, cloture, ...tropVerse];
 }

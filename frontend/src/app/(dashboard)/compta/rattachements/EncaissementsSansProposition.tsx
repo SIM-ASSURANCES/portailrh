@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { Button, Input } from "@/components/ui";
+import { Button, Input, Select } from "@/components/ui";
 
 import { classerPasUnePrimeCptAction, identifierManuellementCptAction } from "./actions";
 
@@ -22,6 +22,12 @@ export interface EncaissementSansPropositionCpt {
 
 type Mode = "identifier" | "pasUnePrime";
 
+/** Créance trop-versé encore à récupérer (C-42), proposée au classement « pas une prime » à qui voit la rémunération. */
+export interface CreanceARembourserCpt {
+  id: string;
+  libelle: string;
+}
+
 /**
  * Encaissements qui attendent encore un contrat (lot GC-5d) : identification manuelle (commercial) ou classement « pas une prime » avec
  * motif écrit (RFCRH). Chaque formulaire n'apparaît que pour le profil qui peut agir ; l'action serveur revérifie le droit.
@@ -30,20 +36,22 @@ export function EncaissementsSansProposition({
   rows,
   peutIdentifier,
   peutClasser,
+  creances = [],
 }: {
   rows: EncaissementSansPropositionCpt[];
   peutIdentifier: boolean;
   peutClasser: boolean;
+  creances?: CreanceARembourserCpt[];
 }) {
   const router = useRouter();
   const [ouvert, setOuvert] = useState<{ id: string; mode: Mode } | null>(null);
-  const [champs, setChamps] = useState({ police: "", rang: "", montant: "", justification: "", recu: "", motif: "" });
+  const [champs, setChamps] = useState({ police: "", rang: "", montant: "", justification: "", recu: "", motif: "", creance: "" });
   const [erreur, setErreur] = useState<string | null>(null);
   const [enCours, startTransition] = useTransition();
 
   function ouvrir(row: EncaissementSansPropositionCpt, mode: Mode) {
     setErreur(null);
-    setChamps({ police: "", rang: "", montant: row.resteBrut, justification: "", recu: "", motif: "" });
+    setChamps({ police: "", rang: "", montant: row.resteBrut, justification: "", recu: "", motif: "", creance: "" });
     setOuvert(ouvert?.id === row.id && ouvert.mode === mode ? null : { id: row.id, mode });
   }
 
@@ -60,7 +68,7 @@ export function EncaissementsSansProposition({
               justification: champs.justification,
               recuReference: champs.recu,
             })
-          : await classerPasUnePrimeCptAction(row.id, champs.montant, champs.motif);
+          : await classerPasUnePrimeCptAction(row.id, champs.montant, champs.motif, champs.creance || undefined);
       if (r.status === "error") {
         setErreur(r.message);
         toast.error(r.message);
@@ -127,8 +135,21 @@ export function EncaissementsSansProposition({
             <div className="mt-3 grid gap-3 sm:grid-cols-2" data-pas-une-prime-formulaire>
               <Input name="montant" label="Montant « pas une prime » (FCFA)" inputMode="numeric" value={champs.montant} onChange={maj("montant")} disabled={enCours} />
               <Input name="motif" label="Motif (obligatoire)" value={champs.motif} onChange={maj("motif")} disabled={enCours} maxLength={300} />
+              {creances.length > 0 && (
+                <div className="sm:col-span-2">
+                  <Select
+                    name="tropVerse"
+                    label="Remboursement d'un trop-versé (facultatif)"
+                    value={champs.creance}
+                    onChange={(e) => setChamps((c) => ({ ...c, creance: e.target.value }))}
+                    disabled={enCours}
+                    options={[{ value: "", label: "Non, ce n'est pas un remboursement" }, ...creances.map((c) => ({ value: c.id, label: c.libelle }))]}
+                    hint="La somme classée rembourse la créance choisie ; le motif doit alors faire 10 caractères au moins."
+                  />
+                </div>
+              )}
               <div className="sm:col-span-2">
-                <Button type="button" loading={enCours} disabled={enCours || champs.motif.trim().length < 5} onClick={() => envoyer(r, "pasUnePrime")} data-pas-une-prime-envoyer>
+                <Button type="button" loading={enCours} disabled={enCours || champs.motif.trim().length < (champs.creance ? 10 : 5)} onClick={() => envoyer(r, "pasUnePrime")} data-pas-une-prime-envoyer>
                   Classer « pas une prime »
                 </Button>
               </div>

@@ -1,5 +1,5 @@
 import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
-import { libellePeriodeReleveCpt, titreMouvementReleveCpt, type ReleveRemunerationCpt } from "backend";
+import { LIBELLE_MOUVEMENT_TROP_VERSE_CPT, libellePeriodeReleveCpt, titreMouvementReleveCpt, type ReleveRemunerationCpt } from "backend";
 
 import { COLORS } from "@/lib/pdf/colors";
 import { formatDate, formatMontant } from "@/lib/pdf/format";
@@ -124,7 +124,7 @@ export function RelevePdfRemuneration({ partenaire, releve, edite }: { partenair
             </View>
           )}
 
-          <Text style={styles.section}>Règlements, compensations et annulations de la période</Text>
+          <Text style={styles.section}>Règlements, compensations, annulations et réimputations de la période</Text>
           {releve.mouvements.length === 0 ? (
             <Text style={styles.vide}>Aucun mouvement.</Text>
           ) : (
@@ -140,6 +140,23 @@ export function RelevePdfRemuneration({ partenaire, releve, edite }: { partenair
                   <Text style={styles.mDate}>{jour(m.date)}</Text>
                   <Text style={styles.mRef}>{titreMouvementReleveCpt(m)}</Text>
                   <Text style={styles.mDetail}>{m.detail}</Text>
+                  <Text style={styles.mMontant}>{signe(m.montant)}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+          {releve.tropVerse && (
+            <View>
+              <Text style={styles.section}>
+                Trop-versé à récupérer : {signe(releve.tropVerse.ouverture)} au début, {signe(releve.tropVerse.cloture)} à la fin de la période
+              </Text>
+              {releve.tropVerse.mouvements.map((m, i) => (
+                <View key={i} style={styles.ligne} wrap={false}>
+                  <Text style={styles.mDate}>{jour(m.date)}</Text>
+                  <Text style={styles.mRef}>{m.reference}</Text>
+                  <Text style={styles.mDetail}>
+                    {LIBELLE_MOUVEMENT_TROP_VERSE_CPT[m.type]} — {m.detail}
+                  </Text>
                   <Text style={styles.mMontant}>{signe(m.montant)}</Text>
                 </View>
               ))}

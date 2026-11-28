@@ -16,10 +16,14 @@ const dateFr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.sl
 export const TYPES_OPERATION_REMUNERATION_CPT = ["REGLEMENT", "COMPENSATION"] as const;
 export type TypeOperationRemunerationCpt = (typeof TYPES_OPERATION_REMUNERATION_CPT)[number];
 
+/** Les deux cas, au choix EXPLICITE de la personne qui annule un règlement (C-38 puis C-42). */
 export const CASE_AUCUN_VERSEMENT_CPT = "Aucun versement n'a eu lieu, ou il a été rejeté par la banque.";
+export const CASE_VERSEMENT_EFFECTUE_CPT = "Le versement a bien été fait : la somme devient une créance trop-versé à récupérer sur le partenaire.";
+export const CHOIX_VERSEMENT_CPT = ["AUCUN", "EFFECTUE"] as const;
 
 export interface OperationRemunerationCpt {
-  type: TypeOperationRemunerationCpt;
+  /** Une réimputation de trop-versé compte dans le payé mais ne s'annule pas. */
+  type: TypeOperationRemunerationCpt | "REIMPUTATION";
   id: string;
   /** Numéro CPR d'un règlement ; vide pour une compensation. */
   reference: string;
@@ -33,6 +37,7 @@ export interface OperationRemunerationCpt {
 }
 
 const nommer = (o: OperationRemunerationCpt) => (o.type === "REGLEMENT" ? `le règlement ${o.reference}` : `la compensation du ${dateFr(o.creeAt)} (${fcfa(o.montant)})`);
+const estAnnulable = (o: OperationRemunerationCpt) => o.type !== "REIMPUTATION";
 
 /**
  * Raison qui empêche d'annuler, ou `null`. Les permissions sont vérifiées à part (écran et action).
@@ -66,7 +71,7 @@ export function raisonBlocageAnnulationCpt(entree: {
     const du = dus.get(ligneId) ?? ZERO;
     if (reste >= ZERO && reste <= du) continue;
     const depuis = autres
-      .filter((o) => o.creeAt > operation.creeAt && o.affectations.some((a) => a.ligneId === ligneId))
+      .filter((o) => estAnnulable(o) && o.creeAt > operation.creeAt && o.affectations.some((a) => a.ligneId === ligneId))
       .sort((a, b) => b.creeAt.localeCompare(a.creeAt))[0];
     const motif = reste < ZERO ? "le payé d'une échéance deviendrait négatif" : "une échéance serait payée au-delà de son dû";
     return depuis ? `Annulez d'abord ${nommer(depuis)} : sinon ${motif}.` : `Annulation impossible : ${motif}.`;
@@ -78,8 +83,10 @@ export interface AnnulationRemunerationSaisie {
   type: TypeOperationRemunerationCpt;
   operationId: string;
   motif: string;
-  /** Case cochée « aucun versement n'a eu lieu… » : exigée pour un règlement (un versement parti à tort n'est pas traité). */
+  /** Règlement : « aucun versement n'a eu lieu, ou il a été rejeté ». Toujours faux pour une compensation. */
   sansVersement: boolean;
+  /** Règlement : « le versement a bien été fait » : l'annulation crée la créance trop-versé. */
+  versementEffectue: boolean;
   pieceOdoo: string | null;
 }
 
@@ -92,10 +99,12 @@ export function validerSaisieAnnulationCpt(
   if (!type || !operationId) erreurs.operationId = "Opération à annuler introuvable.";
   const motif = lireMotifRemunerationCpt(saisie.motif);
   if (!motif.ok) erreurs.motif = motif.message;
-  const sansVersement = saisie.sansVersement === true || saisie.sansVersement === "true" || saisie.sansVersement === "on";
-  if (type === "REGLEMENT" && !sansVersement) erreurs.sansVersement = `Cochez « ${CASE_AUCUN_VERSEMENT_CPT} »`;
+  const versement = CHOIX_VERSEMENT_CPT.find((c) => c === saisie.versement);
+  if (type === "REGLEMENT" && !versement) erreurs.versement = "Indiquez si le versement a été fait : aucun des deux cas n'est choisi d'avance.";
   const pieceOdoo = String(saisie.pieceOdoo ?? "").replace(/\s+/g, " ").trim() || null;
   if (pieceOdoo && pieceOdoo.length > 60) erreurs.pieceOdoo = "Pièce Odoo : 60 caractères au plus.";
   if (Object.keys(erreurs).length > 0 || !type || !motif.ok) return { ok: false, erreurs };
-  return { ok: true, valeur: { type, operationId, motif: motif.motif, sansVersement: type === "REGLEMENT" && sansVersement, pieceOdoo } };
+  const sansVersement = type === "REGLEMENT" && versement === "AUCUN";
+  const versementEffectue = type === "REGLEMENT" && versement === "EFFECTUE";
+  return { ok: true, valeur: { type, operationId, motif: motif.motif, sansVersement, versementEffectue, pieceOdoo } };
 }

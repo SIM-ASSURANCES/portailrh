@@ -209,4 +209,35 @@ done
 verifier "rejeu des deux migrations : aucune attribution ajoutée" "$NB_RP" 'SELECT count(*) FROM "RolePermission"'
 (cd backend && DATABASE_URL="postgresql://postgres:pw@localhost:${PORT}/compta?schema=public" npx prisma migrate diff --config prisma7.config.ts --from-config-datasource --to-schema prisma/schema.prisma --exit-code 2>&1 | grep -E "No difference|rror|difference")   || { echo "KO : écart après rejeu"; exit 1; }
 
+echo "== 22. Trop-versé aux partenaires (C-42), sur une base FRAÎCHE =="
+psql_cpt -d postgres -c 'CREATE DATABASE compta_tv' >/dev/null
+(DATABASE_URL="postgresql://postgres:pw@localhost:${PORT}/compta_tv?schema=public" bash -c 'cd backend && npx prisma migrate deploy --config prisma7.config.ts 2>&1 | grep -E "successfully applied|rror"')
+docker exec -i "$NOM" psql -U postgres -d compta_tv -v ON_ERROR_STOP=1 -q -t -A < e2e/compta-gc9h-trop-verse.sql
+psql_tv() { docker exec -i "$NOM" psql -U postgres -d compta_tv -v ON_ERROR_STOP=1 -q -t -A "$@"; }
+docker exec -i "$NOM" psql -U postgres -d compta_tv -v ON_ERROR_STOP=1 -q < backend/prisma/migrations/20261202090000_compta_trop_verse/migration.sql >/dev/null 2>&1 && echo "OK  SQL de la migration rejoué sans erreur"
+(DATABASE_URL="postgresql://postgres:pw@localhost:${PORT}/compta_tv?schema=public" bash -c 'cd backend && npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code --config prisma7.config.ts >/dev/null 2>&1') && echo "OK  migrate diff vide après le rejeu" || { echo "KO : écart après rejeu"; exit 1; }
+# Deux récupérations SIMULTANÉES de 10 sur un reste de 10 (créance 100, 90 déjà récupérés) : la première garde le verrou 3 secondes,
+# la seconde l'attend puis dépasserait le reste : une seule passe.
+recuperer() { # recuperer id attente
+  printf '%s' "BEGIN;
+INSERT INTO \"CptRecuperationTropVerse\" (id,\"tropVerseId\",type,montant,date,motif,nature,\"creeParId\") VALUES ('$1','t1','REIMPUTATION',10,'2026-03-05','Récupération simultanée','COMMISSION','u-dir');
+INSERT INTO \"CptAffectationReimputation\" (id,\"recuperationId\",\"ligneRemunerationId\",montant) VALUES ('a-$1','$1','l1',10);
+SELECT pg_sleep($2);
+COMMIT;" | docker exec -i "$NOM" psql -U postgres -d compta_tv -v ON_ERROR_STOP=1 -q -t -A 2>&1
+}
+SORTIE_A="$(mktemp)"; SORTIE_B="$(mktemp)"
+recuperer sim-a 3 > "$SORTIE_A" & A=$!
+sleep 1
+recuperer sim-b 0 > "$SORTIE_B" & B=$!
+CODE_A=0; wait $A || CODE_A=$?
+CODE_B=0; wait $B || CODE_B=$?
+NB="$(psql_tv -c "SELECT count(*) FROM \"CptRecuperationTropVerse\" WHERE id LIKE 'sim-%'")"
+TOTAL="$(psql_tv -c "SELECT sum(montant)::int FROM \"CptRecuperationTropVerse\" WHERE \"tropVerseId\" = 't1'")"
+if [ "$NB" = "1" ] && [ "$TOTAL" = "100" ] && grep -q CPT_TROP_VERSE_DEPASSE "$SORTIE_B" && [ "$CODE_A" = "0" ]; then
+  echo "OK  deux récupérations simultanées qui dépasseraient le reste : une seule passe (récupéré 100 sur 100)"
+else
+  echo "KO  récupérations simultanées : $NB enregistrée(s), total $TOTAL, codes $CODE_A / $CODE_B"; cat "$SORTIE_A" "$SORTIE_B"; exit 1
+fi
+rm -f "$SORTIE_A" "$SORTIE_B"
+
 echo "GC-1a, GC-1b, GC-1e, GC-1f, GC-2a, GC-2d, GC-3a, GC-3c, GC-4a, GC-4d, GC-5b, GC-5c, GC-6b, GC-8a, GC-8b, GC-8f, GC-9a et GC-9c : schéma, paramètres, tâches planifiées, formats d'import, référentiels, index de recherche, production, import de production, encaissements, import des relevés, rattachements, relances, rémunération des partenaires et migrations des 29 et 30 novembre vérifiés."

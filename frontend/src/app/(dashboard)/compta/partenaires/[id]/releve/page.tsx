@@ -8,6 +8,7 @@ import { getSession } from "@/lib/auth";
 import { peutVoirRemunerationCpt } from "@/lib/compta/droitsRemuneration";
 import {
   chargerReleveRemunerationCpt,
+  LIBELLE_MOUVEMENT_TROP_VERSE_CPT,
   LIBELLE_NATURE_REMUNERATION_CPT,
   libellePeriodeReleveCpt,
   lirePeriodeReleveCpt,
@@ -200,7 +201,7 @@ export default async function ReleveRemunerationPage({
       </section>
 
       <section className={SECTION}>
-        <h2 className="text-base font-bold text-foreground">Règlements, compensations et annulations de la période</h2>
+        <h2 className="text-base font-bold text-foreground">Règlements, compensations, annulations et réimputations de la période</h2>
         {releve.mouvements.length === 0 ? (
           <p className="text-sm text-muted-foreground">Aucun mouvement dans la période.</p>
         ) : (
@@ -219,6 +220,28 @@ export default async function ReleveRemunerationPage({
           </ul>
         )}
       </section>
+
+      {releve.tropVerse && (
+        <section className={SECTION} data-releve-trop-verse>
+          <h2 className="text-base font-bold text-foreground">Trop-versé à récupérer sur le partenaire</h2>
+          <p className="text-sm text-muted-foreground">Somme versée à tort sur un règlement de cette nature. Elle ne réduit pas le solde ci-dessus et n&apos;est jamais retenue sur ses paiements.</p>
+          <p className="text-sm">
+            Au début de la période : <strong className="tabular-nums" data-trop-ouverture>{montantCentimesCpt(releve.tropVerse.ouverture)}</strong> · à la fin :{" "}
+            <strong className="text-lg font-black tabular-nums" data-trop-cloture>{montantCentimesCpt(releve.tropVerse.cloture)}</strong>
+          </p>
+          <ul className="divide-y divide-border text-sm">
+            {releve.tropVerse.mouvements.map((m, i) => (
+              <li key={i} className="flex flex-wrap justify-between gap-2 py-2" data-mouvement-trop-verse={m.type}>
+                <span>
+                  {dateIsoAfficheeCpt(m.date)} · {LIBELLE_MOUVEMENT_TROP_VERSE_CPT[m.type]} · {m.reference}
+                  <span className="block text-xs text-muted-foreground">{m.detail}</span>
+                </span>
+                <strong className="tabular-nums">{montantCentimesCpt(m.montant)}</strong>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

@@ -879,6 +879,8 @@ export async function supprimerUtilisateurAction(
     cptReglementsPartenaireSaisis,
     cptCompensationsFaites,
     cptAnnulationsRemunerationFaites,
+    cptCreancesTropVerseCreees,
+    cptRecuperationsTropVerseFaites,
     justificationsDecidees,
     lignesSoumisesAuDG,
     lignesDecideesParDG,
@@ -976,6 +978,8 @@ export async function supprimerUtilisateurAction(
     prisma.cptReglementPartenaire.count({ where: { creeParId: userId } }),
     prisma.cptCompensation.count({ where: { valideeParId: userId } }),
     prisma.cptAnnulationRemuneration.count({ where: { creeParId: userId } }),
+    prisma.cptTropVerse.count({ where: { creeParId: userId } }),
+    prisma.cptRecuperationTropVerse.count({ where: { creeParId: userId } }),
     // Pointage V2 : justifications de retard / départ anticipé décidées par ce compte (RESTRICT).
     prisma.justificationPointage.count({ where: { decideurId: userId } }),
     // Soumission au DG ligne par ligne (2026-10-10) : 2 relations vers User supplémentaires (SET NULL en base).
@@ -1074,6 +1078,8 @@ export async function supprimerUtilisateurAction(
   if (cptReglementsPartenaireSaisis > 0) blocages.push(`enregistré ${cptReglementsPartenaireSaisis} règlement(s) de partenaire de Gestion Compta`);
   if (cptCompensationsFaites > 0) blocages.push(`validé ${cptCompensationsFaites} compensation(s) de Gestion Compta`);
   if (cptAnnulationsRemunerationFaites > 0) blocages.push(`annulé ${cptAnnulationsRemunerationFaites} règlement(s) ou compensation(s) de Gestion Compta`);
+  if (cptCreancesTropVerseCreees > 0) blocages.push(`créé ${cptCreancesTropVerseCreees} créance(s) trop-versé de Gestion Compta`);
+  if (cptRecuperationsTropVerseFaites > 0) blocages.push(`enregistré ${cptRecuperationsTropVerseFaites} récupération(s) de trop-versé de Gestion Compta`);
   if (justificationsDecidees > 0)
     blocages.push(`décidé ${justificationsDecidees} justification(s) de retard ou de départ anticipé`);
   if (lignesSoumisesAuDG > 0) blocages.push(`soumis ${lignesSoumisesAuDG} ligne(s) d'article au DG`);

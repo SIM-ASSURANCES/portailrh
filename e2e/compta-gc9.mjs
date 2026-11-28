@@ -1,6 +1,6 @@
 // Gestion Compta, lot GC-9 — RÉMUNÉRATION DES PARTENAIRES (sans GC-9d). Sur base JETABLE et neuve (voir e2e/README.md : `next build` puis
 // `bash e2e/base-jetable.sh`) : ce script ÉCRIT en base et ne se rejoue pas sur la même base. Données 100 % synthétiques.
-// Parties : E2E_PARTIES="9e,9f,9h,9g,9t,9q" (défaut : toutes ; les parties suivantes supposent les précédentes).
+// Parties : E2E_PARTIES="9e,9f,9h,9g,9t,9q,9v" (défaut : toutes ; les parties suivantes supposent les précédentes).
 //   9e : mention « Gestion Compta est la référence » et message des bordereaux, quatre soldes, T6 ter, T6, T6 bis par les écrans ; règlement et affectation,
 //        jamais au-delà du net payable (même par rejeu avec un paramètre d'avance),
 //        décision « en une fois », refus serveur par rejeu sans permission, deux règlements simultanés, 390 px ;
@@ -12,7 +12,10 @@
 //   9g : relevé par partenaire et par nature, par période (trimestre en cours par défaut, solde d'ouverture, tout l'historique) (écran, mêmes chiffres que la fiche), exports CSV / Excel et PDF recoupés, accès refusés,
 //        390 px. Le PDF est relu avec `pdftotext` ;
 //   9q : la lecture de la rémunération est réservée (cpt.consulter_remuneration) : rubrique, pages, onglet Conventions, exports,
-//        PDF et actions, y compris pour un rôle à qui l'on ne donne que la permission de régler.
+//        PDF et actions, y compris pour un rôle à qui l'on ne donne que la permission de régler ;
+//   9v : trop-versé (Q26, C-42) : double paiement annulé en « versement fait », remboursement par un relevé importé et classé « pas une
+//        prime » en le liant, « 100 versés au lieu de 80 » réimputé sur 80 puis 20 remboursés, auteur du règlement et comptes sans droit
+//        refusés (rejeu réseau), relevé, carte du contrôle hebdomadaire.
 import { execFileSync, execSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -24,7 +27,7 @@ import { allerA, attendreElement, declencherAction, recharger } from "./attente.
 const B = process.env.E2E_BASE_URL ?? "http://localhost:3100";
 const DB = process.env.E2E_DATABASE_URL ?? "postgresql://postgres:pw@localhost:55497/e2e";
 if (!/localhost:55497|e2e/i.test(DB)) throw new Error("E2E_DATABASE_URL doit viser une base jetable.");
-const PARTIES = (process.env.E2E_PARTIES ?? "9e,9f,9h,9g,9t,9q").split(",");
+const PARTIES = (process.env.E2E_PARTIES ?? "9e,9f,9h,9g,9t,9q,9v").split(",");
 const partie = (p) => PARTIES.includes(p);
 
 const db = new pg.Client({ connectionString: DB });
@@ -300,18 +303,18 @@ if (partie("9h")) {
   const d = await ouvrir(DIRECTION, `/compta/partenaires/${idCab}`);
   verifier("9h. Direction : règlement grisé tant qu'une compensation active reprend ses montants", (await ligneReglement(d, reglement.reference).locator("[data-bouton-annuler]").isDisabled()) && /^Annulez d'abord la compensation du/.test((await ligneReglement(d, reglement.reference).locator("[data-raison-annulation]").innerText()).trim()), await ligneReglement(d, reglement.reference).locator("[data-raison-annulation]").innerText());
 
-  async function annuler(conteneur, motif, cocher = false) {
+  async function annuler(conteneur, motif, versement = null) {
     const ouvrirBouton = conteneur.locator("[data-bouton-annuler]");
     if ((await ouvrirBouton.count()) > 0) await ouvrirBouton.click();
     const f = conteneur.locator("[data-form-annulation]");
     await f.locator('textarea[name="motif"]').fill(motif);
-    if (cocher) await f.locator('input[name="sansVersement"]').check();
+    if (versement) await f.locator(`input[name="versement"][value="${versement}"]`).check();
     return cliquerEtCapturer(d, f.locator('button[type="submit"]'));
   }
   const premiere = d.locator("[data-compensation-faite]").first();
   await annuler(premiere, "erreur");
   verifier("9h. motif de moins de 10 caractères : refusé par le serveur, rien d'écrit", /motif est obligatoire/.test(await premiere.locator("[data-message-annulation]").innerText()) && (await compter("CptAnnulationRemuneration")) === 0);
-  verifier("9h. compensation : pas de case « aucun versement » (aucun argent ne circule)", (await premiere.locator('input[name="sansVersement"]').count()) === 0);
+  verifier("9h. compensation : pas de choix sur le versement (aucun argent ne circule)", (await premiere.locator('input[name="versement"]').count()) === 0);
   reqAnnulation = await annuler(premiere, "Compensation saisie à tort");
   await recharger(d);
   verifier("9h. première compensation annulée : mention à l'écran, annulation en base", (await compter("CptAnnulationRemuneration", `"compensationId" IS NOT NULL`)) === 1 && (await d.locator("[data-compensation-faite] [data-annule]").count()) === 1);
@@ -326,8 +329,9 @@ if (partie("9h")) {
   const rangee = ligneReglement(d, reglement.reference);
   verifier("9h. les compensations annulées, le règlement devient annulable par la Direction", !(await rangee.locator("[data-bouton-annuler]").isDisabled()));
   await annuler(rangee, "Montant saisi par erreur");
-  verifier("9h. sans la case « aucun versement n'a eu lieu, ou il a été rejeté » : refusé, rien d'écrit", /Aucun versement n'a eu lieu/.test(await rangee.locator("[data-message-annulation]").innerText()) && (await compter("CptAnnulationRemuneration", `"reglementId" IS NOT NULL`)) === 0);
-  await annuler(rangee, "Montant saisi par erreur", true);
+  verifier("9h. sans choisir si le versement a été fait (aucun choix coché d'avance) : refusé, rien d'écrit", /aucun des deux cas n'est choisi d'avance/.test(await rangee.locator("[data-message-annulation]").innerText()) && (await rangee.locator('input[name="versement"]').count()) === 2 && (await compter("CptAnnulationRemuneration", `"reglementId" IS NOT NULL`)) === 0);
+  await annuler(rangee, "Montant saisi par erreur", "AUCUN");
+  verifier("9h. « aucun versement » : aucune créance trop-versé", (await compter("CptTropVerse")) === 0);
   await recharger(d);
   const annulation = await un(`SELECT "sansVersement" AS v, motif, date::text AS date FROM "CptAnnulationRemuneration" WHERE "reglementId" = $1`, [reglement.id]);
   verifier("9h. règlement annulé : datée du jour, case enregistrée, audit des deux types", annulation?.v === true && annulation.date === new Date().toISOString().slice(0, 10) && (await compter("CptAudit", `action = 'annulation_reglement_partenaire'`)) === 1 && (await compter("CptAudit", `action = 'annulation_compensation'`)) === 2, JSON.stringify(annulation));
@@ -342,7 +346,7 @@ if (partie("9h")) {
   verifier("9h. le RFCRH ressaisit un règlement correct sur les mêmes lignes : accepté", !!nouveau && (await carte(rf, "HONORAIRES", "paye")) === 5000 && (await carte(rf, "HONORAIRES", "reste-payable")) === 0);
   verifier("9h. RFCRH : son nouveau règlement a « Annuler » grisé (il en est l'auteur)", (await ligneReglement(rf, nouveau.reference).locator("[data-bouton-annuler]").isDisabled()) && /Vous avez saisi cette opération/.test(await ligneReglement(rf, nouveau.reference).locator("[data-raison-annulation]").innerText()));
   const avant = await compter("CptAnnulationRemuneration");
-  const rep = await rejouer(RFCRH, reqAnnulation, () => [{ type: "REGLEMENT", operationId: nouveau.id, motif: "Je corrige ma propre saisie", sansVersement: "true" }]);
+  const rep = await rejouer(RFCRH, reqAnnulation, () => [{ type: "REGLEMENT", operationId: nouveau.id, motif: "Je corrige ma propre saisie", versement: "AUCUN" }]);
   verifier("9h. rejeu direct du RFCRH sur son propre règlement : refusé, rien d'écrit", /une autre personne doit l'annuler/.test(rep) && (await compter("CptAnnulationRemuneration")) === avant, rep.replace(/\s+/g, " ").slice(0, 200));
   await rf.close();
   const m = await ouvrir(DIRECTION, `/compta/partenaires/${idCab}`, { width: 390, height: 844 });
@@ -553,6 +557,185 @@ if (partie("9q")) {
     verifier(`9q. ${compte.split("@")[0]} : rubrique « Partenaires » et onglet Conventions présents`, (await p.locator('aside a[href="/compta/partenaires"]').count()) > 0 && (await p.locator('[data-referentiel="conventions"]').count()) > 0);
     await p.close();
   }
+}
+
+// =====================================================================================================================
+// 9v — trop-versé : versement parti par erreur (Q26, C-42)
+// =====================================================================================================================
+if (partie("9v")) {
+  donnees("trop-verse");
+  const idDouble = await idPartenaire("Courtier Double");
+  const idQv = await idPartenaire("Courtier Quatrevingt");
+  const RFCRH2 = "compta-rfcrh2@simassurances.test";
+  // Second Responsable Finances (base jetable) : seul un autre porteur de cpt.regler_partenaire peut réimputer.
+  await sql(`INSERT INTO "User" (id, "fullName", email, "passwordHash", "roleId", "serviceId", "isActive", "updatedAt")
+             SELECT 'u-rfcrh2', 'Compta RFCRH Bis', $1, "passwordHash", "roleId", "serviceId", true, now() FROM "User" WHERE email = $2`, [RFCRH2, RFCRH]);
+
+  const regler = async (idP, montant, reference) => {
+    const p = await ouvrir(RFCRH, `/compta/partenaires/${idP}`);
+    await cliquerEtCapturer(p, await remplirReglement(p, { nature: "COMMISSION", montant, reference }));
+    await p.close();
+    return (await un(`SELECT id, reference FROM "CptReglementPartenaire" WHERE "partenaireId" = $1 ORDER BY "creeAt" DESC LIMIT 1`, [idP]));
+  };
+  const annulerEnVersementFait = async (idP, reglement, motif) => {
+    const d = await ouvrir(DIRECTION, `/compta/partenaires/${idP}`);
+    const rangee = d.locator(`[data-reglement="${reglement.reference}"]`);
+    await rangee.locator("[data-bouton-annuler]").click();
+    const f = rangee.locator("[data-form-annulation]");
+    await f.locator('textarea[name="motif"]').fill(motif);
+    await f.locator('input[name="versement"][value="EFFECTUE"]').check();
+    const req = await cliquerEtCapturer(d, f.locator('button[type="submit"]'));
+    await recharger(d);
+    return { d, req };
+  };
+  const creanceDe = async (reglementId) =>
+    un(`SELECT t.id, t.montant::float AS montant, a."versementEffectue" AS fait, a."sansVersement" AS aucun,
+          coalesce((SELECT sum(montant) FROM "CptRecuperationTropVerse" r WHERE r."tropVerseId" = t.id),0)::float AS recupere
+        FROM "CptTropVerse" t JOIN "CptAnnulationRemuneration" a ON a.id = t."annulationId" WHERE a."reglementId" = $1`, [reglementId]);
+  const reste = async (p, ref) => nombre(await p.locator(`[data-creance-trop-verse="${ref}"] [data-reste-creance]`).innerText());
+  const carteControle = async (compte) => {
+    const p = await ouvrir(compte, "/compta/controle");
+    await p.locator("[data-indicateurs-hebdo]").waitFor();
+    const n = await p.locator('[data-indicateur="trop-verse"]').count();
+    const texte = n ? await p.locator('[data-indicateur="trop-verse"]').innerText() : "";
+    await p.close();
+    return { n, texte };
+  };
+
+  // ---------- Double paiement ----------
+  const premier = await regler(idDouble, 100, "VIR-DOUBLE");
+  const second = await regler(idDouble, 100, "VIR-DOUBLE");
+  verifier("9v. double paiement : deux règlements de 100 avec la même référence", premier.reference !== second.reference && (await compter("CptReglementPartenaire", `"partenaireId" = $1`, [idDouble])) === 2);
+  const { d } = await annulerEnVersementFait(idDouble, second, "Virement exécuté deux fois par erreur");
+  const c1 = await creanceDe(second.id);
+  verifier("9v. « versement fait » : annulation et créance de 100 créées ensemble, audit des deux", c1?.montant === 100 && c1.fait === true && c1.aucun === false && (await compter("CptAudit", `action = 'creance_trop_verse' AND "entiteId" = $1`, [c1.id])) === 1 && (await compter("CptAudit", `action = 'annulation_reglement_partenaire' AND apres->>'versementEffectue' = 'true'`)) === 1, JSON.stringify(c1));
+  verifier("9v. fiche : bloc « Trop-versé à récupérer », origine 100, reste 100", (await d.locator("[data-trop-verse]").count()) === 1 && nombre(await d.locator(`[data-creance-trop-verse="${second.reference}"] [data-montant-origine]`).innerText()) === 100 && (await reste(d, second.reference)) === 100 && nombre(await d.locator("[data-total-trop-verse]").innerText()) === 100);
+  verifier("9v. aucune retenue : le net à verser reste celui des règles (100), le payé redescend à 100", (await carte(d, "COMMISSION", "reste-payable")) === 100 && (await carte(d, "COMMISSION", "paye")) === 100);
+  verifier("9v. Direction : réimputation grisée (pas la permission de régler)", (await d.locator(`[data-form-reimputation="${second.reference}"] button[type="submit"]`).isDisabled()));
+  await d.close();
+  const carte1 = await carteControle(RFCRH);
+  verifier("9v. contrôle hebdomadaire : carte « Trop-versé » à 100 FCFA, une créance ouverte", carte1.n === 1 && /100 FCFA/.test(carte1.texte) && /1 créance\(s\) ouverte/.test(carte1.texte), carte1.texte);
+  verifier("9v. carte absente sans la lecture de la rémunération (production)", (await carteControle(PRODUCTION)).n === 0);
+
+  // ---------- Remboursement par la banque : relevé importé par l'écran, puis « pas une prime » lié ----------
+  const pf = await ouvrir(RFCRH, "/compta/parametres");
+  await pf.locator('[data-format-releve-type="RELEVE_BANQUE"] [data-format-releve-creer]').click();
+  await pf.locator('[data-format-releve-type="RELEVE_BANQUE"]').getByText("Format enregistré").waitFor({ timeout: 15000 });
+  await pf.close();
+  const compteBanque = (await un(`SELECT id FROM "CptCompte" WHERE libelle = 'Banque E2E'`)).id;
+  const aujourdhuiIso = new Date().toISOString().slice(0, 10);
+  const releveBanque = Buffer.from(["Date de valeur,Référence,Libellé,Débit,Crédit", `${aujourdhuiIso},REMB-DOUBLE,VIREMENT COURTIER DOUBLE,,100`, `${aujourdhuiIso},REMB-QV,VIREMENT COURTIER QUATREVINGT,,30`].join("\n"), "utf8");
+  const pi = await ouvrir(COMPTABLE, "/compta/encaissements");
+  await pi.locator("[data-import-releve-compte]").selectOption(compteBanque);
+  await pi.locator("input[data-import-releve-fichier]").setInputFiles({ name: "remboursements.csv", mimeType: "text/csv", buffer: releveBanque });
+  await pi.getByText("déposé, pas encore importé").waitFor({ timeout: 15000 });
+  await pi.locator("[data-import-releve-lancer]").click();
+  await pi.locator("[data-import-releve-bilan]").waitFor({ timeout: 60000 });
+  await pi.close();
+  const enc = async (ref) => un(`SELECT id, reference, "montantPasUnePrime"::float AS pup, "resteARattacher"::float AS reste, statut FROM "CptEncaissement" WHERE "referenceReleve" = $1`, [ref]);
+  verifier("9v. les deux virements du courtier arrivent par un relevé importé", (await enc("REMB-DOUBLE"))?.reste === 100 && (await enc("REMB-QV"))?.reste === 30);
+
+  /** Classe « pas une prime » en liant à une créance, depuis l'écran Rattachements ; rend la requête et le message d'erreur. */
+  async function rembourser(referenceReleve, creanceId, montant, motif) {
+    const e = await enc(referenceReleve);
+    const p = await ouvrir(RFCRH, "/compta/rattachements");
+    const bloc = p.locator(`[data-encaissement-ref="${e.reference}"]`);
+    await bloc.locator("[data-pas-une-prime-ouvrir]").click();
+    const f = bloc.locator("[data-pas-une-prime-formulaire]");
+    await f.locator('input[name="montant"]').fill(String(montant));
+    await f.locator('input[name="motif"]').fill(motif);
+    await f.locator('select[name="tropVerse"]').selectOption(creanceId);
+    const req = await cliquerEtCapturer(p, f.locator("[data-pas-une-prime-envoyer]"));
+    const erreur = (await p.locator("[data-sans-proposition-erreur]").count()) ? await p.locator("[data-sans-proposition-erreur]").innerText() : "";
+    await p.close();
+    return { req, erreur };
+  }
+  const nbRecuperations = () => compter("CptRecuperationTropVerse");
+  const r1 = await rembourser("REMB-DOUBLE", c1.id, 100, "Le courtier a rendu le second virement");
+  const e1 = await enc("REMB-DOUBLE");
+  verifier("9v. remboursement : 100 classés « pas une prime » ET liés à la créance, audit, créance soldée", r1.erreur === "" && e1.pup === 100 && e1.reste === 0 && e1.statut === "SOLDE" && (await creanceDe(second.id)).recupere === 100 && (await compter("CptAudit", `action = 'remboursement_trop_verse'`)) === 1 && (await compter("CptAudit", `action = 'pas_une_prime' AND "entiteId" = $1`, [e1.id])) === 1, r1.erreur);
+  verifier("9v. aucun rattachement à une échéance n'a été créé pour ce virement", (await compter("CptRattachement", `"encaissementId" = $1`, [e1.id])) === 0);
+  for (const compte of [DIRECTION, COMMERCIAL, COMPTABLE]) {
+    const rep = await rejouer(compte, r1.req);
+    verifier(`9v. rejeu direct du remboursement sans cpt.classer_pas_une_prime (${compte.split("@")[0]}) : refusé`, /Action non autoris/.test(rep) && (await nbRecuperations()) === 1, rep.slice(0, 120));
+  }
+  // La permission de classer ne suffit pas pour lier une créance : la lecture de la rémunération est exigée.
+  const lienClasser = `FROM "Role" r, "Permission" p WHERE r.name = 'Compta – Comptable' AND p.key = 'cpt.classer_pas_une_prime'`;
+  await sql(`INSERT INTO "RolePermission" ("roleId","permissionId") SELECT r.id, p.id ${lienClasser}`);
+  const repSansLecture = await rejouer(COMPTABLE, r1.req);
+  await sql(`DELETE FROM "RolePermission" WHERE ("roleId","permissionId") IN (SELECT r.id, p.id ${lienClasser})`);
+  verifier("9v. avec cpt.classer_pas_une_prime mais sans la lecture de la rémunération : refusé", /Action non autoris/.test(repSansLecture) && (await nbRecuperations()) === 1, repSansLecture.slice(0, 120));
+
+  // ---------- « 100 versés au lieu de 80 » ----------
+  const troisieme = await regler(idQv, 100, "VIR-QV-100");
+  donnees("tv-resilier");
+  const { d: d2 } = await annulerEnVersementFait(idQv, troisieme, "100 versés alors que 20 portaient sur un contrat résilié");
+  const c2 = await creanceDe(troisieme.id);
+  verifier("9v. 100 au lieu de 80 : créance de 100, net payable du courtier 80", c2?.montant === 100 && (await carte(d2, "COMMISSION", "reste-payable")) === 80 && (await carte(d2, "COMMISSION", "paye")) === 0);
+  await d2.close();
+
+  const auteur = await ouvrir(RFCRH, `/compta/partenaires/${idQv}`);
+  const formAuteur = auteur.locator(`[data-form-reimputation="${troisieme.reference}"]`);
+  verifier("9v. auteur du règlement d'origine : réimputation grisée avec la raison", (await formAuteur.locator('button[type="submit"]').isDisabled()) && /Vous avez saisi le règlement d'origine/.test(await formAuteur.locator("[data-raison-reimputation]").innerText()));
+  await auteur.close();
+
+  const p2 = await ouvrir(RFCRH2, `/compta/partenaires/${idQv}`);
+  const remplirReimputation = async (montant, motif) => {
+    const f = p2.locator(`[data-form-reimputation="${troisieme.reference}"]`);
+    await f.locator('select[name="nature"]').selectOption("COMMISSION");
+    await f.locator('input[name="montant"]').fill(String(montant));
+    await f.locator('textarea[name="motif"]').fill(motif);
+    return f.locator('button[type="submit"]');
+  };
+  const reqReimputation = await cliquerEtCapturer(p2, await remplirReimputation(81, "Part réellement due au courtier"));
+  verifier("9v. réimputer 81 : refusé au-delà du net payable (80), rien d'écrit", /net payable aujourd'hui dans cette nature \(80 FCFA\)/.test(await p2.locator("[data-message-reimputation]").innerText()) && (await nbRecuperations()) === 1, await p2.locator("[data-message-reimputation]").innerText());
+  const a80 = (corps) => [{ ...corps[0], montant: "80" }];
+  const repAuteur = await rejouer(RFCRH, reqReimputation, a80);
+  verifier("9v. rejeu direct par l'auteur du règlement d'origine : refusé, rien d'écrit", /une autre personne doit réimputer/.test(repAuteur) && (await nbRecuperations()) === 1, repAuteur.replace(/\s+/g, " ").slice(0, 200));
+  for (const compte of [DIRECTION, COMMERCIAL]) {
+    const rep = await rejouer(compte, reqReimputation, a80);
+    verifier(`9v. rejeu direct de la réimputation sans cpt.regler_partenaire (${compte.split("@")[0]}) : refusé`, /Action non autoris/.test(rep) && (await nbRecuperations()) === 1, rep.slice(0, 120));
+  }
+  const reglementsAvant = await compter("CptReglementPartenaire");
+  const [sa, sb] = await Promise.all([rejouer(RFCRH2, reqReimputation, a80), rejouer(RFCRH2, reqReimputation, a80)]);
+  verifier("9v. deux réimputations simultanées de 80 : une seule passe", (await compter("CptRecuperationTropVerse", `type = 'REIMPUTATION'`)) === 1 && /Réimputation enregistrée/.test(sa + sb) && /dépasse/.test(sa + sb), (sa + sb).replace(/\s+/g, " ").slice(0, 300));
+  const lignesQv = await lignesPayees(idQv);
+  const reimputees = Number((await un(`SELECT coalesce(sum(montant),0)::float AS s FROM "CptAffectationReimputation"`)).s);
+  await recharger(p2);
+  verifier("9v. réimputation : 80 imputés sans argent (aucun règlement créé), payé 80, net payable 0, reste de la créance 20", reimputees === 80 && (await compter("CptReglementPartenaire")) === reglementsAvant && (await carte(p2, "COMMISSION", "paye")) === 80 && (await carte(p2, "COMMISSION", "reste-payable")) === 0 && (await reste(p2, troisieme.reference)) === 20 && (await compter("CptAudit", `action = 'reimputation_trop_verse'`)) === 1, JSON.stringify(lignesQv));
+  await p2.close();
+
+  const trop = await rembourser("REMB-QV", c2.id, 30, "Solde rendu par le courtier");
+  verifier("9v. remboursement de 30 sur un reste de 20 : refusé, rien classé, rien lié", /dépasse ce qu'il reste à récupérer sur cette créance \(20 FCFA\)/.test(trop.erreur) && (await enc("REMB-QV")).pup === 0 && (await creanceDe(troisieme.id)).recupere === 80, trop.erreur);
+  const r2 = await rembourser("REMB-QV", c2.id, 20, "Solde rendu par le courtier");
+  const e2 = await enc("REMB-QV");
+  verifier("9v. puis 20 remboursés : créance soldée ; 10 de l'encaissement restent à rattacher", r2.erreur === "" && e2.pup === 20 && e2.reste === 10 && (await creanceDe(troisieme.id)).recupere === 100, JSON.stringify(e2));
+  const carte2 = await carteControle(RFCRH);
+  verifier("9v. contrôle hebdomadaire : plus rien à récupérer", /(^|\D)0 FCFA/.test(carte2.texte) && /0 créance\(s\) ouverte/.test(carte2.texte), carte2.texte);
+
+  const fin = await ouvrir(DIRECTION, `/compta/partenaires/${idQv}`);
+  const types = await fin.locator(`[data-creance-trop-verse="${troisieme.reference}"] [data-recuperation]`).evaluateAll((els) => els.map((e) => e.getAttribute("data-recuperation")));
+  verifier("9v. fiche : les deux récupérations sous la créance, reste 0", types.join(",") === "REIMPUTATION,REMBOURSEMENT" && (await reste(fin, troisieme.reference)) === 0 && (await fin.locator(`[data-form-reimputation="${troisieme.reference}"]`).count()) === 0, types.join(","));
+  await fin.close();
+
+  const rv = await ouvrir(RFCRH, `/compta/partenaires/${idQv}/releve?nature=COMMISSION&periode=tout`);
+  const mouvTv = await rv.locator("[data-mouvement-trop-verse]").evaluateAll((els) => els.map((e) => e.getAttribute("data-mouvement-trop-verse")));
+  const mouv = await rv.locator("[data-releve-mouvements] [data-mouvement]").evaluateAll((els) => els.map((e) => e.getAttribute("data-mouvement")));
+  verifier("9v. relevé : créance et récupérations à leurs dates ; la réimputation est aussi un versement", mouvTv.join(",") === "CREANCE,REIMPUTATION,REMBOURSEMENT" && mouv.join(",") === "REGLEMENT,ANNULATION,REIMPUTATION" && nombre(await rv.locator("[data-trop-cloture]").innerText()) === 0, `${mouvTv} / ${mouv}`);
+  await rv.close();
+  const ctxRf = await contexte(RFCRH);
+  const csvTv = await (await ctxRf.request.get(`${B}/api/compta/export/remuneration?partenaire=${idQv}&nature=COMMISSION&format=csv&periode=tout`)).text();
+  verifier("9v. export CSV : les lignes du trop-versé", /Trop-versé : créance trop-versé/.test(csvTv) && /Trop-versé : réimputation sur ce qui lui est dû/.test(csvTv) && /Trop-versé : remboursement par la banque/.test(csvTv) && /Trop-versé : reste à récupérer/.test(csvTv));
+  const pdfTv = await (await ctxRf.request.get(`${B}/api/compta/partenaires/${idDouble}/releve?nature=COMMISSION&periode=tout`)).body();
+  const dossierTv = mkdtempSync(join(tmpdir(), "gc9-tv-"));
+  writeFileSync(join(dossierTv, "releve.pdf"), pdfTv);
+  const texteTv = execFileSync("pdftotext", ["-enc", "UTF-8", "-layout", join(dossierTv, "releve.pdf"), "-"]).toString("utf8");
+  rmSync(dossierTv, { recursive: true, force: true });
+  verifier("9v. PDF : la créance et son remboursement", /Trop-versé à récupérer/.test(texteTv) && /Créance trop-versé/.test(texteTv) && /Remboursement par la banque/.test(texteTv), texteTv.slice(-400).replace(/\s+/g, " "));
+
+  const m = await ouvrir(RFCRH, `/compta/partenaires/${idQv}`, { width: 390, height: 844 });
+  verifier("9v. 390 px : fiche avec trop-versé sans défilement horizontal de la page", await m.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+  await m.close();
 }
 
 verifier("aucune erreur JavaScript", erreursJs.length === 0, erreursJs.slice(0, 3).join(" | "));

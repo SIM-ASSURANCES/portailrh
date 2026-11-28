@@ -1,9 +1,11 @@
 import { redirect } from "next/navigation";
 
 import { formaterDateCpt, formaterMontantCpt } from "@/components/compta/libellesProduction";
+import { montantCentimesCpt } from "@/components/compta/libellesRemuneration";
 import { PageHeader, StatCard } from "@/components/ui";
 import { getSession, hasPermission } from "@/lib/auth";
-import { LIBELLE_METHODE_RATTACHEMENT_CPT, LIBELLE_NIVEAU_PREUVE_CPT, prisma, type Prisma } from "backend";
+import { peutVoirRemunerationCpt } from "@/lib/compta/droitsRemuneration";
+import { chargerTropVersesCpt, LIBELLE_METHODE_RATTACHEMENT_CPT, LIBELLE_NIVEAU_PREUVE_CPT, prisma, type Prisma } from "backend";
 
 import { EncaissementsSansProposition } from "./EncaissementsSansProposition";
 import { LancerRapprochementBouton } from "./LancerRapprochementBouton";
@@ -56,6 +58,9 @@ export default async function RattachementsPage() {
     }),
   ]);
 
+  // Les créances trop-versé sont une information de rémunération (C-36) : proposées seulement à qui la voit.
+  const creances = peutClasser && peutVoirRemunerationCpt(session) ? await chargerTropVersesCpt(prisma, { seulementOuvertes: true }) : [];
+
   const enLigne = (r: (typeof aConfirmer)[number]): LigneRattachementCpt => ({
     id: r.id,
     groupe: r.groupe,
@@ -107,6 +112,10 @@ export default async function RattachementsPage() {
         <EncaissementsSansProposition
           peutIdentifier={peutIdentifier}
           peutClasser={peutClasser}
+          creances={creances.map((c) => ({
+            id: c.id,
+            libelle: `${c.partenaireNom} · ${c.reglementReference} · reste ${montantCentimesCpt(c.reste)} FCFA`,
+          }))}
           rows={sansProposition.map((e) => ({
             id: e.id,
             reference: e.reference,

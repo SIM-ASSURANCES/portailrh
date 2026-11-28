@@ -11,6 +11,8 @@ import { peutVoirRemunerationCpt } from "@/lib/compta/droitsRemuneration";
 import {
   chargerOperationsRemunerationCpt,
   chargerRemunerationPartenaireCpt,
+  chargerTropVersesCpt,
+  LIBELLE_RECUPERATION_CPT,
   LIBELLE_FAIT_GENERATEUR_CPT,
   LIBELLE_MODE_PAIEMENT_PARTENAIRE_CPT,
   LIBELLE_MODE_REGLEMENT_CPT,
@@ -24,7 +26,7 @@ import {
   type SoldeNatureCpt,
 } from "backend";
 
-import { AnnulationOperation, CompensationForm, DecisionModeForm, ReglementPartenaireForm } from "../FormulairesRemuneration";
+import { AnnulationOperation, CompensationForm, DecisionModeForm, ReglementPartenaireForm, ReimputationForm } from "../FormulairesRemuneration";
 
 const TH = "px-3 py-2 text-left text-xs font-semibold uppercase text-muted-foreground";
 const TD = "px-3 py-2 text-sm tabular-nums align-top";
@@ -105,6 +107,7 @@ export default async function PartenaireRemunerationPage({
     },
   });
   const { operations, dus } = await chargerOperationsRemunerationCpt(prisma, id);
+  const tropVerses = await chargerTropVersesCpt(prisma, { partenaireId: id });
 
   const peutRegler = hasPermission(session, "cpt.regler_partenaire");
   const peutCompenser = hasPermission(session, "cpt.compenser");
@@ -119,6 +122,11 @@ export default async function PartenaireRemunerationPage({
   const aVerser = NATURES_REMUNERATION_CPT.filter((n) => r.soldes[n].montantReglable > BigInt(0));
   const compensable = avances.some((a) => aVerser.some((b) => a !== b));
   const raisonCompensation = compensable ? null : "Rien à compenser : il faut une avance sur une nature et un montant à verser sur une autre.";
+  const raisonReimputation = (auteurReglementId: string): string | null => {
+    if (!peutRegler) return "Votre rôle ne permet pas de réimputer.";
+    if (auteurReglementId === session.user.id) return "Vous avez saisi le règlement d'origine : une autre personne doit réimputer cette créance.";
+    return aVerser.length === 0 ? "Rien n'est payable aujourd'hui à ce partenaire : la réimputation ne porte jamais sur un montant futur." : null;
+  };
   const nature: NatureRemunerationCpt =
     NATURES_REMUNERATION_CPT.find((n) => n === recherche.nature) ?? NATURES_REMUNERATION_CPT.find((n) => r.lignes.some((l) => l.nature === n)) ?? "COMMISSION";
   const lignes = r.lignes.filter((l) => l.nature === nature);
@@ -168,6 +176,59 @@ export default async function PartenaireRemunerationPage({
           )}
         </div>
       </section>
+
+      {tropVerses.length > 0 && (
+        <section className={SECTION} data-trop-verse>
+          <h2 className="text-base font-bold text-foreground">Trop-versé à récupérer</h2>
+          <p className="text-sm text-muted-foreground">
+            Sommes réellement versées à tort. Récupération par un virement du partenaire (à classer « pas une prime » sur l&apos;écran Rattachements, en le liant à la
+            créance) ou par réimputation sur ce qui lui est payable aujourd&apos;hui. Aucune retenue automatique sur ses paiements futurs.
+          </p>
+          <p className="text-sm">
+            Reste à récupérer :{" "}
+            <strong className="text-xl font-black tabular-nums" data-total-trop-verse>
+              {montantCentimesCpt(tropVerses.reduce((s, t) => s + t.reste, BigInt(0)))}
+            </strong>
+          </p>
+          <ul className="divide-y divide-border">
+            {tropVerses.map((t) => (
+              <li key={t.id} className="space-y-2 py-3" data-creance-trop-verse={t.reglementReference}>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="text-sm font-semibold text-foreground">
+                    {t.reglementReference} · {LIBELLE_NATURE_REMUNERATION_CPT[t.nature]} · créance du {dateIsoAfficheeCpt(t.date)}
+                  </span>
+                  <span className="text-sm tabular-nums">
+                    Montant d&apos;origine <strong data-montant-origine>{montantCentimesCpt(t.montant)}</strong> · reste{" "}
+                    <strong data-reste-creance>{montantCentimesCpt(t.reste)}</strong>
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">{t.motif}</p>
+                {t.recuperations.length > 0 && (
+                  <ul className="space-y-1 border-l-2 border-border pl-3 text-sm" data-recuperations>
+                    {t.recuperations.map((x) => (
+                      <li key={x.id} data-recuperation={x.type}>
+                        <span className="tabular-nums">
+                          {dateIsoAfficheeCpt(x.date)} · {LIBELLE_RECUPERATION_CPT[x.type]} · <strong>{montantCentimesCpt(x.montant)}</strong>
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          {x.encaissement ? `${x.encaissement.reference} (valeur du ${dateIsoAfficheeCpt(x.encaissement.dateValeur)}) · ` : ""}
+                          {x.nature ? `${LIBELLE_NATURE_REMUNERATION_CPT[x.nature]} · ` : ""}
+                          {x.motif} — {x.auteur}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {t.reste > BigInt(0) ? (
+                  <ReimputationForm tropVerseId={t.id} reference={t.reglementReference} raison={raisonReimputation(t.auteurReglementId)} />
+                ) : (
+                  <Badge variant="success">Entièrement récupérée</Badge>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {r.conflits.length > 0 && (
         <section className={SECTION} data-conflits>

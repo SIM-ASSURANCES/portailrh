@@ -148,6 +148,8 @@ export async function chargerLignesEnregistreesCpt(db: RemunerationDbCpt, parten
       // Une opération annulée (C-38) ne compte plus nulle part : ses affectations restent en base mais ne sont pas lues.
       affectationsReglement: { where: { reglement: { annulation: null } }, select: { montant: true, reglement: { select: { modeDerogation: true, creeAt: true } } } },
       affectationsCompensation: { where: { compensation: { annulation: null } }, select: { montant: true } },
+      // Réimputations de trop-versé (C-42) : un règlement sans argent qui circule, il compte dans le payé.
+      affectationsReimputation: { select: { montant: true, recuperation: { select: { creeAt: true } } } },
     },
   });
   return lignes.map((l) => {
@@ -156,9 +158,11 @@ export async function chargerLignesEnregistreesCpt(db: RemunerationDbCpt, parten
       derogation: a.reglement.modeDerogation as ModeReglementCpt | null,
       creeAt: a.reglement.creeAt.toISOString(),
     }));
-    let paye = reglements.reduce((s, a) => s + a.montant, ZERO);
+    const reimputations = l.affectationsReimputation.map((a) => ({ montant: centimesSignesRemunerationCpt(a.montant), derogation: null, creeAt: a.recuperation.creeAt.toISOString() }));
+    const versements = [...reglements, ...reimputations];
+    let paye = versements.reduce((s, a) => s + a.montant, ZERO);
     for (const a of l.affectationsCompensation) paye += centimesSignesRemunerationCpt(a.montant);
-    const payeEnUneFois = payeDecideEnUneFoisCpt(reglements);
+    const payeEnUneFois = payeDecideEnUneFoisCpt(versements);
     return {
       id: l.id,
       contratId: l.contratId,

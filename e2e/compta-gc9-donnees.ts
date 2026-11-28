@@ -6,7 +6,9 @@
 //   phase « mois4 »    : 4ᵉ mensualité du T6 ter encaissée (1 000 de commission de plus à payer) ;
 //   phase « t6bis »    : encaissement des deux contrats de NOVELIA ;
 //   phase « resilier » : résiliation du contrat du cabinet à régulariser (honoraires jamais encaissés) ;
-//   phase « cab-encaisse » : encaissement du premier contrat du cabinet (sa commission devient payable).
+//   phase « cab-encaisse » : encaissement du premier contrat du cabinet (sa commission devient payable) ;
+//   phase « trop-verse » : deux courtiers pour le trop-versé (double paiement ; « 100 versés au lieu de 80 ») ;
+//   phase « tv-resilier » : résiliation du second contrat du courtier « 80 », jamais encaissé (20 de commission ne sont plus dus).
 import { prisma } from "../backend/src/prisma";
 import { construireEcheancier } from "../backend/src/cptEcheancier";
 import { validerRattachementsCpt } from "../backend/src/cptRattachement";
@@ -107,6 +109,31 @@ async function main() {
     await encaisser("POL-BIS-NOV", 1);
   } else if (phase === "cab-encaisse") {
     await encaisser("POL-CAB", 1);
+  } else if (phase === "trop-verse") {
+    const client = await prisma.cptClient.findFirstOrThrow({ where: { nom: "Client Rémunération" } });
+    for (const [nom, code, polices] of [
+      ["Courtier Double", "TV-DOUBLE", [["POL-D1", 1000], ["POL-D2", 1000]]],
+      ["Courtier Quatrevingt", "TV-80", [["POL-TV-A", 800], ["POL-TV-B", 200]]],
+    ] as const) {
+      const produit = await prisma.cptProduit.create({ data: { code, libelle: code, branche: "ACCIDENTS" } });
+      const partenaire = await prisma.cptPartenaire.create({ data: { nom, estApporteur: true } });
+      await prisma.cptConvention.create({
+        data: { partenaireId: partenaire.id, produitCode: code, nature: "COMMISSION", taux: "0.1", base: "TTC", faitGenerateur: "EMISSION", modeReglement: "EN_UNE_FOIS", dateEffet: new Date("2020-01-01"), creeParId: rf.id },
+      });
+      for (const [numPolice, prime] of polices) {
+        const plan = construireEcheancier({ fractionnement: "COMPTANT", dateEffet: "2026-01-01", dateEcheance: "2026-12-31", primeTtc: prime, accessoires: 0, taxe: 0 });
+        if (!plan.ok) throw new Error(plan.erreur);
+        await prisma.cptContrat.create({
+          data: {
+            numPolice, produitId: produit.id, natureContrat: "INDIVIDUEL", clientId: client.id, partenaireApporteurId: partenaire.id,
+            dateEffet: new Date("2026-01-01"), dateEcheance: new Date("2026-12-31"), primeNetteHt: prime, primeTtc: prime, creeParId: tech.id,
+            echeances: { create: plan.echeances.map((e) => ({ rang: e.rang, periodeDebut: new Date(e.periodeDebut), periodeFin: new Date(e.periodeFin), datePrevue: new Date(e.datePrevue), primeTtc: e.primeTtc, primeHt: e.primeHt, accessoires: e.accessoires, taxe: e.taxe, montantDu: e.montantDu })) },
+          },
+        });
+      }
+    }
+  } else if (phase === "tv-resilier") {
+    await prisma.cptContrat.update({ where: { numPolice: "POL-TV-B" }, data: { statut: "RESILIE" } });
   } else if (phase === "resilier") {
     await prisma.cptContrat.update({ where: { numPolice: "POL-CAB-RESIL" }, data: { statut: "RESILIE" } });
   } else {
