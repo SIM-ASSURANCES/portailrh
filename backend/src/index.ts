@@ -120,6 +120,9 @@ export * from "./cptReconnaissance";
 export * from "./cptImportReleve";
 export * from "./cptControleReleves";
 export * from "./cptControleRelevesDb";
+// Chèques et espèces (GC-4f) : règles pures et application en base.
+export * from "./cptCaisse";
+export * from "./cptCaisseDb";
 export * from "./cptRapprochement";
 export * from "./cptRattachement";
 export * from "./cptSuiviHebdo";

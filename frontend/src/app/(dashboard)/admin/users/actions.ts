@@ -869,6 +869,7 @@ export async function supprimerUtilisateurAction(
     cptEncaissementsCrees,
     cptTransfertsCrees,
     cptChequesCrees,
+    cptRemisesFaites,
     cptRattachementsFaits,
     cptRelancesFaites,
     cptPromessesCreees,
@@ -963,7 +964,9 @@ export async function supprimerUtilisateurAction(
     // GC-4 : encaissements, virements internes et chèques (3 relations vers User, toutes en RESTRICT).
     prisma.cptEncaissement.count({ where: { creeParId: userId } }),
     prisma.cptTransfertInterne.count({ where: { creeParId: userId } }),
-    prisma.cptCheque.count({ where: { creeParId: userId } }),
+    prisma.cptCheque.count({ where: { OR: [{ creeParId: userId }, { impayeParId: userId }] } }),
+    // GC-4f : remises en banque (RESTRICT).
+    prisma.cptRemise.count({ where: { creeParId: userId } }),
     prisma.cptRattachement.count({
       where: { OR: [{ proposeParId: userId }, { confirmeParId: userId }, { valideParId: userId }, { rejeteParId: userId }] },
     }),
@@ -1069,7 +1072,8 @@ export async function supprimerUtilisateurAction(
   if (cptAnomaliesTraitees > 0) blocages.push(`traité ${cptAnomaliesTraitees} anomalie(s) de Gestion Compta`);
   if (cptEncaissementsCrees > 0) blocages.push(`saisi ou importé ${cptEncaissementsCrees} encaissement(s) de Gestion Compta`);
   if (cptTransfertsCrees > 0) blocages.push(`rapproché ${cptTransfertsCrees} virement(s) interne(s) de Gestion Compta`);
-  if (cptChequesCrees > 0) blocages.push(`enregistré ${cptChequesCrees} chèque(s) de Gestion Compta`);
+  if (cptChequesCrees > 0) blocages.push(`enregistré ou déclaré impayé ${cptChequesCrees} chèque(s) de Gestion Compta`);
+  if (cptRemisesFaites > 0) blocages.push(`enregistré ${cptRemisesFaites} remise(s) en banque de Gestion Compta`);
   if (cptRattachementsFaits > 0) blocages.push(`proposé, confirmé, validé ou rejeté ${cptRattachementsFaits} rattachement(s) de Gestion Compta`);
   if (cptRelancesFaites > 0) blocages.push(`enregistré ${cptRelancesFaites} relance(s) de Gestion Compta`);
   if (cptPromessesCreees > 0) blocages.push(`enregistré ${cptPromessesCreees} promesse(s) de paiement de Gestion Compta`);

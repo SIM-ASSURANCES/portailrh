@@ -182,6 +182,8 @@ model User {
   cptEncaissementsCrees        CptEncaissement[]             @relation("CptEncaissementCreePar")
   cptTransfertsCrees           CptTransfertInterne[]         @relation("CptTransfertCreePar")
   cptChequesCrees              CptCheque[]                   @relation("CptChequeCreePar")
+  cptChequesImpayes            CptCheque[]                   @relation("CptChequeImpayePar")
+  cptRemisesCreees             CptRemise[]                   @relation("CptRemiseCreePar")
   cptRattachementsProposes     CptRattachement[]             @relation("CptRattachementProposePar")
   cptRattachementsConfirmes    CptRattachement[]             @relation("CptRattachementConfirmePar")
   cptRattachementsValides      CptRattachement[]             @relation("CptRattachementValidePar")
@@ -2593,6 +2595,8 @@ model CptPieceJointe {
   recusRattachements CptRattachement[]   @relation("CptRattachementRecu")
   /// Déclarations de TCA dont cette pièce est la quittance (GC-8).
   quittancesTca      CptDeclarationTca[] @relation("CptDeclarationTcaQuittance")
+  /// Chèque dont cette pièce est la photo (GC-4f).
+  photoCheque        CptCheque?          @relation("CptChequePhoto")
 
   @@index([sha256])
 }
@@ -2788,6 +2792,8 @@ model CptCompte {
   releves            CptReleve[]
   transfertsSortants CptTransfertInterne[] @relation("CptTransfertSource")
   transfertsEntrants CptTransfertInterne[] @relation("CptTransfertCible")
+  remisesDeCaisse    CptRemise[]           @relation("CptRemiseCaisse")
+  remisesRecues      CptRemise[]           @relation("CptRemiseBanque")
 
   @@index([type])
 }
@@ -3137,6 +3143,10 @@ model CptEncaissement {
   transfertSortant CptTransfertInterne? @relation("CptTransfertSortant")
   transfertEntrant CptTransfertInterne? @relation("CptTransfertEntrant")
   cheque           CptCheque?
+  /// Ce débit de caisse est celui d'une remise ou d'un dépôt en banque (GC-4f).
+  remiseSortie     CptRemise?       @relation("CptRemiseSortie")
+  /// Ce chèque ou ce reçu de caisse figure sur un bordereau de remise (GC-4f).
+  remiseLigne      CptRemiseLigne?
   rattachements    CptRattachement[]
 
   remboursementsTropVerse CptRecuperationTropVerse[]
@@ -3295,9 +3305,9 @@ model CptTransfertInterne {
   creeAt                DateTime        @default(now())
 }
 
-/// Chèque reçu : de la réception à la remise en banque. L'encaissement n'existe qu'une fois le chèque remis sur un compte
-/// bancaire (`encaissementId` nul tant que le chèque est seulement reçu). Les espèces n'ont pas de table : un reçu de caisse
-/// est un encaissement du compte de type CAISSE.
+/// Chèque reçu : de la réception à la remise en banque, puis éventuellement impayé. Depuis GC-4f l'encaissement (compte de caisse)
+/// existe dès la réception et suit le circuit normal de rattachement ; la remise écrit un débit de caisse que le relevé de la banque
+/// vient apparier (virement interne). Les espèces n'ont pas de table : un reçu de caisse est un encaissement d'un compte CAISSE.
 model CptCheque {
   id               String           @id @default(cuid())
   encaissementId   String?          @unique
@@ -3308,6 +3318,13 @@ model CptCheque {
   montant          Decimal          @db.Decimal(14, 2)
   dateRemiseBanque DateTime?        @db.Date
   statut           CptStatutCheque  @default(RECU)
+  /// Photo du chèque, facultative (GC-4f).
+  pieceId          String?          @unique
+  piece            CptPieceJointe?  @relation("CptChequePhoto", fields: [pieceId], references: [id], onDelete: Restrict)
+  dateImpaye       DateTime?        @db.Date
+  motifImpaye      String?
+  impayeParId      String?
+  impayePar        User?            @relation("CptChequeImpayePar", fields: [impayeParId], references: [id], onDelete: Restrict)
   creeParId        String
   creePar          User             @relation("CptChequeCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
   creeAt           DateTime         @default(now())
@@ -3315,6 +3332,47 @@ model CptCheque {
 
   @@index([statut])
   @@index([numero])
+}
+
+enum CptTypeRemise {
+  CHEQUES
+  ESPECES
+}
+
+/// Remise de chèques ou dépôt d'espèces en banque (GC-4f). `sortie` est le débit écrit sur le compte de caisse : quand la ligne de
+/// crédit du relevé de la banque lui est appariée (virement interne de GC-4c), la remise est « retrouvée ». Jamais modifiée.
+model CptRemise {
+  id              String          @id @default(cuid())
+  type            CptTypeRemise
+  date            DateTime        @db.Date
+  compteCaisseId  String
+  compteCaisse    CptCompte       @relation("CptRemiseCaisse", fields: [compteCaisseId], references: [id], onDelete: Restrict)
+  compteBanqueId  String
+  compteBanque    CptCompte       @relation("CptRemiseBanque", fields: [compteBanqueId], references: [id], onDelete: Restrict)
+  /// Numéro du bordereau de la banque, s'il est connu.
+  numeroBordereau String?
+  total           Decimal         @db.Decimal(14, 2)
+  sortieId        String          @unique
+  sortie          CptEncaissement @relation("CptRemiseSortie", fields: [sortieId], references: [id], onDelete: Restrict)
+  creeParId       String
+  creePar         User            @relation("CptRemiseCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
+  creeAt          DateTime        @default(now())
+
+  lignes CptRemiseLigne[]
+
+  @@index([compteBanqueId, date])
+  @@index([date])
+}
+
+/// Un chèque ou un reçu de caisse ne figure que sur UN bordereau.
+model CptRemiseLigne {
+  id             String          @id @default(cuid())
+  remiseId       String
+  remise         CptRemise       @relation(fields: [remiseId], references: [id], onDelete: Restrict)
+  encaissementId String          @unique
+  encaissement   CptEncaissement @relation(fields: [encaissementId], references: [id], onDelete: Restrict)
+
+  @@index([remiseId])
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

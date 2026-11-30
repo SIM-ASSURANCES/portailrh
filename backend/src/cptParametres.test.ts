@@ -17,7 +17,8 @@ const lireMigration = (nom: string) => readFileSync(path.resolve(__dirname, `../
 const sql = lireMigration("20261101100000_compta_parametres_defauts");
 // Paramètres ajoutés après GC-1b : leur propre migration, la première n'est jamais modifiée.
 const sqlSuivante = lireMigration("20261201090000_compta_ecarts_remuneration");
-const AJOUTES = ["remuneration.tolerance_ecart_fcfa"];
+const sqlCaisse = lireMigration("20261211090000_compta_cheques_especes");
+const AJOUTES: Record<string, string> = { "remuneration.tolerance_ecart_fcfa": sqlSuivante, "remise.delai_alerte_jours": sqlCaisse };
 const blocInsertion = (texte: string) => {
   const code = texte.replace(/^--.*$/gm, "");
   const debut = code.indexOf('INSERT INTO "CptParametre"');
@@ -29,12 +30,12 @@ const sansCommentaires = sql.replace(/^--.*$/gm, "");
 describe("Paramètres Gestion Compta — migration synchronisée avec cptParametres.ts", () => {
   it("chaque paramètre et sa valeur par défaut figurent dans la migration", () => {
     for (const p of CPT_PARAMETRES) {
-      expect(AJOUTES.includes(p.cle) ? sqlSuivante : sql, `paramètre absent ou valeur différente : ${p.cle}`).toContain(`('${p.cle}', '${p.defaut}')`);
+      expect(AJOUTES[p.cle] ?? sql, `paramètre absent ou valeur différente : ${p.cle}`).toContain(`('${p.cle}', '${p.defaut}')`);
     }
   });
 
   it("aucune clé insérée par la migration n'est absente des constantes, et réciproquement", () => {
-    const bloc = blocInsertion(sql) + blocInsertion(sqlSuivante);
+    const bloc = blocInsertion(sql) + blocInsertion(sqlSuivante) + blocInsertion(sqlCaisse);
     const cles = [...bloc.matchAll(/\('([a-z_.]+)', '/g)].map((m) => m[1]);
     expect(cles.sort()).toEqual(CPT_PARAMETRES.map((p) => p.cle).sort());
   });

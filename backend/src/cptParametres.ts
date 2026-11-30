@@ -4,7 +4,8 @@
 //
 // Source UNIQUE des clés et valeurs par défaut : reprise par la migration `20261101100000_compta_parametres_defauts`
 // (la production n'est seedée qu'une fois : la migration pose les défauts, sans jamais écraser une valeur modifiée) ; les
-// paramètres ajoutés ensuite le sont par leur propre migration (`20261201090000_compta_ecarts_remuneration`).
+// paramètres ajoutés ensuite le sont par leur propre migration (`20261201090000_compta_ecarts_remuneration`,
+// `20261211090000_compta_cheques_especes`).
 // `cptParametres.test.ts` échoue si le SQL de la migration et ces constantes divergent.
 //
 // Les valeurs sont stockées en texte et typées ici : une valeur illisible en base est une erreur, jamais remplacée
@@ -147,6 +148,15 @@ export const CPT_PARAMETRES = [
     max: 100000,
     type: "montant",
     source: "Q19, décision du 2026-11-27",
+  },
+  {
+    cle: "remise.delai_alerte_jours",
+    libelle: "Remise en banque non retrouvée sur un relevé : délai avant signalement (jours)",
+    defaut: "7",
+    min: 1,
+    max: 365,
+    type: "entier",
+    source: "GC-4f, registre C-65 (délai provisoire, Q38)",
   },
 ] as const satisfies readonly CptParametreDefinition[];
 

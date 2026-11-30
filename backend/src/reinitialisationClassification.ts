@@ -124,6 +124,9 @@ export const CLASSIFICATION_TABLES: Record<string, ClassementTable> = {
   CptReleve: C("relevés importés de Gestion Compta : jamais modifiés (trigger), remise à zéro propre au module (lot GC-11)"),
   CptTransfertInterne: C("virements internes entre comptes de Gestion Compta : jamais modifiés (trigger), remise à zéro propre au module (lot GC-11)"),
   CptCheque: C("chèques reçus de Gestion Compta : remise à zéro propre au module (lot GC-11), jamais supprimés après la mise en service (trigger)"),
+  // GC-4f : remises de chèques et dépôts d'espèces en banque.
+  CptRemise: C("remises de chèques et dépôts d'espèces en banque de Gestion Compta : jamais modifiées (trigger), remise à zéro propre au module (lot GC-11)"),
+  CptRemiseLigne: C("lignes des bordereaux de remise de Gestion Compta : jamais modifiées (trigger), remise à zéro propre au module (lot GC-11)"),
   // GC-5 : rattachements (proposition du moteur, confirmation du commercial, validation du RFCRH).
   CptRattachement: C("rattachements encaissement ↔ échéance de Gestion Compta : statut définitif une fois validé ou rejeté (trigger), remise à zéro propre au module (lot GC-11)"),
   CptAlerteControle: C("paliers de relance du contrôle hebdomadaire de Gestion Compta (une ligne par palier réservé) : remise à zéro propre au module (lot GC-11)"),

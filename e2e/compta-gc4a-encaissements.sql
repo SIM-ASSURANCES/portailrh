@@ -129,9 +129,9 @@ SELECT pg_temp.doit_echouer('chèque : montant nul refusé', $q$INSERT INTO "Cpt
 SELECT pg_temp.doit_echouer('chèque remis sans date de remise refusé', $q$UPDATE "CptCheque" SET statut = 'REMIS_EN_BANQUE' WHERE id = 'c1'$q$, 'CptCheque_remise_check');
 SELECT pg_temp.doit_echouer('chèque reçu avec une date de remise refusé', $q$UPDATE "CptCheque" SET "dateRemiseBanque" = DATE '2026-03-13' WHERE id = 'c1'$q$, 'CptCheque_remise_check');
 SELECT pg_temp.doit_echouer('chèque remis avant sa réception refusé', $q$UPDATE "CptCheque" SET statut = 'REMIS_EN_BANQUE', "dateRemiseBanque" = DATE '2026-03-01' WHERE id = 'c1'$q$, 'CptCheque_remise_check');
-SELECT pg_temp.doit_echouer('chèque reçu rattaché à un encaissement refusé', $q$UPDATE "CptCheque" SET "encaissementId" = 'e3' WHERE id = 'c1'$q$, 'CptCheque_encaissement_check');
+SELECT pg_temp.doit_reussir('chèque reçu avec son encaissement accepté (GC-4f, C-60)', $q$UPDATE "CptCheque" SET "encaissementId" = 'e3' WHERE id = 'c1'$q$);
 SELECT pg_temp.doit_reussir('chèque : remis en banque, encaissement créé', $q$UPDATE "CptCheque" SET statut = 'REMIS_EN_BANQUE', "dateRemiseBanque" = DATE '2026-03-13', "encaissementId" = 'e3' WHERE id = 'c1'$q$);
-SELECT pg_temp.doit_reussir('chèque : devenu impayé', $q$UPDATE "CptCheque" SET statut = 'IMPAYE' WHERE id = 'c1'$q$);
+SELECT pg_temp.doit_reussir('chèque : devenu impayé (date, motif, auteur depuis GC-4f)', $q$UPDATE "CptCheque" SET statut = 'IMPAYE', "dateImpaye" = DATE '2026-03-20', "motifImpaye" = 'Provision insuffisante', "impayeParId" = 'u-test' WHERE id = 'c1'$q$);
 SELECT pg_temp.doit_echouer('chèque : un encaissement ne correspond qu''à un chèque', $q$INSERT INTO "CptCheque" ("id","encaissementId","dateReception","numero","tireur","montant","dateRemiseBanque","statut","creeParId","majAt") VALUES ('c3','e3',DATE '2026-03-12','0012347','AUTRE',1,DATE '2026-03-13','REMIS_EN_BANQUE','u-test',now())$q$, 'CptCheque_encaissementId_key');
 
 -- ---------------------------------------------------------------------------------------------------------------------
