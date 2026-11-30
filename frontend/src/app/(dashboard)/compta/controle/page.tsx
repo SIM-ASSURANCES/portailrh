@@ -10,6 +10,8 @@ import {
   chargerAvancesNonImputeesCpt,
   chargerIndicateursHebdoCpt,
   chargerOptionsFiltresSuiviCpt,
+  chargerParametresCpt,
+  chargerRemisesCpt,
   libelleAgeCpt,
   LIBELLE_BRANCHE_CPT,
   lireFiltresSuiviCpt,
@@ -24,6 +26,7 @@ import {
   type FiltresSuiviCpt,
   type ListeEcartsRemunerationCpt,
   type RechercheBruteCpt,
+  type RemiseSuivieCpt,
 } from "backend";
 
 import { TraiterEcart } from "./TraiterEcart";
@@ -48,6 +51,8 @@ export default async function ControleHebdomadairePage({ searchParams }: { searc
   // Montants de rémunération : lus seulement avec la lecture réservée (C-36) ; sans elle, la liste n'est même pas chargée.
   const ecarts = peutVoirRemunerationCpt(session) ? await listerEcartsRemunerationCpt(prisma) : null;
   const tropVerse = peutVoirRemunerationCpt(session) ? await totalTropVerseARecupererCpt(prisma) : null;
+  const delaiRemise = (await chargerParametresCpt(prisma))["remise.delai_alerte_jours"];
+  const remises = await chargerRemisesCpt(prisma, { maintenant, delaiJours: delaiRemise });
 
   const [indicateurs, encaissements, contrats] = await Promise.all([
     chargerIndicateursHebdoCpt(prisma, maintenant),
@@ -134,6 +139,8 @@ export default async function ControleHebdomadairePage({ searchParams }: { searc
       </section>
 
       {ecarts && <EcartsRemuneration ecarts={ecarts} autorise={hasPermission(session, "cpt.gerer_conventions")} />}
+
+      <RemisesNonRetrouvees remises={remises.nonRetrouvees.filter((r) => r.etat === "NON_RETROUVEE")} total={remises.nbNonRetrouvees} delai={delaiRemise} />
 
       <form method="get" className="flex flex-wrap items-end gap-3" data-filtres-controle>
         <label className="block w-full text-sm sm:w-40">
@@ -303,6 +310,39 @@ export default async function ControleHebdomadairePage({ searchParams }: { searc
         />
       </section>
     </div>
+  );
+}
+
+/** Remises en banque sans ligne de relevé au-delà du délai (GC-4f). Toutes, sans tenir compte des filtres des listes. */
+function RemisesNonRetrouvees({ remises, total, delai }: { remises: RemiseSuivieCpt[]; total: number; delai: number }) {
+  return (
+    <section className="space-y-2" data-remises-non-retrouvees={total}>
+      <h2 className="text-base font-bold text-foreground">
+        Remises en banque non retrouvées sur un relevé <span className="text-sm font-normal text-muted-foreground">({total.toLocaleString("fr-FR")})</span>
+      </h2>
+      <p className="text-sm text-muted-foreground">
+        Chèques remis ou espèces déposées depuis {delai} jours ou plus qu&apos;aucune ligne de relevé n&apos;a rejoints. Importez le relevé de la banque, ou rapprochez la remise depuis
+        « Encaissements ».
+      </p>
+      {remises.length === 0 ? (
+        <p className="rounded-lg border border-border bg-muted/40 px-4 py-4 text-center text-sm text-muted-foreground">Aucune remise à signaler.</p>
+      ) : (
+        <ul className="divide-y divide-border rounded-xl border border-border bg-card shadow-elevated">
+          {remises.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm" data-remise-signalee={r.reference}>
+              <span className="font-semibold tabular-nums">{libelleAgeCpt(r.age)}</span>
+              <Link href="/compta/encaissements" className="font-semibold text-primary hover:underline">
+                {r.reference}
+              </Link>
+              <span>
+                {r.type === "CHEQUES" ? "Remise de chèques" : "Dépôt d'espèces"} du {formaterDateCpt(new Date(`${r.date}T00:00:00.000Z`))} vers {r.compteBanque}
+              </span>
+              <span className="font-semibold tabular-nums">{formaterMontantCpt(r.total)} FCFA</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

@@ -208,6 +208,19 @@ export async function modifierToleranceEcartAction(saisie: string): Promise<Resu
   return { status: "success", message: r.change ? "Tolérance enregistrée." : "La tolérance est inchangée." };
 }
 
+/** Délai au-delà duquel une remise en banque sans ligne de relevé est signalée (GC-4f, C-65), en jours. */
+export async function modifierDelaiRemiseAction(saisie: string): Promise<ResultatSimpleFormat> {
+  const session = await sessionParametrage();
+  if (!session) return { status: "error", message: MESSAGE_REFUS };
+  if (typeof saisie !== "string" || saisie.length > 20) return { status: "error", message: "Demande invalide." };
+  const ip = getTrustedClientIp(await headers());
+  const r = await prisma.$transaction((tx) => modifierParametreCpt(tx, { cle: "remise.delai_alerte_jours", saisie, userId: session.user.id, ip }));
+  if (!r.ok) return { status: "error", message: r.message };
+  revalidatePath("/compta", "layout");
+  publishDataChanged();
+  return { status: "success", message: r.change ? "Délai enregistré." : "Le délai est inchangé." };
+}
+
 /** Désigne le format par défaut de son type (l'ancien cesse de l'être). Un format inactif ne peut pas l'être. */
 export async function definirFormatParDefautAction(formatId: string): Promise<ResultatSimpleFormat> {
   const session = await sessionParametrage();

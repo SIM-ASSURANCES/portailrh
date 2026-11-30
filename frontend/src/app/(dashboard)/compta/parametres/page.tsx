@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/ui";
 import { getSession, hasPermission } from "@/lib/auth";
 import { CHAMPS_PRODUCTION_CPT, chargerParametresCpt, CPT_PARAMETRES, FORMATS_DATE_CPT, LIBELLE_TYPE_IMPORT_CPT, prisma, TYPES_RELEVE_CPT, type TypeImportCpt } from "backend";
 
+import { DelaiRemise } from "./DelaiRemise";
 import { FormatsImport, type FormatRow } from "./FormatsImport";
 import { FormatsRelevesProposes } from "./FormatsRelevesProposes";
 import { NouveauFormatProduction } from "./NouveauFormatProduction";
@@ -22,7 +23,9 @@ export default async function ParametresPage() {
   const peutEcrire = hasPermission(session, "cpt.parametrer");
 
   const formats = await prisma.cptFormatImport.findMany({ orderBy: [{ type: "asc" }, { parDefaut: "desc" }, { nom: "asc" }] });
-  const tolerance = (await chargerParametresCpt(prisma))["remuneration.tolerance_ecart_fcfa"];
+  const parametres = await chargerParametresCpt(prisma);
+  const tolerance = parametres["remuneration.tolerance_ecart_fcfa"];
+  const delaiRemise = parametres["remise.delai_alerte_jours"];
   const libelleTolerance = CPT_PARAMETRES.find((p) => p.cle === "remuneration.tolerance_ecart_fcfa")!.libelle;
   const rows: FormatRow[] = formats.map((f) => ({
     id: f.id,
@@ -48,6 +51,15 @@ export default async function ParametresPage() {
           effacé.
         </p>
         <ToleranceEcart valeur={tolerance} peutEcrire={peutEcrire} key={tolerance} />
+      </section>
+
+      <section className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-elevated" data-parametre-delai-remise>
+        <h2 className="text-base font-bold text-foreground">Remises en banque</h2>
+        <p className="text-sm text-muted-foreground">
+          Une remise de chèques ou un dépôt d&apos;espèces qu&apos;aucune ligne de relevé n&apos;a rejoint au bout de ce délai est signalé au contrôle hebdomadaire et sur l&apos;écran
+          « Encaissements ».
+        </p>
+        <DelaiRemise valeur={delaiRemise} peutEcrire={peutEcrire} key={delaiRemise} />
       </section>
 
       <section className="space-y-3">

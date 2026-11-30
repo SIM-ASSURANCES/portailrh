@@ -41,13 +41,13 @@ verifier() { # verifier "libellé" "valeur attendue" "requête"
   [ "$obtenu" = "$2" ] || { echo "KO : $1 (attendu $2, obtenu $obtenu)"; exit 1; }
   echo "OK $1"
 }
-verifier "13 paramètres posés par les migrations" "13" 'SELECT count(*) FROM "CptParametre"'
+verifier "14 paramètres posés par les migrations" "14" 'SELECT count(*) FROM "CptParametre"'
 verifier "jour limite de la taxe = 20" "20" "SELECT valeur FROM \"CptParametre\" WHERE cle = 'tca.jour_limite_paiement'"
 # Une valeur modifiée n'est jamais écrasée par un rejeu de la migration (ON CONFLICT DO NOTHING) ; le rejeu est sans effet.
 psql_cpt -c "UPDATE \"CptParametre\" SET valeur = '15' WHERE cle = 'tca.jour_limite_paiement'" >/dev/null
 psql_cpt < backend/prisma/migrations/20261101100000_compta_parametres_defauts/migration.sql >/dev/null
 verifier "rejeu : valeur modifiée conservée" "15" "SELECT valeur FROM \"CptParametre\" WHERE cle = 'tca.jour_limite_paiement'"
-verifier "rejeu : toujours 13 paramètres" "13" 'SELECT count(*) FROM "CptParametre"'
+verifier "rejeu : toujours 14 paramètres" "14" 'SELECT count(*) FROM "CptParametre"'
 refuse() { # refuse "libellé" "requête" : la requête doit échouer sur la contrainte de borne
   if psql_cpt -c "$2" >/dev/null 2>&1; then echo "KO : $1 aurait dû être refusé"; exit 1; fi
   echo "OK $1"
@@ -244,5 +244,11 @@ else
   echo "KO  récupérations simultanées : $NB enregistrée(s), total $TOTAL, codes $CODE_A / $CODE_B"; cat "$SORTIE_A" "$SORTIE_B"; exit 1
 fi
 rm -f "$SORTIE_A" "$SORTIE_B"
+
+echo "== 23. Chèques et espèces (GC-4f), sur une base FRAÎCHE =="
+psql_cpt -d postgres -c 'CREATE DATABASE compta_caisse' >/dev/null
+(DATABASE_URL="postgresql://postgres:pw@localhost:${PORT}/compta_caisse?schema=public" bash -c 'cd backend && npx prisma migrate deploy --config prisma7.config.ts 2>&1 | grep -E "compta_cheques_especes|successfully applied|rror"')
+(DATABASE_URL="postgresql://postgres:pw@localhost:${PORT}/compta_caisse?schema=public" bash -c 'cd backend && npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code --config prisma7.config.ts >/dev/null 2>&1; code=$?; if [ $code -eq 0 ]; then echo "OK  migrate diff vide (schéma et migrations alignés)"; else echo "KO  migrate diff non vide (code $code)"; exit 1; fi')
+DATABASE_URL="postgresql://postgres:pw@localhost:${PORT}/compta_caisse?schema=public" npx tsx e2e/compta-gc4f-caisse.ts | tail -80
 
 echo "GC-1a, GC-1b, GC-1e, GC-1f, GC-2a, GC-2d, GC-3a, GC-3c, GC-4a, GC-4d, GC-5b, GC-5c, GC-6b, GC-8a, GC-8b, GC-8f, GC-9a et GC-9c : schéma, paramètres, tâches planifiées, formats d'import, référentiels, index de recherche, production, import de production, encaissements, import des relevés, rattachements, relances, rémunération des partenaires et migrations des 29 et 30 novembre vérifiés."

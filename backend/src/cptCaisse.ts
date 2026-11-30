@@ -7,6 +7,7 @@
 // Les mêmes fonctions servent au serveur (refus) et à l'écran (raison d'un bouton grisé).
 // Aucun import d'`enc*` ou de `treso*` (règle d'indépendance du module).
 
+import { ecartJours, reconnaitreLignesReleve, type ContrepartieVirement } from "./cptReconnaissance";
 import { lireMontant } from "./montant";
 
 export type GenreCaisseCpt = "CHEQUE" | "ESPECES";
@@ -25,6 +26,7 @@ export const FENETRE_REMISE_JOURS_CPT = 3;
 
 const PREFIXE: Record<GenreCaisseCpt, string> = { CHEQUE: "CHQ-", ESPECES: "ESP-" };
 const LIBELLE_NUMERO: Record<GenreCaisseCpt, string> = { CHEQUE: "numéro de chèque", ESPECES: "numéro de reçu" };
+const ZERO = BigInt(0);
 
 const reduire = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
 export const dateFrCpt = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
@@ -110,4 +112,191 @@ export function controlerSaisieCaisseCpt(
   const premiere = Object.values(erreurs)[0];
   if (premiere || !lu.ok || !numero) return { ok: false, message: premiere ?? "Saisie invalide.", erreurs };
   return { ok: true, valeurs: { date: saisie.date as string, numero, personne, montant: BigInt(lu.centimes), referenceClient: referenceClient || null } };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Bordereau de remise (chèques) ou de dépôt (espèces)
+// ---------------------------------------------------------------------------------------------------------------------
+
+export interface PieceARemettreCpt {
+  /** « Chèque n° 123 » ou « Reçu n° 45 », pour les messages. */
+  libelle: string;
+  compteId: string;
+  genre: GenreCaisseCpt;
+  /** `AAAA-MM-JJ` : réception du chèque ou du reçu. */
+  date: string;
+  /** Statut du chèque ; nul pour des espèces. */
+  statutCheque: "RECU" | "REMIS_EN_BANQUE" | "IMPAYE" | null;
+  dejaSurBordereau: boolean;
+}
+
+export function refusRemiseCpt(
+  p: { type: TypeRemiseCpt; compteCaisseId: string; date: unknown },
+  pieces: readonly PieceARemettreCpt[],
+  contexte: ContexteDateCpt,
+): string | null {
+  if (pieces.length === 0) return p.type === "CHEQUES" ? "Cochez au moins un chèque." : "Cochez au moins un reçu d'espèces.";
+  if (pieces.length > PIECES_PAR_REMISE_MAX_CPT) return `Au plus ${PIECES_PAR_REMISE_MAX_CPT} pièces par bordereau.`;
+  const genre: GenreCaisseCpt = p.type === "CHEQUES" ? "CHEQUE" : "ESPECES";
+  for (const piece of pieces) {
+    if (piece.compteId !== p.compteCaisseId) return `${piece.libelle} n'est pas sur le compte de caisse du bordereau.`;
+    if (piece.genre !== genre) return "Un bordereau ne mélange pas les chèques et les espèces.";
+    if (piece.dejaSurBordereau || (piece.statutCheque !== null && piece.statutCheque !== "RECU")) return `${piece.libelle} figure déjà sur un bordereau.`;
+  }
+  const derniere = pieces.reduce((a, b) => (a.date >= b.date ? a : b));
+  return refusDateOperationCpt(p.date, contexte, {
+    date: derniere.date,
+    message: `La remise ne peut pas précéder la réception : ${derniere.libelle} est du ${dateFrCpt(derniere.date)}.`,
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Chèque impayé
+// ---------------------------------------------------------------------------------------------------------------------
+
+export interface SituationChequeCpt {
+  statut: "RECU" | "REMIS_EN_BANQUE" | "IMPAYE";
+  rattachementsValides: number;
+  /** Propositions du moteur ou confirmations pas encore validées ni rejetées. */
+  rattachementsEnCours: number;
+  /** Une avance de taxe a été calculée sur cet encaissement (ajout seul : elle ne se retire pas). */
+  avanceDeTaxe: boolean;
+}
+
+export const MESSAGE_IMPAYE_RATTACHE_CPT =
+  "Ce chèque est rattaché à une échéance par un rattachement validé : l'application ne défait rien toute seule et ne le marque pas impayé. " +
+  "Ne saisissez aucune écriture de compensation : prévenez le Responsable Finances, Comptabilité & RH en lui donnant le numéro du chèque et de l'encaissement. " +
+  "L'annulation d'un rattachement validé n'existe pas encore dans l'application (question Q35).";
+
+/** Raison qui interdit de marquer un chèque impayé, ou `null`. Sert au serveur ET au bouton grisé de l'écran. */
+export function refusImpayeCpt(s: SituationChequeCpt): string | null {
+  if (s.statut === "IMPAYE") return "Ce chèque est déjà impayé.";
+  if (s.statut === "RECU") return "Ce chèque n'a pas encore été remis en banque : la banque ne peut pas l'avoir rejeté.";
+  if (s.rattachementsValides > 0) return MESSAGE_IMPAYE_RATTACHE_CPT;
+  if (s.rattachementsEnCours > 0) {
+    return "Un rattachement de ce chèque attend encore une décision : le Responsable Finances le rejette d'abord (écran Rattachements).";
+  }
+  if (s.avanceDeTaxe) return "Une avance de taxe a été calculée sur cet encaissement et ne se retire pas : l'application ne marque pas ce chèque impayé (question Q36).";
+  return null;
+}
+
+export function controlerImpayeCpt(
+  situation: SituationChequeCpt,
+  p: { date: unknown; motif: unknown; dateRemise: string | null },
+  contexte: ContexteDateCpt,
+): { ok: true; date: string; motif: string } | { ok: false; message: string } {
+  const refus = refusImpayeCpt(situation);
+  if (refus) return { ok: false, message: refus };
+  const motif = reduire(p.motif);
+  if (motif.length < MOTIF_IMPAYE_MIN_CPT || motif.length > MOTIF_IMPAYE_MAX_CPT) {
+    return { ok: false, message: `Le motif est obligatoire (${MOTIF_IMPAYE_MIN_CPT} à ${MOTIF_IMPAYE_MAX_CPT} caractères).` };
+  }
+  const refusDate = refusDateOperationCpt(
+    p.date,
+    contexte,
+    p.dateRemise ? { date: p.dateRemise, message: `L'impayé ne peut pas précéder la remise du ${dateFrCpt(p.dateRemise)}.` } : undefined,
+  );
+  if (refusDate) return { ok: false, message: refusDate };
+  return { ok: true, date: p.date as string, motif };
+}
+
+export function motifNeutralisationCpt(numero: string, date: string, motif: string): string {
+  return `Chèque n° ${numero} impayé le ${dateFrCpt(date)} : ${motif}`;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Remise ↔ ligne du relevé de la banque
+// ---------------------------------------------------------------------------------------------------------------------
+
+export type EtatRemiseCpt = "RETROUVEE" | "EN_ATTENTE" | "NON_RETROUVEE";
+
+/** Non retrouvée = aucune ligne de relevé appariée, `delaiJours` jours ou plus après la remise (seuil inclus). */
+export function etatRemiseCpt(remise: { date: string; retrouvee: boolean }, aujourdhui: string, delaiJours: number): { etat: EtatRemiseCpt; age: number } {
+  const age = remise.date >= aujourdhui ? 0 : ecartJours(remise.date, aujourdhui);
+  if (remise.retrouvee) return { etat: "RETROUVEE", age };
+  return { etat: age >= delaiJours ? "NON_RETROUVEE" : "EN_ATTENTE", age };
+}
+
+export interface RemiseAApparierCpt {
+  reference: string;
+  date: string;
+  /** Centimes. */
+  total: bigint;
+  compteCaisseId: string;
+}
+
+/**
+ * Ordre inverse (le relevé de la banque est importé AVANT la saisie de la remise) : le débit de caisse est confronté aux crédits encore
+ * libres de la banque avec la règle de GC-4c (`reconnaitreLignesReleve` : même montant, 3 jours, une seule contrepartie la plus
+ * proche). Une autre remise en attente du même montant qui pourrait réclamer la même ligne rend l'appariement ambigu.
+ */
+export function apparierRemiseCpt(
+  remise: RemiseAApparierCpt,
+  creditsLibres: readonly Omit<ContrepartieVirement, "sens">[],
+  autresRemisesEnAttente: readonly { date: string; total: bigint }[],
+): { contrepartieId: string | null; ambigu: boolean } {
+  const [r] = reconnaitreLignesReleve(
+    [
+      {
+        numeroLigne: 1,
+        reference: remise.reference,
+        dateValeur: remise.date,
+        montant: -remise.total,
+        frais: null,
+        net: null,
+        typeSource: null,
+        payeur: null,
+        telephone: null,
+        referenceClient: null,
+        libelle: null,
+        sessionPaiement: null,
+      },
+    ],
+    {
+      compteId: remise.compteCaisseId,
+      referencesExistantes: new Set<string>(),
+      contreparties: creditsLibres.map((c) => ({ ...c, sens: "ENTREE" as const })),
+      fenetreJoursVirement: FENETRE_REMISE_JOURS_CPT,
+    },
+  );
+  if (r.raison !== "VIREMENT_APPARIE" || !r.contrepartieId) return { contrepartieId: null, ambigu: r.signalements.some((s) => s.code === "VIREMENT_AMBIGU") };
+  const choisie = creditsLibres.find((c) => c.id === r.contrepartieId)!;
+  const disputee = autresRemisesEnAttente.some((a) => a.total === choisie.montant && ecartJours(a.date, choisie.dateValeur) <= FENETRE_REMISE_JOURS_CPT);
+  return disputee ? { contrepartieId: null, ambigu: true } : { contrepartieId: choisie.id, ambigu: false };
+}
+
+export interface LigneBanqueCandidateCpt {
+  compteId: string;
+  typeFlux: string;
+  statut: string;
+  dateValeur: string;
+  /** Centimes. */
+  montant: bigint;
+  resteARattacher: bigint;
+  montantPasUnePrime: bigint;
+  /** Rattachements proposés, confirmés ou validés. */
+  rattachementsVivants: number;
+  avanceDeTaxe: boolean;
+}
+
+/** Rapprochement À LA MAIN d'une remise avec une ligne de relevé : raison du refus, ou `null`. Le montant doit être exact. */
+export function refusRapprochementRemiseCpt(
+  remise: { compteBanqueId: string; total: bigint; date: string; retrouvee: boolean },
+  ligne: LigneBanqueCandidateCpt,
+): string | null {
+  if (remise.retrouvee) return "Cette remise est déjà retrouvée sur un relevé.";
+  if (ligne.compteId !== remise.compteBanqueId) return "Cette ligne n'est pas sur le compte de banque de la remise.";
+  if (ligne.montant !== remise.total) return "Le montant de la ligne est différent du total de la remise.";
+  if (ligne.typeFlux !== "ENCAISSEMENT") return "Cette ligne n'est pas un crédit en attente.";
+  if (ecartJours(ligne.dateValeur, remise.date) > FENETRE_REMISE_JOURS_CPT && ligne.dateValeur < remise.date) {
+    return `La banque ne peut pas avoir crédité la remise plus de ${FENETRE_REMISE_JOURS_CPT} jours avant sa date.`;
+  }
+  if (ligne.rattachementsVivants > 0) {
+    return "Cette ligne porte un rattachement : si elle est la remise, la prime serait comptée deux fois. Le rattachement proposé ou confirmé se rejette d'abord ; un rattachement validé se signale au Responsable Finances.";
+  }
+  if (ligne.statut !== "A_RATTACHER" || ligne.resteARattacher !== ligne.montant || ligne.montantPasUnePrime !== ZERO) {
+    return "Cette ligne a déjà été classée en tout ou partie.";
+  }
+  if (ligne.avanceDeTaxe) return "Une avance de taxe a été calculée sur cette ligne : elle ne peut plus devenir un virement interne (question Q36).";
+  return null;
 }

@@ -240,7 +240,12 @@ export async function appliquerImportReleveCpt(tx: CptImportReleveDb, p: Paramet
           compteId: { not: p.compteId },
           montant: { in: lot },
           dateValeur: bornes,
-          OR: [{ typeFlux: "ENCAISSEMENT", statut: "A_RATTACHER" }, { typeFlux: "AUTRE_DEBIT" }],
+          // GC-4f : un chèque ou un reçu de caisse est une PRIME, jamais un côté d'un virement (sinon un retrait de la banque de
+          // même montant la ferait disparaître) ; le débit d'une remise ne s'apparie qu'au relevé de la banque qui l'a reçue.
+          OR: [
+            { typeFlux: "ENCAISSEMENT", statut: "A_RATTACHER", compte: { type: { not: "CAISSE" } } },
+            { typeFlux: "AUTRE_DEBIT", OR: [{ remiseSortie: { is: null } }, { remiseSortie: { compteBanqueId: p.compteId } }] },
+          ],
         },
         select: { id: true, compteId: true, dateValeur: true, montant: true, typeFlux: true, resteARattacher: true, montantPasUnePrime: true },
       });
