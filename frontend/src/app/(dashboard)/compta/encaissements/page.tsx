@@ -14,6 +14,7 @@ import { getSession, hasPermission } from "@/lib/auth";
 import { chargerControleMensuelReleves, prisma, texteDepuisCentimes, TYPE_RELEVE_PAR_TYPE_COMPTE, type TypeFluxCpt } from "backend";
 
 import { AnomaliesReleves } from "./AnomaliesReleves";
+import { CaisseSection } from "./CaisseSection";
 import { ImportReleveCptForm } from "./ImportReleveCptForm";
 
 const LIGNES_PAR_PAGE = 50;
@@ -34,7 +35,7 @@ function champ(json: unknown, cle: string): string | number | null {
 /**
  * Encaissements (lot GC-4e, docs/PLAN_GESTION_COMPTA.md) : import des relevés, contrôle mensuel par compte, encaissements, historique
  * des relevés et anomalies à traiter. Lecture : `cpt.consulter` (layout, revérifiée ici). Import : `cpt.importer_releves`, revérifiée
- * par `importerReleveCptAction` et par la route de dépôt — le formulaire masqué n'est qu'un confort.
+ * par `importerReleveCptAction` et par la route de dépôt — le formulaire masqué n'est qu'un confort. Chèques et espèces : `CaisseSection`.
  */
 export default async function EncaissementsPage({ searchParams }: { searchParams: Promise<Recherche> }) {
   const session = await getSession();
@@ -114,6 +115,8 @@ export default async function EncaissementsPage({ searchParams }: { searchParams
       </div>
 
       {peutImporter && <ImportReleveCptForm comptes={comptesImportables} />}
+
+      <CaisseSection peutSaisir={peutImporter} peutImpaye={hasPermission(session, "cpt.classer_pas_une_prime")} />
 
       <section className="space-y-3" data-controle-mensuel>
         <h2 className="text-base font-bold text-foreground">Contrôle mensuel par compte</h2>

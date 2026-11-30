@@ -52,6 +52,16 @@
 | **Q26** | **Réponse provisoire (2026-11-27, C-42)** : créance « trop-versé » à récupérer sur le partenaire (remboursement par la banque, ou réimputation sur ce qui lui est payable le jour même) ; aucune retenue sur ses paiements futurs. **Versement parti par erreur** : l'application n'annule un règlement que si aucun argent n'est parti (ou s'il a été rejeté par la banque). Si un versement est **réellement** parti à tort chez un partenaire (mauvais montant, mauvais bénéficiaire), comment voulez-vous le suivre : créance à récupérer sur le partenaire, retenue sur un versement suivant, autre ? (Question posée avant la réponse provisoire.) | Rémunération |
 | **Q27** | **Créance trop-versé irrécouvrable** : si le partenaire ne rend jamais la somme et qu'on ne lui doit plus rien, peut-on abandonner la créance (perte) ? Qui le décide, avec quelle pièce, et quelle écriture comptable ? **Non traité** : la créance reste ouverte. Faut-il aussi pouvoir annuler une réimputation saisie par erreur, ou lier après coup un virement déjà classé « pas une prime » ? Enfin, une seule personne règle aujourd'hui les partenaires : qui réimpute les créances nées de ses propres règlements ? | Rémunération |
 
+### Chèques et espèces (GC-4f)
+
+| # | Question | Lot |
+|---|---|---|
+| **Q35** | **Chèque impayé déjà rattaché et validé** : comment annuler un rattachement validé, et qui le décide (RFCRH seul, avec la Direction, jamais l'auteur de la validation) ? Que deviennent la taxe déjà calculée ou déclarée et la rémunération du partenaire calculée sur cet encaissement ? **Aujourd'hui** : l'application refuse de marquer le chèque impayé et ne défait rien (C-66) : la prime reste « payée » à tort. | Rattachement |
+| **Q36** | **Avance de taxe** sur un encaissement qui n'était finalement pas de l'argent (chèque impayé), ou sur la ligne de banque d'une remise : la ligne de taxe ne se retire pas. Faut-il une ligne de taxe négative, et qui la décide ? **Aujourd'hui** : les deux gestes sont refusés. | Taxe |
+| **Q37** | **Saisie des chèques et des espèces** : qui les saisit chez vous (aujourd'hui les comptes qui importent les relevés, C-62) ? Faut-il enregistrer la **banque du tireur** (deux banques peuvent émettre le même numéro de chèque, aujourd'hui refusé sur un même compte de caisse) ? Un ou deux comptes de caisse (espèces, chèques à encaisser) ? Comment corriger une saisie erronée ? | Encaissements |
+| **Q38** | **Remise en banque** : la banque crédite-t-elle une ligne par bordereau ou une ligne par chèque ? Sous quel délai (la reconnaissance automatique accepte 3 jours ; au-delà, rapprochement à la main) ? Au bout de combien de jours une remise absente du relevé doit-elle être signalée (7 jours par défaut, C-65) ? Comment le relevé présente-t-il un chèque rejeté ? Un relevé bancaire réel est nécessaire (Q6). | Encaissements |
+| **Q39** | **Date et preuve d'un paiement par chèque** : la date à retenir (taxe, relances) est-elle celle de la réception (appliquée), de la remise ou du crédit en banque ? La prime peut-elle être **validée payée** avant que la banque ait crédité le chèque, ou la validation doit-elle attendre que la remise soit retrouvée sur le relevé (« le relevé fait foi », RG-01) ? | Encaissements, taxe |
+
 ### Relances, clôture et mise en service
 
 | # | Question | Lot |
