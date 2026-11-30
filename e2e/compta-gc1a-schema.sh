@@ -216,6 +216,11 @@ docker exec -i "$NOM" psql -U postgres -d compta_tv -v ON_ERROR_STOP=1 -q -t -A 
 psql_tv() { docker exec -i "$NOM" psql -U postgres -d compta_tv -v ON_ERROR_STOP=1 -q -t -A "$@"; }
 docker exec -i "$NOM" psql -U postgres -d compta_tv -v ON_ERROR_STOP=1 -q < backend/prisma/migrations/20261202090000_compta_trop_verse/migration.sql >/dev/null 2>&1 && echo "OK  SQL de la migration rejoué sans erreur"
 (DATABASE_URL="postgresql://postgres:pw@localhost:${PORT}/compta_tv?schema=public" bash -c 'cd backend && npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code --config prisma7.config.ts >/dev/null 2>&1') && echo "OK  migrate diff vide après le rejeu" || { echo "KO : écart après rejeu"; exit 1; }
+# Les deux migrations suivantes (dates d'abandon, alertes traitées) se rejouent elles aussi.
+for MIG in 20261203090000_compta_dates_abandon 20261204090000_compta_ecarts_traites; do
+  docker exec -i "$NOM" psql -U postgres -d compta_tv -v ON_ERROR_STOP=1 -q < "backend/prisma/migrations/$MIG/migration.sql" >/dev/null 2>&1 && echo "OK  SQL de la migration $MIG rejoué sans erreur" || { echo "KO : rejeu de $MIG"; exit 1; }
+done
+(DATABASE_URL="postgresql://postgres:pw@localhost:${PORT}/compta_tv?schema=public" bash -c 'cd backend && npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code --config prisma7.config.ts >/dev/null 2>&1') && echo "OK  migrate diff vide après le rejeu des trois migrations" || { echo "KO : écart après rejeu"; exit 1; }
 # Deux récupérations SIMULTANÉES de 10 sur un reste de 10 (créance 100, 90 déjà récupérés) : la première garde le verrou 3 secondes,
 # la seconde l'attend puis dépasserait le reste : une seule passe.
 recuperer() { # recuperer id attente
