@@ -5,6 +5,9 @@ import {
   controlerImpayeCpt,
   controlerSaisieCaisseCpt,
   etatRemiseCpt,
+  MESSAGE_CHEQUE_NON_REMIS_CPT,
+  MESSAGE_CHEQUE_NON_RETROUVE_CPT,
+  refusValidationChequeCpt,
   MESSAGE_IMPAYE_RATTACHE_CPT,
   messageDoublonCaisseCpt,
   normaliserNumeroCaisseCpt,
@@ -160,6 +163,15 @@ describe("saisie d'un chèque ou d'un reçu", () => {
     );
     expect(ecritures).toEqual([]);
   });
+});
+
+describe("chèque : le relevé fait foi", () => {
+  it("la validation attend la remise retrouvée sur un relevé", () => {
+    expect(refusValidationChequeCpt({ surBordereau: false, remiseRetrouvee: false })).toBe(MESSAGE_CHEQUE_NON_REMIS_CPT);
+    expect(refusValidationChequeCpt({ surBordereau: true, remiseRetrouvee: false })).toBe(MESSAGE_CHEQUE_NON_RETROUVE_CPT);
+    expect(refusValidationChequeCpt({ surBordereau: true, remiseRetrouvee: true })).toBeNull();
+  });
+
 });
 
 describe("bordereau de remise", () => {

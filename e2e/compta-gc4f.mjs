@@ -256,6 +256,37 @@ const avantForce = await etat();
 const repForce = await rejouer(RFCRH, reqImpaye, (args) => [chq1.id, args[1], args[2]]);
 verifier("6. forcé par rejeu : refusé avec la même phrase, rien n'est défait", repForce.includes("rattachement validé") && (await etat()) === avantForce && (await un(`SELECT statut FROM "CptRattachement" WHERE id = 'ra-e2e'`)).statut === "VALIDE");
 
+// ---------- 6 bis. Rattachements : un chèque non retrouvé se confirme mais ne se valide pas ----------
+async function contratEtRattachement(code, montant, encaissementId) {
+  await db.query(`INSERT INTO "CptContrat" (id, "numPolice", "produitId", "natureContrat", "clientId", "dateEffet", "dateEcheance", "primeNetteHt", "primeTtc", "creeParId", "majAt") VALUES ($1, $2, 'pr-e2e', 'INDIVIDUEL', 'cl-e2e', '2026-01-01', '2026-12-31', $3, $3, $4, now())`, [`ct-${code}`, `POL-${code}`, montant, rfId]);
+  await db.query(`INSERT INTO "CptEcheance" (id, "contratId", rang, "periodeDebut", "periodeFin", "datePrevue", "primeTtc", "primeHt", "montantDu", "montantRegle", etat, "majAt") VALUES ($1, $2, 1, '2026-01-01', '2026-12-31', '2026-01-05', $3, $3, $3, 0, 'OUVERTE', now())`, [`ec-${code}`, `ct-${code}`, montant]);
+  await db.query(
+    `INSERT INTO "CptRattachement" (id, "encaissementId", "echeanceId", montant, methode, "niveauPreuve", statut, justification, "confirmeParId", "confirmeAt", "recuReference", "majAt")
+     VALUES ($1, $2, $3, $4, 'MANUELLE', 'A_CONFIRMER', 'CONFIRME', 'Paiement du client pour sa police', $5, now(), 'RECU-BIS', now())`,
+    [`ra-${code}`, encaissementId, `ec-${code}`, montant, comId],
+  );
+}
+await recharger(p, "[data-form-remise]");
+await saisir(chequeForm, { numero: "7004", personne: "Société Delta", montant: "5 000" });
+await contratEtRattachement("bis", 5000, (await un(`SELECT "encaissementId" AS id FROM "CptCheque" WHERE numero = '7004'`)).id);
+await allerA(rf, `${B}/compta/rattachements`, "h1");
+const ligneBis = rf.locator('[data-rattachements-table="valider"] [data-rattachement-id="ra-bis"]');
+await ligneBis.locator('input[type="checkbox"]').check();
+verifier(
+  "6 bis. « Valider » grisé avec la raison pour un chèque non remis",
+  (await rf.locator("[data-rattachements-bouton-valider]").isDisabled()) && (await ligneBis.locator("[data-rattachement-blocage]").innerText()).includes("bordereau") && (await rf.locator("[data-rattachements-raison]").innerText()).includes("POL-bis"),
+);
+await rf.locator('[data-rattachements-valider] input[name="motif"]').fill("Rejet possible");
+verifier("6 bis. le rejet reste possible", !(await rf.locator("[data-rattachements-bouton-rejeter]").isDisabled()));
+// Rejeu réel : un rattachement d'espèces est validé par l'écran (inchangé), sa requête est rejouée sur celui du chèque.
+await contratEtRattachement("ter", 45000, (await un(`SELECT id FROM "CptEncaissement" WHERE "referenceReleve" = 'ESP-R-88'`)).id);
+await recharger(rf, '[data-rattachement-id="ra-ter"]');
+await rf.locator('[data-rattachement-id="ra-ter"] input[type="checkbox"]').check();
+const reqValider = await declencherAction(rf, () => rf.locator("[data-rattachements-bouton-valider]").click());
+verifier("6 bis. espèces : validation inchangée", await attendreQue(async () => (await un(`SELECT statut FROM "CptRattachement" WHERE id = 'ra-ter'`)).statut === "VALIDE"));
+const repValider = await rejouer(RFCRH, reqValider, () => [["ra-bis"]]);
+verifier("6 bis. validation du chèque forcée par rejeu : refusée par le serveur", repValider.includes("bordereau") && (await un(`SELECT statut FROM "CptRattachement" WHERE id = 'ra-bis'`)).statut === "CONFIRME", repValider.slice(-200));
+
 // ---------- 7. Rejeu sans permission ----------
 const avantRejeux = await etat();
 const nouvelleSaisie = (args) => [{ ...args[0], genre: "CHEQUE", numero: "REJEU-1", pieceId: null }];

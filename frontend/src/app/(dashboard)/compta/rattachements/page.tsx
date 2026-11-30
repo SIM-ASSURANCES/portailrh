@@ -5,7 +5,14 @@ import { montantCentimesCpt } from "@/components/compta/libellesRemuneration";
 import { PageHeader, StatCard } from "@/components/ui";
 import { getSession, hasPermission } from "@/lib/auth";
 import { peutVoirRemunerationCpt } from "@/lib/compta/droitsRemuneration";
-import { chargerTropVersesCpt, LIBELLE_METHODE_RATTACHEMENT_CPT, LIBELLE_NIVEAU_PREUVE_CPT, prisma, type Prisma } from "backend";
+import {
+  chargerTropVersesCpt,
+  LIBELLE_METHODE_RATTACHEMENT_CPT,
+  LIBELLE_NIVEAU_PREUVE_CPT,
+  prisma,
+  refusValidationChequesCpt,
+  type Prisma,
+} from "backend";
 
 import { EncaissementsSansProposition } from "./EncaissementsSansProposition";
 import { LancerRapprochementBouton } from "./LancerRapprochementBouton";
@@ -61,7 +68,11 @@ export default async function RattachementsPage() {
   // Les créances trop-versé sont une information de rémunération (C-36) : proposées seulement à qui la voit.
   const creances = peutClasser && peutVoirRemunerationCpt(session) ? await chargerTropVersesCpt(prisma, { seulementOuvertes: true }) : [];
 
+  // GC-4f : mêmes gardes que les actions serveur, pour griser le bouton avec la raison.
+  const chequesNonRetrouves = await refusValidationChequesCpt(prisma, aValider.map((r) => r.encaissementId));
+
   const enLigne = (r: (typeof aConfirmer)[number]): LigneRattachementCpt => ({
+    blocage: r.statut === "CONFIRME" || r.niveauPreuve === "PREUVE" ? (chequesNonRetrouves.get(r.encaissementId) ?? null) : null,
     id: r.id,
     groupe: r.groupe,
     encaissement: r.encaissement.reference,

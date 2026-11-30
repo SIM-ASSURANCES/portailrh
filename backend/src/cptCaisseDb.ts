@@ -18,6 +18,7 @@ import {
   motifNeutralisationCpt,
   referenceCaisseCpt,
   refusImpayeCpt,
+  refusValidationChequeCpt,
   refusRapprochementRemiseCpt,
   refusRemiseCpt,
   TYPE_SOURCE_CAISSE_CPT,
@@ -477,6 +478,36 @@ export async function declarerChequeImpayeCpt(
     ip: p.ip,
   });
   return { ok: true, reference: e.reference, neutralise: texteDepuisCentimes(reste) };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Gardes du rattachement (appelées par `cptRattachement.ts` et par l'écran « Rattachements ») ; la base rejoue celles de la validation.
+// ---------------------------------------------------------------------------------------------------------------------
+
+export type CptGardeRattachementDb = Pick<PrismaClient, "cptEncaissement" | "cptRattachement">;
+
+const SELECTION_CHEQUE_DE_L_ENCAISSEMENT = {
+  cheque: { select: { numero: true, montant: true, dateReception: true } },
+  remiseLigne: {
+    select: {
+      remise: { select: { compteBanqueId: true, date: true, total: true, sortie: { select: { transfertSortant: { select: { id: true } } } } } },
+    },
+  },
+} satisfies Prisma.CptEncaissementSelect;
+
+/** Encaissements par chèque dont la validation est interdite (remise non retrouvée sur un relevé) → raison. */
+export async function refusValidationChequesCpt(db: CptGardeRattachementDb, encaissementIds: readonly string[]): Promise<Map<string, string>> {
+  const lus = await db.cptEncaissement.findMany({
+    where: { id: { in: [...new Set(encaissementIds)] }, cheque: { isNot: null } },
+    select: { id: true, ...SELECTION_CHEQUE_DE_L_ENCAISSEMENT },
+  });
+  const refus = new Map<string, string>();
+  for (const e of lus) {
+    const remise = e.remiseLigne?.remise;
+    const r = refusValidationChequeCpt({ surBordereau: !!remise, remiseRetrouvee: !!remise?.sortie.transfertSortant });
+    if (r) refus.set(e.id, r);
+  }
+  return refus;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

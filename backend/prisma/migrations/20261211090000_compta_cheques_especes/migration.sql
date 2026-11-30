@@ -179,3 +179,25 @@ CREATE TRIGGER "cpt_remise_ligne_truncate" BEFORE TRUNCATE ON "CptRemiseLigne" F
 INSERT INTO "CptParametre" ("cle", "valeur") VALUES
   ('remise.delai_alerte_jours', '7')
 ON CONFLICT ("cle") DO NOTHING;
+
+-- Passage à VALIDE d'un rattachement (C-60, réponse provisoire à Q39) : même garde que le serveur.
+--  Un encaissement par chèque ne se valide que si le débit de sa remise est apparié à une ligne d'un relevé importé ;
+CREATE OR REPLACE FUNCTION cpt_rattachement_cheque() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW."statut" <> 'VALIDE' THEN RETURN NEW; END IF;
+  IF TG_OP = 'UPDATE' THEN
+    IF OLD."statut" = 'VALIDE' THEN RETURN NEW; END IF;
+  END IF;
+  IF EXISTS (SELECT 1 FROM "CptCheque" c WHERE c."encaissementId" = NEW."encaissementId")
+     AND NOT EXISTS (SELECT 1 FROM "CptRemiseLigne" l
+                       JOIN "CptRemise" r ON r."id" = l."remiseId"
+                       JOIN "CptTransfertInterne" t ON t."encaissementSortantId" = r."sortieId"
+                       JOIN "CptEncaissement" b ON b."id" = t."encaissementEntrantId" AND b."releveId" IS NOT NULL
+                      WHERE l."encaissementId" = NEW."encaissementId") THEN
+    RAISE EXCEPTION 'CPT_CHEQUE_NON_RETROUVE : la remise de ce chèque n''est pas retrouvée sur un relevé importé (encaissement %)', NEW."encaissementId" USING ERRCODE = 'P0001';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER "cpt_rattachement_valide_cheque" BEFORE INSERT OR UPDATE ON "CptRattachement"
+  FOR EACH ROW EXECUTE FUNCTION cpt_rattachement_cheque();

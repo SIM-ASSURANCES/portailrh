@@ -205,6 +205,21 @@ export function motifNeutralisationCpt(numero: string, date: string, motif: stri
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Validation d'un rattachement par chèque : le relevé fait foi (RG-01, C-60 ; réponse provisoire à Q39)
+// ---------------------------------------------------------------------------------------------------------------------
+
+export const MESSAGE_CHEQUE_NON_REMIS_CPT =
+  "Ce chèque n'est pas encore sur un bordereau de remise : il se valide une fois la remise retrouvée sur un relevé bancaire importé (la confirmation, elle, reste possible).";
+export const MESSAGE_CHEQUE_NON_RETROUVE_CPT =
+  "La remise de ce chèque n'est pas encore retrouvée sur un relevé bancaire importé : importez le relevé ou rapprochez la remise depuis « Encaissements », puis validez.";
+
+/** Raison qui interdit de VALIDER un rattachement d'un encaissement par chèque, ou `null`. Les espèces ne sont pas concernées. */
+export function refusValidationChequeCpt(cheque: { surBordereau: boolean; remiseRetrouvee: boolean }): string | null {
+  if (cheque.remiseRetrouvee) return null;
+  return cheque.surBordereau ? MESSAGE_CHEQUE_NON_RETROUVE_CPT : MESSAGE_CHEQUE_NON_REMIS_CPT;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // Remise ↔ ligne du relevé de la banque
 // ---------------------------------------------------------------------------------------------------------------------
 

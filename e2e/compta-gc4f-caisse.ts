@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 
 import { prisma } from "../backend/src/prisma";
 import { chargerChequesEtEspecesCpt, chargerRemisesCpt, declarerChequeImpayeCpt, enregistrerRemiseCpt, rapprocherRemiseCpt, saisirPieceCaisseCpt } from "../backend/src/cptCaisseDb";
-import { MESSAGE_IMPAYE_RATTACHE_CPT, type GenreCaisseCpt } from "../backend/src/cptCaisse";
+import { MESSAGE_CHEQUE_NON_REMIS_CPT, MESSAGE_CHEQUE_NON_RETROUVE_CPT, MESSAGE_IMPAYE_RATTACHE_CPT, type GenreCaisseCpt } from "../backend/src/cptCaisse";
 import { appliquerImportReleveCpt } from "../backend/src/cptImportReleve";
 import { chargerControleMensuelReleves } from "../backend/src/cptControleRelevesDb";
 import { confirmerRattachementsCpt, identifierManuellementCpt, rejeterRattachementsCpt, validerRattachementsCpt } from "../backend/src/cptRattachement";
@@ -200,6 +200,45 @@ async function main() {
   verifier("impayé d'un chèque rattaché ET validé : refusé avec la marche à suivre, rien n'est défait", !refus.ok && refus.message === MESSAGE_IMPAYE_RATTACHE_CPT && photoAvant === photoApres, refus.ok ? "accepté" : refus.message);
   const vues = await chargerChequesEtEspecesCpt(prisma);
   verifier("l'écran grise le bouton avec la même raison", vues.remis.find((x) => x.numero === "0012345")?.refusImpaye === MESSAGE_IMPAYE_RATTACHE_CPT);
+
+  // ---------- 4 bis. Validation d'un chèque : le relevé fait foi (RG-01)  ----------
+  const contratAvec = async (police: string, montant: number) => {
+    const ct = await prisma.cptContrat.create({
+      data: { numPolice: police, produitId: produit.id, natureContrat: "INDIVIDUEL", clientId: client.id, dateEffet: new Date("2026-01-01"), dateEcheance: new Date("2026-12-31"), primeNetteHt: montant, primeTtc: montant, creeParId: comptable.id },
+    });
+    return prisma.cptEcheance.create({ data: { contratId: ct.id, rang: 1, periodeDebut: new Date("2026-01-01"), periodeFin: new Date("2026-12-31"), datePrevue: new Date("2026-04-01"), primeTtc: montant, primeHt: montant, montantDu: montant } });
+  };
+  const double = await contratAvec("POL-DOUBLE", 142_000);
+  const ch = exiger(await saisir("CHEQUE", "950", "71 000", "2026-04-17", { referenceClient: "POL-DOUBLE" }));
+  const identifierSur = (encaissementId: string, echeanceId: string) =>
+    prisma.$transaction((tx) => identifierManuellementCpt(tx, { encaissementId, parts: [{ echeanceId, montant: fcfa(71000) }], justification: "Paiement du client pour sa police", recuReference: "RECU-950", userId: commercial.id }));
+  const valider = (ids: string[]) => prisma.$transaction((tx) => validerRattachementsCpt(tx, ids, { userId: rfcrh.id }));
+  const messageDe = (r: Awaited<ReturnType<typeof valider>>) => (r.ok ? (r.resultats[0].ok ? "validé" : r.resultats[0].message!) : r.message);
+  const idCh = await identifierSur(ch.encaissementId, double.id);
+  verifier("chèque reçu non remis : l'étape 1 est possible dès la réception", idCh.ok, idCh.ok ? "" : idCh.message);
+  const idsCh = exiger(idCh).ids;
+  const v1 = messageDe(await valider(idsCh));
+  verifier("étape 2 refusée tant que le chèque n'est pas sur un bordereau", v1 === MESSAGE_CHEQUE_NON_REMIS_CPT, v1);
+  const sqlValider = (id: string) => `UPDATE "CptRattachement" SET statut = 'VALIDE', "valideParId" = '${rfcrh.id}', "valideAt" = now() WHERE id = '${id}'`;
+  await refuseSql("base : validation directe d'un chèque non remis refusée", sqlValider(idsCh[0]), "CPT_CHEQUE_NON_RETROUVE");
+
+  exiger(await remettre("CHEQUES", [ch.encaissementId], "2026-04-17"));
+  const v2 = messageDe(await valider(idsCh));
+  verifier("étape 2 refusée tant que la remise n'est pas retrouvée sur un relevé", v2 === MESSAGE_CHEQUE_NON_RETROUVE_CPT, v2);
+  await refuseSql("base : validation directe d'une remise non retrouvée refusée", sqlValider(idsCh[0]), "CPT_CHEQUE_NON_RETROUVE");
+
+  // La banque crédite 6 jours plus tard (hors fenêtre) : rapprochement à la main, puis validation.
+  await importer("RELEVE_BANQUE", bni.id, ENTETE_BANQUE, ["2026-04-23,BNI-DBL-1,REMISE CHEQUE POL-DOUBLE,,71000"], comptable.id);
+  const ligneDbl = await prisma.cptEncaissement.findFirstOrThrow({ where: { referenceReleve: "BNI-DBL-1" } });
+  const remiseDbl = await prisma.cptRemise.findFirstOrThrow({ where: { lignes: { some: { encaissementId: ch.encaissementId } } } });
+  exiger(await prisma.$transaction((tx) => rapprocherRemiseCpt(tx, { remiseId: remiseDbl.id, encaissementId: ligneDbl.id, userId: comptable.id })));
+  const v4 = messageDe(await valider(idsCh));
+  verifier("remise retrouvée : le chèque se valide, la prime est comptée une fois", v4 === "validé" && Number((await prisma.cptEcheance.findUniqueOrThrow({ where: { id: double.id } })).montantRegle) === 71000, v4);
+  // Espèces : inchangé, validables sans dépôt retrouvé.
+  const esp = exiger(await saisir("ESPECES", "R-99", "71 000", "2026-04-18"));
+  const echEsp = await contratAvec("POL-ESP", 71_000);
+  const v5 = messageDe(await valider(exiger(await identifierSur(esp.encaissementId, echEsp.id)).ids));
+  verifier("espèces : validation inchangée (aucun dépôt exigé)", v5 === "validé", v5);
 
   // ---------- 5. Gardes de la base ----------
   await refuseSql("chèque : le montant ne change pas (avant même la mise en service)", `UPDATE "CptCheque" SET "montant" = 1 WHERE "id" = '${chq1.id}'`, "CPT_IMMUABLE");

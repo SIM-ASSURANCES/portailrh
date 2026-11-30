@@ -7,13 +7,15 @@
 //  - mises à jour CONDITIONNÉES au statut lu (`updateMany`) : deux personnes qui agissent en même temps sur la même proposition, une seule passe ;
 //  - seul un rattachement VALIDE rend la prime payée (RG-01) : à la validation, `CptEncaissement.resteARattacher` / `statut` et
 //    `CptEcheance.montantRegle` / `etat` sont RECALCULÉS depuis la somme des rattachements validés (jamais incrémentés) ;
-//  - les propositions d'un même groupe (méthode 4) se confirment, se valident et se rejettent ensemble.
+//  - les propositions d'un même groupe (méthode 4) se confirment, se valident et se rejettent ensemble ;
+//  - chèques (GC-4f) : un chèque ne se VALIDE que si sa remise est retrouvée sur un relevé importé.
 // Aucun import d'`enc*` ou de `treso*` (règle d'indépendance du module).
 
 import { randomUUID } from "node:crypto";
 
 import type { Prisma } from "./generated/prisma/client";
 import { ecrireAudit } from "./cptAudit";
+import { refusValidationChequesCpt } from "./cptCaisseDb";
 import { enCentimesEcheancier, texteDepuisCentimes } from "./cptEcheancier";
 import { appliquerTaxeRattachementsCpt } from "./cptTaxeDb";
 import {
@@ -141,7 +143,6 @@ export async function lancerRapprochementCpt(
 
   const candidates = encaissements.length > 0 ? await chargerCandidatsCpt(db) : [];
   const resultat = proposerRattachementsCpt(encaissements, candidates, p.parametres);
-
   if (resultat.propositions.length > 0) {
     await db.cptRattachement.createMany({
       data: resultat.propositions.map((x) => ({
@@ -339,6 +340,9 @@ export async function validerRattachementsCpt(
   const valideEnc = new Map(sommesEnc.map((s) => [s.encaissementId, s._sum.montant ? centimes(s._sum.montant) : ZERO]));
   const valideEch = new Map(sommesEch.map((s) => [s.echeanceId, s._sum.montant ? centimes(s._sum.montant) : ZERO]));
 
+  // Lus sous verrou : une remise retrouvée ne se défait pas.
+  const chequesNonRetrouves = await refusValidationChequesCpt(db, encIds);
+
   const resultats: ResultatBlocCpt[] = [];
   const valides: string[] = [];
   const encTouches = new Set<string>();
@@ -357,6 +361,11 @@ export async function validerRattachementsCpt(
       }
       if (l.confirmeParId && l.confirmeParId === p.userId) {
         refus = MESSAGE_MEME_COMPTE_CPT;
+        break;
+      }
+      const caisse = chequesNonRetrouves.get(l.encaissementId);
+      if (caisse) {
+        refus = caisse;
         break;
       }
       const dejaEnc = (valideEnc.get(l.encaissementId) ?? ZERO) + (ajoutEnc.get(l.encaissementId) ?? ZERO);
