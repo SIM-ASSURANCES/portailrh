@@ -180,9 +180,12 @@ INSERT INTO "CptParametre" ("cle", "valeur") VALUES
   ('remise.delai_alerte_jours', '7')
 ON CONFLICT ("cle") DO NOTHING;
 
--- Passage à VALIDE d'un rattachement (C-60, réponse provisoire à Q39) : même garde que le serveur.
---  Un encaissement par chèque ne se valide que si le débit de sa remise est apparié à une ligne d'un relevé importé ;
+-- Passage à VALIDE d'un rattachement (C-60 réponse provisoire à Q39, C-67) : mêmes gardes que le serveur.
+--  (1) un encaissement par chèque ne se valide que si le débit de sa remise est apparié à une ligne d'un relevé importé ;
+--  (2) une ligne de banque qui peut être le crédit d'un chèque non retrouvé ne se valide pas sur une échéance que ce chèque couvre.
 CREATE OR REPLACE FUNCTION cpt_rattachement_cheque() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  v_numero TEXT;
 BEGIN
   IF NEW."statut" <> 'VALIDE' THEN RETURN NEW; END IF;
   IF TG_OP = 'UPDATE' THEN
@@ -195,6 +198,21 @@ BEGIN
                        JOIN "CptEncaissement" b ON b."id" = t."encaissementEntrantId" AND b."releveId" IS NOT NULL
                       WHERE l."encaissementId" = NEW."encaissementId") THEN
     RAISE EXCEPTION 'CPT_CHEQUE_NON_RETROUVE : la remise de ce chèque n''est pas retrouvée sur un relevé importé (encaissement %)', NEW."encaissementId" USING ERRCODE = 'P0001';
+  END IF;
+  SELECT c."numero" INTO v_numero
+    FROM "CptEncaissement" b
+    JOIN "CptCompte" k ON k."id" = b."compteId" AND k."type" IN ('BANQUE','MICROFINANCE')
+    JOIN "CptRattachement" x ON x."echeanceId" = NEW."echeanceId" AND x."statut" IN ('PROPOSE','CONFIRME','VALIDE') AND x."id" <> NEW."id"
+    JOIN "CptCheque" c ON c."encaissementId" = x."encaissementId"
+    LEFT JOIN "CptRemiseLigne" l ON l."encaissementId" = c."encaissementId"
+    LEFT JOIN "CptRemise" r ON r."id" = l."remiseId"
+   WHERE b."id" = NEW."encaissementId" AND b."typeFlux" = 'ENCAISSEMENT'
+     AND NOT EXISTS (SELECT 1 FROM "CptTransfertInterne" t WHERE t."encaissementSortantId" = r."sortieId")
+     AND CASE WHEN r."id" IS NULL THEN b."montant" = c."montant" AND b."dateValeur" >= c."dateReception"
+              ELSE b."compteId" = r."compteBanqueId" AND b."dateValeur" >= r."date" - 3 AND b."montant" IN (r."total", c."montant") END
+   LIMIT 1;
+  IF v_numero IS NOT NULL THEN
+    RAISE EXCEPTION 'CPT_LIGNE_COUVERTE : cette ligne de banque peut être le crédit du chèque %, déjà rattaché à cette échéance', v_numero USING ERRCODE = 'P0001';
   END IF;
   RETURN NEW;
 END;

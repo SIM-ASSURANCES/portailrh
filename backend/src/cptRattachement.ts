@@ -8,14 +8,15 @@
 //  - seul un rattachement VALIDE rend la prime payée (RG-01) : à la validation, `CptEncaissement.resteARattacher` / `statut` et
 //    `CptEcheance.montantRegle` / `etat` sont RECALCULÉS depuis la somme des rattachements validés (jamais incrémentés) ;
 //  - les propositions d'un même groupe (méthode 4) se confirment, se valident et se rejettent ensemble ;
-//  - chèques (GC-4f) : un chèque ne se VALIDE que si sa remise est retrouvée sur un relevé importé.
+//  - chèques (GC-4f) : un chèque ne se VALIDE que si sa remise est retrouvée sur un relevé importé ; une ligne de banque qui peut être
+//    ce crédit n'est jamais proposée, confirmée, identifiée ni validée sur une échéance que le chèque couvre déjà.
 // Aucun import d'`enc*` ou de `treso*` (règle d'indépendance du module).
 
 import { randomUUID } from "node:crypto";
 
 import type { Prisma } from "./generated/prisma/client";
 import { ecrireAudit } from "./cptAudit";
-import { refusValidationChequesCpt } from "./cptCaisseDb";
+import { cleRattachementCpt, refusLignesCouvertesCpt, refusValidationChequesCpt } from "./cptCaisseDb";
 import { enCentimesEcheancier, texteDepuisCentimes } from "./cptEcheancier";
 import { appliquerTaxeRattachementsCpt } from "./cptTaxeDb";
 import {
@@ -143,9 +144,17 @@ export async function lancerRapprochementCpt(
 
   const candidates = encaissements.length > 0 ? await chargerCandidatsCpt(db) : [];
   const resultat = proposerRattachementsCpt(encaissements, candidates, p.parametres);
-  if (resultat.propositions.length > 0) {
+  // GC-4f : une ligne de banque qui peut être le crédit d'un chèque n'est pas proposée sur l'échéance que ce chèque couvre (même si la
+  // proposition du chèque naît dans ce passage). Un groupe se retire en entier.
+  const couvertes = await refusLignesCouvertesCpt(db, resultat.propositions, resultat.propositions);
+  const groupesEcartes = new Set(resultat.propositions.filter((x) => x.groupe && couvertes.has(cleRattachementCpt(x))).map((x) => x.groupe));
+  const retenues = resultat.propositions.filter((x) => !couvertes.has(cleRattachementCpt(x)) && !(x.groupe && groupesEcartes.has(x.groupe)));
+  const retires = new Set(resultat.propositions.map((x) => x.encaissementId));
+  for (const x of retenues) retires.delete(x.encaissementId);
+
+  if (retenues.length > 0) {
     await db.cptRattachement.createMany({
-      data: resultat.propositions.map((x) => ({
+      data: retenues.map((x) => ({
         encaissementId: x.encaissementId,
         echeanceId: x.echeanceId,
         montant: texteDepuisCentimes(x.montant),
@@ -157,11 +166,11 @@ export async function lancerRapprochementCpt(
     });
   }
   const parMethode: Record<string, number> = {};
-  for (const x of resultat.propositions) parMethode[x.methode] = (parMethode[x.methode] ?? 0) + 1;
+  for (const x of retenues) parMethode[x.methode] = (parMethode[x.methode] ?? 0) + 1;
   const bilan: BilanRapprochementCpt = {
     encaissementsExamines: encaissements.length,
-    propositionsCreees: resultat.propositions.length,
-    encaissementsSansProposition: resultat.sansProposition.length,
+    propositionsCreees: retenues.length,
+    encaissementsSansProposition: resultat.sansProposition.length + retires.size,
     parMethode,
   };
   await ecrireAudit(db, { entite: "CptRattachement", entiteId: `rapprochement-${randomUUID()}`, action: "rapprochement", apres: bilan, userId: p.userId, ip: p.ip });
@@ -259,11 +268,15 @@ export async function confirmerRattachementsCpt(
 
   const lus = await lireAvecGroupes(db, [...new Set(ids)]);
   if (lus.length === 0) return { ok: false, message: MESSAGE_RATTACHEMENT_INTROUVABLE_CPT };
+  const couvertes = await refusLignesCouvertesCpt(db, lus);
   const resultats: ResultatBlocCpt[] = [];
   for (const bloc of enBlocs(lus)) {
-    const refus = bloc
-      .map((l) => transitionRattachementCpt({ statut: l.statut, niveauPreuve: l.niveauPreuve, recuConfirmation: null }, "CONFIRMER"))
-      .find((t) => !t.ok);
+    const couverte = bloc.map((l) => couvertes.get(cleRattachementCpt(l))).find(Boolean);
+    const refus = couverte
+      ? ({ ok: false, raison: couverte } as const)
+      : bloc
+          .map((l) => transitionRattachementCpt({ statut: l.statut, niveauPreuve: l.niveauPreuve, recuConfirmation: null }, "CONFIRMER"))
+          .find((t) => !t.ok);
     if (refus && !refus.ok) {
       resultats.push({ ids: bloc.map((l) => l.id), ok: false, message: refus.raison });
       continue;
@@ -341,7 +354,7 @@ export async function validerRattachementsCpt(
   const valideEch = new Map(sommesEch.map((s) => [s.echeanceId, s._sum.montant ? centimes(s._sum.montant) : ZERO]));
 
   // Lus sous verrou : une remise retrouvée ne se défait pas.
-  const chequesNonRetrouves = await refusValidationChequesCpt(db, encIds);
+  const [chequesNonRetrouves, lignesCouvertes] = await Promise.all([refusValidationChequesCpt(db, encIds), refusLignesCouvertesCpt(db, lus)]);
 
   const resultats: ResultatBlocCpt[] = [];
   const valides: string[] = [];
@@ -363,7 +376,7 @@ export async function validerRattachementsCpt(
         refus = MESSAGE_MEME_COMPTE_CPT;
         break;
       }
-      const caisse = chequesNonRetrouves.get(l.encaissementId);
+      const caisse = chequesNonRetrouves.get(l.encaissementId) ?? lignesCouvertes.get(cleRattachementCpt(l));
       if (caisse) {
         refus = caisse;
         break;
@@ -525,6 +538,10 @@ export async function identifierManuellementCpt(
     where: { encaissementId: p.encaissementId, echeanceId: { in: p.parts.map((x) => x.echeanceId) }, statut: { in: ["PROPOSE", "CONFIRME", "VALIDE"] } },
   });
   if (existant > 0) return { ok: false, message: "Un rattachement existe déjà entre cet encaissement et une de ces échéances : rejetez-le d'abord." };
+
+  const couvertes = await refusLignesCouvertesCpt(db, p.parts.map((x) => ({ encaissementId: p.encaissementId, echeanceId: x.echeanceId })));
+  const couverte = [...couvertes.values()][0];
+  if (couverte) return { ok: false, message: couverte };
 
   const maintenant = p.maintenant ?? new Date();
   const groupe = p.parts.length > 1 ? `M-${randomUUID()}` : null;

@@ -4,6 +4,7 @@ import {
   apparierRemiseCpt,
   controlerImpayeCpt,
   controlerSaisieCaisseCpt,
+  estLigneBancaireDuChequeCpt,
   etatRemiseCpt,
   MESSAGE_CHEQUE_NON_REMIS_CPT,
   MESSAGE_CHEQUE_NON_RETROUVE_CPT,
@@ -165,13 +166,32 @@ describe("saisie d'un chèque ou d'un reçu", () => {
   });
 });
 
-describe("chèque : le relevé fait foi", () => {
+describe("chèque : le relevé fait foi, jamais deux fois", () => {
   it("la validation attend la remise retrouvée sur un relevé", () => {
     expect(refusValidationChequeCpt({ surBordereau: false, remiseRetrouvee: false })).toBe(MESSAGE_CHEQUE_NON_REMIS_CPT);
     expect(refusValidationChequeCpt({ surBordereau: true, remiseRetrouvee: false })).toBe(MESSAGE_CHEQUE_NON_RETROUVE_CPT);
     expect(refusValidationChequeCpt({ surBordereau: true, remiseRetrouvee: true })).toBeNull();
   });
 
+  const ligne = { compteId: "banque", compteType: "BANQUE", typeFlux: "ENCAISSEMENT", dateValeur: "2026-11-12", montant: n(100) };
+  const remis = { dateReception: "2026-11-01", montant: n(40), remise: { compteBanqueId: "banque", date: "2026-11-10", total: n(100) } };
+
+  it("reconnaît la ligne qui peut être le crédit du chèque (total du bordereau ou montant du chèque)", () => {
+    expect(estLigneBancaireDuChequeCpt(ligne, remis)).toBe(true);
+    expect(estLigneBancaireDuChequeCpt({ ...ligne, montant: n(40), dateValeur: "2026-12-30" }, remis)).toBe(true);
+    expect(estLigneBancaireDuChequeCpt({ ...ligne, montant: n(99) }, remis)).toBe(false);
+    expect(estLigneBancaireDuChequeCpt({ ...ligne, compteId: "autre" }, remis)).toBe(false);
+    expect(estLigneBancaireDuChequeCpt({ ...ligne, dateValeur: "2026-11-06" }, remis)).toBe(false);
+    expect(estLigneBancaireDuChequeCpt({ ...ligne, compteType: "WAVE_BUSINESS" }, remis)).toBe(false);
+    expect(estLigneBancaireDuChequeCpt({ ...ligne, typeFlux: "VIREMENT_INTERNE_ENTRANT" }, remis)).toBe(false);
+  });
+
+  it("sans bordereau saisi : le montant du chèque, à partir de sa réception, sur toute banque", () => {
+    const nonRemis = { ...remis, remise: null };
+    expect(estLigneBancaireDuChequeCpt({ ...ligne, compteId: "autre", montant: n(40) }, nonRemis)).toBe(true);
+    expect(estLigneBancaireDuChequeCpt({ ...ligne, montant: n(100) }, nonRemis)).toBe(false);
+    expect(estLigneBancaireDuChequeCpt({ ...ligne, montant: n(40), dateValeur: "2026-10-31" }, nonRemis)).toBe(false);
+  });
 });
 
 describe("bordereau de remise", () => {

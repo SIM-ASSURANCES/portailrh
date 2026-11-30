@@ -12,9 +12,11 @@ import {
   apparierRemiseCpt,
   controlerImpayeCpt,
   controlerSaisieCaisseCpt,
+  estLigneBancaireDuChequeCpt,
   etatRemiseCpt,
   FENETRE_REMISE_JOURS_CPT,
   messageDoublonCaisseCpt,
+  messageLigneCouverteCpt,
   motifNeutralisationCpt,
   referenceCaisseCpt,
   refusImpayeCpt,
@@ -486,6 +488,13 @@ export async function declarerChequeImpayeCpt(
 
 export type CptGardeRattachementDb = Pick<PrismaClient, "cptEncaissement" | "cptRattachement">;
 
+export interface PaireRattachementCpt {
+  encaissementId: string;
+  echeanceId: string;
+}
+
+export const cleRattachementCpt = (p: PaireRattachementCpt) => `${p.encaissementId}|${p.echeanceId}`;
+
 const SELECTION_CHEQUE_DE_L_ENCAISSEMENT = {
   cheque: { select: { numero: true, montant: true, dateReception: true } },
   remiseLigne: {
@@ -506,6 +515,65 @@ export async function refusValidationChequesCpt(db: CptGardeRattachementDb, enca
     const remise = e.remiseLigne?.remise;
     const r = refusValidationChequeCpt({ surBordereau: !!remise, remiseRetrouvee: !!remise?.sortie.transfertSortant });
     if (r) refus.set(e.id, r);
+  }
+  return refus;
+}
+
+/**
+ * Paires (encaissement, échéance) qui rattacheraient une ligne de banque à une échéance déjà couverte (rattachement proposé, confirmé
+ * ou validé) par un chèque non retrouvé dont cette ligne peut être le crédit → raison, par `cleRattachementCpt`. `enPlus` : des
+ * rattachements pas encore écrits (propositions du même passage du moteur).
+ */
+export async function refusLignesCouvertesCpt(
+  db: CptGardeRattachementDb,
+  paires: readonly PaireRattachementCpt[],
+  enPlus: readonly PaireRattachementCpt[] = [],
+): Promise<Map<string, string>> {
+  const refus = new Map<string, string>();
+  if (paires.length === 0) return refus;
+  const lignes = await db.cptEncaissement.findMany({
+    where: { id: { in: [...new Set(paires.map((p) => p.encaissementId))] }, typeFlux: "ENCAISSEMENT", compte: { type: { in: [...TYPES_COMPTE_DE_REMISE_CPT] } } },
+    select: { id: true, compteId: true, typeFlux: true, dateValeur: true, montant: true, compte: { select: { type: true } } },
+  });
+  if (lignes.length === 0) return refus;
+  const ligneParId = new Map(lignes.map((l) => [l.id, l]));
+  const candidates = paires.filter((p) => ligneParId.has(p.encaissementId));
+  const echeanceIds = [...new Set(candidates.map((p) => p.echeanceId))];
+
+  const vivants = await db.cptRattachement.findMany({
+    where: { echeanceId: { in: echeanceIds }, statut: { in: ["PROPOSE", "CONFIRME", "VALIDE"] }, encaissement: { cheque: { isNot: null } } },
+    select: { echeanceId: true, encaissement: { select: SELECTION_CHEQUE_DE_L_ENCAISSEMENT } },
+  });
+  const couvertures: { echeanceId: string; encaissement: (typeof vivants)[number]["encaissement"] }[] = [...vivants];
+  if (enPlus.length > 0) {
+    const nouveaux = await db.cptEncaissement.findMany({
+      where: { id: { in: [...new Set(enPlus.map((p) => p.encaissementId))] }, cheque: { isNot: null } },
+      select: { id: true, ...SELECTION_CHEQUE_DE_L_ENCAISSEMENT },
+    });
+    const parId = new Map(nouveaux.map((e) => [e.id, e]));
+    for (const p of enPlus) {
+      const encaissement = parId.get(p.encaissementId);
+      if (encaissement) couvertures.push({ echeanceId: p.echeanceId, encaissement });
+    }
+  }
+
+  for (const paire of candidates) {
+    const l = ligneParId.get(paire.encaissementId)!;
+    const ligne = { compteId: l.compteId, compteType: l.compte.type, typeFlux: l.typeFlux, dateValeur: iso(l.dateValeur), montant: centimes(l.montant) };
+    for (const c of couvertures) {
+      const cheque = c.encaissement.cheque;
+      const remise = c.encaissement.remiseLigne?.remise;
+      if (c.echeanceId !== paire.echeanceId || !cheque || remise?.sortie.transfertSortant) continue;
+      const concerne = estLigneBancaireDuChequeCpt(ligne, {
+        dateReception: iso(cheque.dateReception),
+        montant: centimes(cheque.montant),
+        remise: remise ? { compteBanqueId: remise.compteBanqueId, date: iso(remise.date), total: centimes(remise.total) } : null,
+      });
+      if (concerne) {
+        refus.set(cleRattachementCpt(paire), messageLigneCouverteCpt(cheque.numero, !!remise));
+        break;
+      }
+    }
   }
   return refus;
 }

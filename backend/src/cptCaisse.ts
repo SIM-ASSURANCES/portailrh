@@ -280,6 +280,37 @@ export function apparierRemiseCpt(
   return disputee ? { contrepartieId: null, ambigu: true } : { contrepartieId: choisie.id, ambigu: false };
 }
 
+export interface ChequeNonRetrouveCpt {
+  /** `AAAA-MM-JJ`. */
+  dateReception: string;
+  /** Centimes. */
+  montant: bigint;
+  /** Bordereau saisi, s'il y en a un. */
+  remise: { compteBanqueId: string; date: string; total: bigint } | null;
+}
+
+/**
+ * Cette ligne de relevé peut-elle être le crédit en banque d'un chèque dont la remise n'est pas encore retrouvée ? Crédit d'un compte
+ * de banque ou de microfinance ; avec un bordereau : la banque de la remise, au plus tôt 3 jours avant sa date, pour le total du
+ * bordereau ou le montant du chèque ; sans bordereau saisi : le montant du chèque, à partir de sa réception.
+ */
+export function estLigneBancaireDuChequeCpt(
+  ligne: { compteId: string; compteType: string; typeFlux: string; dateValeur: string; montant: bigint },
+  cheque: ChequeNonRetrouveCpt,
+): boolean {
+  if (ligne.typeFlux !== "ENCAISSEMENT" || !(TYPES_COMPTE_DE_REMISE_CPT as readonly string[]).includes(ligne.compteType)) return false;
+  const r = cheque.remise;
+  if (!r) return ligne.montant === cheque.montant && ligne.dateValeur >= cheque.dateReception;
+  if (ligne.compteId !== r.compteBanqueId) return false;
+  if (ligne.dateValeur < r.date && ecartJours(ligne.dateValeur, r.date) > FENETRE_REMISE_JOURS_CPT) return false;
+  return ligne.montant === r.total || ligne.montant === cheque.montant;
+}
+
+export function messageLigneCouverteCpt(numeroCheque: string, surBordereau: boolean): string {
+  const geste = surBordereau ? "rapprochez la remise depuis « Encaissements »" : "saisissez la remise du chèque depuis « Encaissements »";
+  return `Cette ligne de banque peut être le crédit du chèque n° ${numeroCheque}, déjà rattaché à cette échéance : la prime serait comptée deux fois. Si c'est le même argent, rejetez ce rattachement et ${geste} ; sinon rejetez d'abord le rattachement du chèque.`;
+}
+
 export interface LigneBanqueCandidateCpt {
   compteId: string;
   typeFlux: string;

@@ -7,9 +7,11 @@ import { getSession, hasPermission } from "@/lib/auth";
 import { peutVoirRemunerationCpt } from "@/lib/compta/droitsRemuneration";
 import {
   chargerTropVersesCpt,
+  cleRattachementCpt,
   LIBELLE_METHODE_RATTACHEMENT_CPT,
   LIBELLE_NIVEAU_PREUVE_CPT,
   prisma,
+  refusLignesCouvertesCpt,
   refusValidationChequesCpt,
   type Prisma,
 } from "backend";
@@ -69,10 +71,14 @@ export default async function RattachementsPage() {
   const creances = peutClasser && peutVoirRemunerationCpt(session) ? await chargerTropVersesCpt(prisma, { seulementOuvertes: true }) : [];
 
   // GC-4f : mêmes gardes que les actions serveur, pour griser le bouton avec la raison.
-  const chequesNonRetrouves = await refusValidationChequesCpt(prisma, aValider.map((r) => r.encaissementId));
+  const [chequesNonRetrouves, lignesCouvertes] = await Promise.all([
+    refusValidationChequesCpt(prisma, aValider.map((r) => r.encaissementId)),
+    refusLignesCouvertesCpt(prisma, [...aConfirmer, ...aValider]),
+  ]);
 
   const enLigne = (r: (typeof aConfirmer)[number]): LigneRattachementCpt => ({
-    blocage: r.statut === "CONFIRME" || r.niveauPreuve === "PREUVE" ? (chequesNonRetrouves.get(r.encaissementId) ?? null) : null,
+    blocage:
+      lignesCouvertes.get(cleRattachementCpt(r)) ?? (r.statut === "CONFIRME" || r.niveauPreuve === "PREUVE" ? (chequesNonRetrouves.get(r.encaissementId) ?? null) : null),
     id: r.id,
     groupe: r.groupe,
     encaissement: r.encaissement.reference,
