@@ -239,6 +239,18 @@ Conventions : `Decimal(14,2)` pour les montants, `Decimal(7,6)` pour les taux, `
 | `CptCheque` | id, encaissementId?, dateReception, numero, tireur, montant, dateRemiseBanque?, statut | idx (statut) |
 | `CptReleve` | id, importId, compteId, periode (mois), nbLignes, totalCredits, totalFrais? | uq (compteId, periode, empreinte) |
 
+#### Diagnostic GC-4f : chèques et espèces (avant le code, 2026-11-30)
+
+Ce que le schéma de GC-4a prévoyait réellement, vérifié dans `schema.prisma` et la migration `20261101180000` :
+
+- **Types de compte** : `CAISSE` existe, mais **aucun type « chèque »** (`CptTypeCompte` = Wave Business, Wave hors Business, banque, microfinance, agrégateur, caisse).
+- **Chèque** : table `CptCheque` (réception, numéro, tireur, montant, date de remise, statut), lien unique et facultatif vers un encaissement. La contrainte `CptCheque_encaissement_check` **interdisait** un encaissement tant que le chèque était « reçu » : l'encaissement n'était prévu qu'à la remise. La demande de GC-4f (l'encaissement existe dès la réception et suit le rattachement) **contredit cette contrainte** : elle est levée par la migration du lot.
+- Ni banque du tireur, ni pièce jointe, ni date ni motif d'impayé.
+- **Espèces** : aucune table ; un reçu de caisse devait être un encaissement d'un compte `CAISSE`. Aucun dépôt d'espèces n'était modélisé.
+- **Identité** (RG-04) : l'unicité (compte, référence) de `CptEncaissement` existe déjà.
+- **Relevé bancaire** : une remise y apparaît comme un **crédit** du compte de la banque. Sans traitement, il serait importé « à rattacher » et la même prime pourrait être comptée deux fois (le chèque, puis le crédit de la banque).
+- **Reconnaissance de GC-4c** : elle apparie un crédit d'un compte avec un **débit d'un autre compte** (même montant, 3 jours). Elle s'applique telle quelle à une remise si l'application écrit, à la remise, un **débit sur le compte de caisse** : aucun second mécanisme. Deux défauts à corriger : (1) la recherche des contreparties prenait **tout** crédit libre d'un autre compte, donc un reçu de caisse aurait pu être « consommé » par un débit bancaire de même montant, et une prime aurait disparu ; (2) l'ordre inverse (relevé importé **avant** la saisie de la remise) n'était pas traité.
+
 ### 5.6 Taxe
 
 | Table | Champs | Contraintes |
