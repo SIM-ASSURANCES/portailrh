@@ -78,17 +78,18 @@ async function main() {
   verifier("quatre contrats créés (POL-001, 003, 005, 007)", bilan.contratsCrees === 4, `${bilan.contratsCrees}`);
   verifier("trois lignes rejetées (produit inconnu, dates inversées, retrait sans contrat)", bilan.lignesRejetees === 3, `${bilan.lignesRejetees}`);
   verifier("un doublon exact de POL-001 reconnu comme inchangé", bilan.lignesInchangees === 1, `${bilan.lignesInchangees}`);
-  verifier("un renouvellement sur police connue laissé au lot des actes", bilan.actesATraiter === 1, `${bilan.actesATraiter}`);
-  verifier("quatre actes d'origine créés", bilan.actesCrees === 4, `${bilan.actesCrees}`);
-  verifier("treize échéances (12 + 1, la prime offerte et la fraction libre n'en ont pas)", bilan.echeancesCreees === 13, `${bilan.echeancesCreees}`);
+  verifier("le renouvellement sur police connue est appliqué (aucun acte laissé de côté)", bilan.actesNonAppliques === 0, `${bilan.actesNonAppliques}`);
+  verifier("cinq actes créés : quatre d'origine et le renouvellement", bilan.actesCrees === 5, `${bilan.actesCrees}`);
+  verifier("vingt-cinq échéances (12 + 1 à l'origine, 12 au renouvellement ; ni la prime offerte ni la fraction libre)", bilan.echeancesCreees === 25, `${bilan.echeancesCreees}`);
   verifier("trois clients créés (Awa Kone, Bamba Yao, client non renseigné)", bilan.clientsCrees === 3, `${bilan.clientsCrees}`);
 
   const contratsEnBase = await prisma.cptContrat.count({ where: { importId } });
   verifier("quatre contrats en base, tous rattachés à l'import", contratsEnBase === 4, `${contratsEnBase}`);
   const pol1 = await prisma.cptContrat.findUnique({ where: { numPolice: "POL-001" }, include: { echeances: { orderBy: { rang: "asc" } }, actes: true, partenaireApporteur: true, client: true } });
-  verifier("POL-001 : 12 échéances de 10 000", pol1?.echeances.length === 12 && pol1.echeances.every((e) => e.montantDu.toString() === "10000"), `${pol1?.echeances.length}`);
-  verifier("POL-001 : somme des échéances = prime TTC", pol1 !== null && pol1.echeances.reduce((a, e) => a + Number(e.montantDu), 0) === 120000);
-  verifier("POL-001 : un acte d'affaire nouvelle, apporteur et client rattachés", pol1?.actes.length === 1 && pol1.actes[0].type === "AFFAIRE_NOUVELLE" && pol1.partenaireApporteur?.nom === "Courtier A" && pol1.client.nom === "Awa Kone");
+  const origine = pol1?.echeances.filter((e) => e.periodeEffet === null) ?? [];
+  verifier("POL-001 : 12 échéances d'origine de 10 000", origine.length === 12 && origine.every((e) => e.montantDu.toString() === "10000"), `${origine.length}`);
+  verifier("POL-001 : somme des échéances d'origine = prime TTC du contrat", origine.reduce((a, e) => a + Number(e.montantDu), 0) === 120000);
+  verifier("POL-001 : affaire nouvelle puis renouvellement, apporteur et client rattachés", pol1?.actes.length === 2 && pol1.actes.some((a) => a.type === "AFFAIRE_NOUVELLE") && pol1.actes.some((a) => a.type === "RENOUVELLEMENT") && pol1.partenaireApporteur?.nom === "Courtier A" && pol1.client.nom === "Awa Kone");
   verifier("POL-001 : paiement déclaré enregistré (référence Wave)", pol1?.declarePaye === true && pol1.referencePaiementDeclaree === "T_ABCDEFGHIJ1" && pol1.modePaiementDeclare === "WAVE");
   const pol3 = await prisma.cptContrat.findUnique({ where: { numPolice: "POL-003" } });
   verifier("POL-003 : partenaire inconnu → contrat sans apporteur", pol3 !== null && pol3.partenaireApporteurId === null);
@@ -97,7 +98,7 @@ async function main() {
   verifier("aucune trace des polices rejetées", (await prisma.cptContrat.count({ where: { numPolice: { in: ["POL-002", "POL-004", "POL-006"] } } })) === 0);
 
   const types = new Set((await prisma.cptAnomalie.findMany({ where: { importId }, select: { type: true } })).map((a) => a.type));
-  for (const attendu of ["PRODUIT_INCONNU", "DATES_INCOHERENTES", "ACTE_SANS_CONTRAT", "PARTENAIRE_INCONNU", "LIGNE_EN_DOUBLE", "ACTE_A_TRAITER", "ECHEANCIER_NON_GENERE"]) {
+  for (const attendu of ["PRODUIT_INCONNU", "DATES_INCOHERENTES", "ACTE_SANS_CONTRAT", "PARTENAIRE_INCONNU", "LIGNE_EN_DOUBLE", "ECHEANCIER_NON_GENERE"]) {
     verifier(`anomalie « ${attendu} » enregistrée`, types.has(attendu));
   }
   const toutesAnomalies = await prisma.cptAnomalie.count({ where: { importId, statut: "A_TRAITER" } });

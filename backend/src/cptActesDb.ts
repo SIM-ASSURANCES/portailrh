@@ -1,0 +1,177 @@
+// Gestion Compta, lot GC-3d : écriture en base d'un acte sur un contrat existant. Toujours dans la transaction de l'import (qui tient
+// le verrou de la police et celui des échéances ouvertes du contrat). Les décisions viennent du moteur pur cptActes.ts.
+// Aucun import d'`enc*` ou de `treso*` (règle d'indépendance du module).
+
+import type { Prisma } from "./generated/prisma/client";
+import type { CptAuditEntree } from "./cptAudit";
+import { planifierActeCpt, type ContratActesCpt, type SaisieActeCpt, type SignalementActeCpt } from "./cptActes";
+import { enCentimesEcheancier, texteDepuisCentimes, type FractionnementCpt } from "./cptEcheancier";
+
+const ZERO = BigInt(0);
+const jour = (d: Date) => d.toISOString().slice(0, 10);
+const date = (t: string) => new Date(`${t}T00:00:00.000Z`);
+
+/** Decimal SIGNÉ → centimes (les montants d'un retrait sont négatifs). */
+export function centimesActeCpt(d: { toFixed(n: number): string }): bigint {
+  const t = d.toFixed(2);
+  const negatif = t.startsWith("-");
+  const c = enCentimesEcheancier(negatif ? t.slice(1) : t);
+  if (c === null) throw new Error(`Montant illisible en base : ${t}.`);
+  return negatif ? -c : c;
+}
+
+async function chargerContratActes(tx: Prisma.TransactionClient, contratId: string): Promise<ContratActesCpt> {
+  const c = await tx.cptContrat.findUniqueOrThrow({
+    where: { id: contratId },
+    select: {
+      statut: true,
+      fractionnement: true,
+      dateEffet: true,
+      dateEcheance: true,
+      actes: { select: { id: true, type: true, date: true, periodeFin: true, primeTtc: true }, orderBy: [{ date: "asc" }, { creeAt: "asc" }] },
+      echeances: {
+        orderBy: { rang: "asc" },
+        include: {
+          rattachements: { where: { statut: { in: ["PROPOSE", "CONFIRME"] } }, select: { encaissement: { select: { cheque: { select: { numero: true } } } } } },
+        },
+      },
+    },
+  });
+  return {
+    statut: c.statut,
+    fractionnement: c.fractionnement as FractionnementCpt,
+    dateEffet: jour(c.dateEffet),
+    dateEcheance: jour(c.dateEcheance),
+    actes: c.actes.map((a) => ({ id: a.id, type: a.type, date: jour(a.date), dateFin: a.periodeFin ? jour(a.periodeFin) : null, primeTtc: centimesActeCpt(a.primeTtc) })),
+    echeances: c.echeances.map((e) => ({
+      id: e.id,
+      rang: e.rang,
+      periodeEffet: e.periodeEffet ? jour(e.periodeEffet) : null,
+      periodeDebut: jour(e.periodeDebut),
+      periodeFin: jour(e.periodeFin),
+      datePrevue: jour(e.datePrevue),
+      etat: e.etat,
+      primeTtc: centimesActeCpt(e.primeTtc),
+      primeHt: centimesActeCpt(e.primeHt),
+      accessoires: centimesActeCpt(e.accessoires),
+      taxe: centimesActeCpt(e.taxe),
+      montantRegle: centimesActeCpt(e.montantRegle),
+      enAttente: e.rattachements.length > 0,
+      cheques: e.rattachements.flatMap((r) => (r.encaissement.cheque ? [r.encaissement.cheque.numero] : [])),
+    })),
+  };
+}
+
+export interface ParametresActeCpt {
+  contratId: string;
+  numPolice: string;
+  saisie: SaisieActeCpt;
+  importId: string;
+  userId: string;
+  ip?: string | null;
+}
+
+export type ResultatActeCpt =
+  | { ok: true; acteId: string; echeancesCreees: number; echeancesAbandonnees: number; signalements: SignalementActeCpt[]; audits: CptAuditEntree[] }
+  | { ok: false; message: string };
+
+/**
+ * Applique un acte : l'acte (ajout seul), les abandons datés par la DATE DE L'ACTE, les échéances ajoutées, le statut du contrat.
+ * Rien n'est écrit quand le moteur juge l'acte incohérent. Aucune ligne de taxe, de rattachement ou de rémunération n'est touchée.
+ */
+export async function appliquerActeCpt(tx: Prisma.TransactionClient, p: ParametresActeCpt): Promise<ResultatActeCpt> {
+  const contrat = await chargerContratActes(tx, p.contratId);
+  const resultat = planifierActeCpt(contrat, p.saisie);
+  if (!resultat.ok) return resultat;
+  const { plan } = resultat;
+  const s = p.saisie;
+
+  const acte = await tx.cptActe.create({
+    data: {
+      contratId: p.contratId,
+      type: s.type,
+      date: date(s.date),
+      periodeFin: date(s.dateFin),
+      primeNetteHt: texteDepuisCentimes(plan.acte.primeHt),
+      accessoiresHt: texteDepuisCentimes(plan.acte.accessoires),
+      taxe: texteDepuisCentimes(plan.acte.taxe),
+      primeTtc: texteDepuisCentimes(plan.acte.primeTtc),
+      acteOrigineId: plan.acte.acteOrigineId,
+      importId: p.importId,
+      creeParId: p.userId,
+    },
+    select: { id: true },
+  });
+
+  if (plan.abandons.length > 0) {
+    const maj = await tx.cptEcheance.updateMany({
+      where: { id: { in: plan.abandons }, etat: "OUVERTE", montantRegle: 0 },
+      data: { etat: "ANNULEE", abandonActeId: acte.id, abandonneeLe: date(s.date) },
+    });
+    // Les échéances sont verrouillées par l'import : un écart signale une écriture concurrente, l'import entier est annulé.
+    if (maj.count !== plan.abandons.length) throw new Error(`Police ${p.numPolice} : l'échéancier a changé pendant l'import, recommencez.`);
+  }
+  if (plan.creations.length > 0) {
+    await tx.cptEcheance.createMany({
+      data: plan.creations.map((e) => ({
+        contratId: p.contratId,
+        rang: e.rang,
+        periodeDebut: date(e.periodeDebut),
+        periodeFin: date(e.periodeFin),
+        datePrevue: date(e.datePrevue),
+        primeTtc: e.primeTtc,
+        primeHt: e.primeHt,
+        accessoires: e.accessoires,
+        taxe: e.taxe,
+        montantDu: e.montantDu,
+        periodeEffet: e.periodeEffet ? date(e.periodeEffet) : null,
+        acteId: acte.id,
+        remplaceEcheanceId: e.remplaceEcheanceId,
+      })),
+    });
+  }
+  if (plan.statutContrat) {
+    await tx.cptContrat.update({
+      where: { id: p.contratId },
+      data: { statut: plan.statutContrat, ...(plan.statutContrat === "RESILIE" ? { abandonneLe: date(s.date) } : {}) },
+    });
+  }
+
+  const audits: CptAuditEntree[] = [
+    {
+      entite: "CptActe",
+      entiteId: acte.id,
+      action: "creation",
+      apres: {
+        contratId: p.contratId,
+        numPolice: p.numPolice,
+        type: s.type,
+        date: s.date,
+        primeTtc: texteDepuisCentimes(plan.acte.primeTtc),
+        echeancesAbandonnees: plan.abandons,
+        echeancesAjoutees: plan.creations.map((e) => ({ rang: e.rang, datePrevue: e.datePrevue, montantDu: e.montantDu, remplace: e.remplaceEcheanceId })),
+        statutContrat: plan.statutContrat,
+        importId: p.importId,
+      },
+      mois: date(s.date),
+      userId: p.userId,
+      ip: p.ip,
+    },
+  ];
+
+  // Ristourne sur un contrat dont de la taxe est déjà déclarée : rien n'est réécrit et aucun crédit n'est créé (règle à décider).
+  const signalements = [...plan.signalements];
+  if (s.type === "RISTOURNE") {
+    const declaree = await tx.cptLigneTaxe.aggregate({ where: { contratId: p.contratId, declarationId: { not: null } }, _sum: { montant: true } });
+    const total = declaree._sum.montant ? centimesActeCpt(declaree._sum.montant) : ZERO;
+    const i = signalements.findIndex((x) => x.type === "RISTOURNE_A_RENDRE");
+    if (total !== ZERO && i >= 0) {
+      signalements[i] = {
+        type: "RISTOURNE_A_RENDRE",
+        message: `${signalements[i].message} Taxe déjà déclarée sur ce contrat : ${texteDepuisCentimes(total)} FCFA (taxe portée par la ristourne : ${texteDepuisCentimes(plan.acte.taxe)}). Les lignes déclarées ne changent pas et aucun crédit de taxe n'est créé automatiquement.`,
+      };
+    }
+  }
+
+  return { ok: true, acteId: acte.id, echeancesCreees: plan.creations.length, echeancesAbandonnees: plan.abandons.length, signalements, audits };
+}

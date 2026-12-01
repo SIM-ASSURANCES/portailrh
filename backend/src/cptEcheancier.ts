@@ -128,7 +128,7 @@ interface Periode {
  * précédent). La somme des parts est TOUJOURS égale au total : l'écart d'arrondi se retrouve réparti, la dernière part
  * absorbant le reliquat exact.
  */
-function repartir(total: bigint, poids: bigint[]): bigint[] {
+export function repartirCpt(total: bigint, poids: bigint[]): bigint[] {
   const ensemble = poids.reduce((a, p) => a + p, BigInt(0));
   const parts: bigint[] = [];
   let cumulPoids = BigInt(0);
@@ -208,12 +208,12 @@ export function construireEcheancier(entree: EntreeEcheancier): ResultatEcheanci
     const p = periodesPeriodiques(entree.fractionnement, entree.dateEffet, entree.dateEcheance);
     if (typeof p === "string") return { ok: false, erreur: p };
     periodes = p;
-    partsTtc = repartir(ttc, periodes.map(() => BigInt(1)));
+    partsTtc = repartirCpt(ttc, periodes.map(() => BigInt(1)));
   }
 
   // Accessoires et taxe : proportionnels au TTC de chaque échéance ; la part hors taxe est le reste (TTC − accessoires − taxe).
-  const partsAccessoires = repartir(accessoires, partsTtc);
-  const partsTaxe = repartir(taxe, partsTtc);
+  const partsAccessoires = repartirCpt(accessoires, partsTtc);
+  const partsTaxe = repartirCpt(taxe, partsTtc);
   const echeances: EcheanceCalculee[] = [];
   for (let i = 0; i < periodes.length; i++) {
     const ht = partsTtc[i] - partsAccessoires[i] - partsTaxe[i];
