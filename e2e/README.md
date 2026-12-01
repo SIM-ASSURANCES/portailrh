@@ -56,6 +56,8 @@ Gestion Compta : `COMPTA_PG_PORT` (script de schéma) et `E2E_PG_PORT` + `E2E_DA
 `compta-gc4f.mjs` (GC-4f : chèques et espèces, remise reconnue sur le relevé, impayé, rejeux sans permission, 390 px) se lance sur une base neuve, serveur ordinaire ;
 `compta-gc4f-caisse.ts` (même lot, en base) est l'étape 23 de `compta-gc1a-schema.sh`.
 
+`compta-gc5g.mjs` (GC-5g : suggestions de rattachement sans référence, T13, garde des chèques C-67, rejeux réseau, choix simultanés, mesure sur 12 000 échéances, 390 px) se lance sur une base neuve, serveur ordinaire.
+
 `compta-gc1e.mjs` et `compta-gc6b.mjs` se lancent sur une base démarrée avec `PLANIFICATEUR_ACTIF=false`. `conges-recette.mjs` ne passe que du
 lundi au vendredi : son scénario 11 saisit un congé daté du jour, refusé un week-end (règle R4).
 

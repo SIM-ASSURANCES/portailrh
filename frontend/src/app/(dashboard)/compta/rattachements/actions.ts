@@ -12,7 +12,10 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 
+import { dateIsoAfficheeCpt, montantCentimesCpt } from "@/components/compta/libellesRemuneration";
 import {
+  chargerSuggestionsRattachementCpt,
+  choisirSuggestionRattachementCpt,
   classerPasUnePrimeCpt,
   classerRemboursementTropVerseCpt,
   confirmerRattachementsCpt,
@@ -168,6 +171,70 @@ export async function identifierManuellementCptAction(saisie: SaisieIdentificati
   if (!r.ok) return { status: "error", message: r.message };
   rafraichir();
   return { status: "success", message: `Encaissement identifié sur la police ${contrat.numPolice} (échéance ${echeance.rang}) : en attente de validation du RFCRH.` };
+}
+
+/** Suggestion telle qu'elle s'affiche : les montants sont déjà mis en forme. */
+export interface SuggestionAfficheeCpt {
+  echeanceId: string;
+  police: string;
+  client: string;
+  rang: number;
+  datePrevue: string;
+  montant: string;
+  reste: string;
+  memeNom: boolean;
+}
+
+export type ResultatSuggestionsCpt =
+  | { status: "success"; total: number; suggestions: SuggestionAfficheeCpt[]; ecartees: string[] }
+  | { status: "error"; message: string };
+
+/** L'aide au rattachement est un outil de l'identification manuelle : elle en exige les deux mêmes permissions. */
+async function exigerIdentification(): Promise<SessionCpt | null> {
+  const session = await getSession();
+  if (!session || !hasPermission(session, "cpt.identifier_encaissement") || !hasPermission(session, "cpt.confirmer_rattachement")) return null;
+  return session;
+}
+
+/** Aide au rattachement sans référence (lot GC-5g, T13). Lecture seule : rien n'est écrit. */
+export async function suggestionsRattachementCptAction(encaissementId: string): Promise<ResultatSuggestionsCpt> {
+  if (!(await exigerIdentification())) return { status: "error", message: "Action non autorisée." };
+  if (typeof encaissementId !== "string") return { status: "error", message: "Demande invalide." };
+  const r = await chargerSuggestionsRattachementCpt(prisma, encaissementId);
+  if (!r.ok) return { status: "error", message: r.message };
+  return {
+    status: "success",
+    total: r.total,
+    ecartees: r.ecartees,
+    suggestions: r.suggestions.map((s) => ({
+      echeanceId: s.echeanceId,
+      police: s.numPolice,
+      client: s.clientNom,
+      rang: s.rang,
+      datePrevue: dateIsoAfficheeCpt(s.datePrevue),
+      montant: `${montantCentimesCpt(s.montantDu)} FCFA`,
+      reste: `${montantCentimesCpt(s.reste)} FCFA`,
+      memeNom: s.memeNom,
+    })),
+  };
+}
+
+/**
+ * Retient une suggestion : crée une PROPOSITION d'identification manuelle, qui attend la confirmation du commercial avec le reçu puis la
+ * validation du RFCRH (RG-02). Le serveur recalcule montant et justification : le navigateur ne transmet que les deux identifiants.
+ */
+export async function choisirSuggestionRattachementCptAction(encaissementId: string, echeanceId: string): Promise<ResultatRattachementCpt> {
+  const session = await exigerIdentification();
+  if (!session) return NON_AUTORISE;
+  if (typeof encaissementId !== "string" || typeof echeanceId !== "string") return { status: "error", message: "Demande invalide." };
+  const ip = getTrustedClientIp(await headers());
+  const r = await prisma.$transaction((tx) => choisirSuggestionRattachementCpt(tx, { userId: session.user.id, ip, encaissementId, echeanceId }), {
+    timeout: DELAI_TRANSACTION_MS,
+    maxWait: 10_000,
+  });
+  if (!r.ok) return { status: "error", message: r.message };
+  rafraichir();
+  return { status: "success", message: `Proposition créée sur la police ${r.numPolice} (échéance ${r.rang}) : à confirmer avec le reçu, puis à valider par le RFCRH.` };
 }
 
 /**

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button, Input, Select } from "@/components/ui";
 
 import { classerPasUnePrimeCptAction, identifierManuellementCptAction } from "./actions";
+import { SuggestionsRattachement } from "./SuggestionsRattachement";
 
 export interface EncaissementSansPropositionCpt {
   id: string;
@@ -20,7 +21,7 @@ export interface EncaissementSansPropositionCpt {
   resteBrut: string;
 }
 
-type Mode = "identifier" | "pasUnePrime";
+type Mode = "suggestions" | "identifier" | "pasUnePrime";
 
 /** Créance trop-versé encore à récupérer (C-42), proposée au classement « pas une prime » à qui voit la rémunération. */
 export interface CreanceARembourserCpt {
@@ -29,8 +30,8 @@ export interface CreanceARembourserCpt {
 }
 
 /**
- * Encaissements qui attendent encore un contrat (lot GC-5d) : identification manuelle (commercial) ou classement « pas une prime » avec
- * motif écrit (RFCRH). Chaque formulaire n'apparaît que pour le profil qui peut agir ; l'action serveur revérifie le droit.
+ * Encaissements qui attendent encore un contrat (lot GC-5d) : suggestions (lot GC-5g) ou identification manuelle (commercial), classement
+ * « pas une prime » avec motif écrit (RFCRH). Chaque formulaire n'apparaît que pour le profil qui peut agir ; l'action serveur revérifie le droit.
  */
 export function EncaissementsSansProposition({
   rows,
@@ -55,7 +56,7 @@ export function EncaissementsSansProposition({
     setOuvert(ouvert?.id === row.id && ouvert.mode === mode ? null : { id: row.id, mode });
   }
 
-  function envoyer(row: EncaissementSansPropositionCpt, mode: Mode) {
+  function envoyer(row: EncaissementSansPropositionCpt, mode: Exclude<Mode, "suggestions">) {
     setErreur(null);
     startTransition(async () => {
       const r =
@@ -100,7 +101,12 @@ export function EncaissementsSansProposition({
                 {r.telephone ? ` · ${r.telephone}` : ""}
               </div>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              {peutIdentifier && (
+                <Button type="button" variant="secondary" onClick={() => ouvrir(r, "suggestions")} aria-expanded={ouvert?.id === r.id && ouvert.mode === "suggestions"} data-suggestions-ouvrir>
+                  Suggestions
+                </Button>
+              )}
               {peutIdentifier && (
                 <Button type="button" variant="secondary" onClick={() => ouvrir(r, "identifier")} data-identifier-ouvrir>
                   Identifier
@@ -113,6 +119,10 @@ export function EncaissementsSansProposition({
               )}
             </div>
           </div>
+
+          {ouvert?.id === r.id && ouvert.mode === "suggestions" && (
+            <SuggestionsRattachement encaissementId={r.id} onChoisie={() => setOuvert(null)} onIdentifier={() => ouvrir(r, "identifier")} />
+          )}
 
           {ouvert?.id === r.id && ouvert.mode === "identifier" && (
             <div className="mt-3 grid gap-3 sm:grid-cols-2" data-identifier-formulaire>

@@ -35,6 +35,9 @@
 |---|---|---|
 | **Q11** | Quand un client paie **plus** que l'échéance la plus ancienne, que fait-on par défaut de l'excédent : l'affecter à l'échéance suivante, ou le laisser « à rattacher » en attendant la décision du RFCRH ? *Notre proposition : l'application propose l'échéance suivante, et ce qui reste attend.* | Rattachement |
 | **Q16** | Les seuils du rapprochement automatique (même montant à 1 FCFA près ; entre 3 jours avant et 5 jours après ; ±2 % sur ±45 jours ; 12 premiers caractères de la référence) sont-ils **fixes** ou le RFCRH doit-il pouvoir les **modifier** ? *Notre proposition : modifiables par le RFCRH, avec une trace.* | Rattachement |
+| **Q40** | **Réponse provisoire (2026-11-30, C-70)** : une suggestion retenue crée une proposition que le commercial confirme ensuite avec le reçu (deux gestes). Faut-il plutôt demander le reçu au moment du choix et confirmer dans le même geste, comme pour l'identification saisie à la main ? Et faut-il que le commercial puisse **retirer** une suggestion retenue par erreur (aujourd'hui, seul le RFCRH peut la rejeter) ? | Rattachement |
+| **Q41** | **Réponse provisoire (2026-11-30, C-71)** : les suggestions ne portent que sur les contrats **en cours**. Faut-il proposer aussi un contrat **échu** (ou résilié) qui garde une échéance impayée, pour un paiement en retard ? | Rattachement |
+| **Q42** | **Réponse provisoire (2026-11-30, C-71)** : une suggestion correspond au reste dû d'**une** échéance parmi les 3 plus anciennes ouvertes. Le cahier parle aussi de « solde ou fraction de prime » : faut-il proposer un contrat dont le **solde total** (plusieurs échéances) égale le montant ? Et une suggestion déjà rejetée par le RFCRH doit-elle rester proposée ? | Rattachement |
 
 ### Contrôle hebdomadaire
 

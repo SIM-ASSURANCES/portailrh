@@ -20,10 +20,14 @@ import { cleRattachementCpt, refusLignesCouvertesCpt, refusValidationChequesCpt 
 import { enCentimesEcheancier, texteDepuisCentimes } from "./cptEcheancier";
 import { appliquerTaxeRattachementsCpt } from "./cptTaxeDb";
 import {
+  aideRattachementCpt,
   controlerConfirmationCpt,
+  justificationSuggestionCpt,
+  PARAMETRES_RAPPROCHEMENT_DEFAUT_CPT,
   proposerRattachementsCpt,
   refusSommesValidationCpt,
   resteARattacherCpt,
+  SUGGESTIONS_AFFICHEES_MAX_CPT,
   transitionRattachementCpt,
   type EcheanceCandidateCpt,
   type EncaissementARapprocher,
@@ -81,6 +85,9 @@ interface LigneCandidate {
   reste: bigint;
 }
 
+/** « Échéances en cours » d'un contrat : ses N plus anciennes échéances ouvertes (moteur et aide au rattachement). */
+export const ECHEANCES_EN_COURS_PAR_CONTRAT_CPT = 3;
+
 /**
  * Échéances que le moteur peut proposer : les trois plus anciennes échéances OUVERTES (reste > 0) de chaque contrat en cours. Une seule
  * requête, sans aller-retour par contrat ; le reste est calculé par la base (montant dû − déjà rattaché VALIDE, tenu à jour à la validation).
@@ -98,7 +105,7 @@ export async function chargerCandidatsCpt(db: CptRattachementDb): Promise<Echean
     ) e
     JOIN "CptContrat" c ON c."id" = e."contratId" AND c."statut" = 'EN_COURS'
     JOIN "CptClient" cl ON cl."id" = c."clientId"
-    WHERE e.rn <= 3 AND e."montantDu" > e."montantRegle"`;
+    WHERE e.rn <= ${ECHEANCES_EN_COURS_PAR_CONTRAT_CPT} AND e."montantDu" > e."montantRegle"`;
   return lignes.map((l) => ({ ...l, reste: BigInt(l.reste) }));
 }
 
@@ -616,4 +623,145 @@ export async function classerPasUnePrimeCpt(
     ip: p.ip,
   });
   return { ok: true };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Aide au rattachement sans référence (lot GC-5g, T13) : suggestions, puis choix d'une suggestion
+// ---------------------------------------------------------------------------------------------------------------------
+
+export const MESSAGE_PLUS_SANS_PROPOSITION_CPT = "Cet encaissement a déjà une proposition de rattachement : actualisez la page.";
+export const MESSAGE_SUGGESTION_PERIMEE_CPT = "Cette échéance ne fait plus partie des suggestions pour cet encaissement : actualisez la page.";
+
+export interface SuggestionRattachementCpt {
+  echeanceId: string;
+  contratId: string;
+  numPolice: string;
+  clientNom: string;
+  rang: number;
+  datePrevue: string;
+  /** Centimes. */
+  montantDu: bigint;
+  reste: bigint;
+  memeNom: boolean;
+}
+
+type EncaissementAide = { montant: bigint; payeur: string | null };
+
+/** L'aide ne vaut que pour un encaissement qui attend un contrat et n'a AUCUNE proposition vivante. */
+async function lireEncaissementSansProposition(db: CptRattachementDb, id: string): Promise<({ ok: true } & EncaissementAide) | { ok: false; message: string }> {
+  const enc = await db.cptEncaissement.findUnique({
+    where: { id },
+    select: { typeFlux: true, statut: true, resteARattacher: true, payeur: true, _count: { select: { rattachements: { where: { statut: { in: ["PROPOSE", "CONFIRME"] } } } } } },
+  });
+  if (!enc) return { ok: false, message: "Encaissement introuvable." };
+  const reste = centimes(enc.resteARattacher);
+  if (enc.typeFlux !== "ENCAISSEMENT" || enc.statut !== "A_RATTACHER" || reste <= ZERO) return { ok: false, message: "Cet encaissement n'attend plus de rattachement." };
+  if (enc._count.rattachements > 0) return { ok: false, message: MESSAGE_PLUS_SANS_PROPOSITION_CPT };
+  return { ok: true, montant: reste, payeur: enc.payeur };
+}
+
+/**
+ * Toutes les suggestions d'un encaissement, les « même nom » d'abord, et les raisons des échéances écartées par la garde des chèques. La base ne renvoie que les échéances EN COURS dont le reste est égal
+ * au montant à la tolérance près (jamais l'historique ni tout le portefeuille) ; une seule par contrat, la plus ancienne qui correspond ;
+ * le classement est celui du moteur pur (`aideRattachementCpt`). Un couple déjà rattaché (vivant ou validé) n'est pas reproposé.
+ * C-67 (GC-4f) : une ligne de banque qui peut être le crédit d'un chèque non retrouvé n'est jamais suggérée sur l'échéance que ce chèque
+ * couvre ; l'échéance en cours suivante du même contrat peut l'être.
+ */
+async function calculerSuggestions(
+  db: CptRattachementDb,
+  encaissementId: string,
+  enc: EncaissementAide,
+): Promise<{ suggestions: SuggestionRattachementCpt[]; ecartees: string[] }> {
+  const tolerance = PARAMETRES_RAPPROCHEMENT_DEFAUT_CPT.toleranceMontant;
+  const mini = texteDepuisCentimes(enc.montant > tolerance ? enc.montant - tolerance : ZERO);
+  const maxi = texteDepuisCentimes(enc.montant + tolerance);
+  const lignes = await db.$queryRaw<(LigneCandidate & { montantDu: bigint })[]>`
+    SELECT e."id" AS "echeanceId", e."contratId", c."numPolice", e."rang", cl."nom" AS "clientNom",
+           c."partenaireApporteurId" AS "partenaireId", c."referencePaiementDeclaree" AS "referenceDeclaree",
+           to_char(c."datePaiementDeclaree", 'YYYY-MM-DD') AS "datePaiementDeclaree",
+           to_char(e."datePrevue", 'YYYY-MM-DD') AS "datePrevue",
+           (e."montantDu" * 100)::bigint AS "montantDu",
+           ((e."montantDu" - e."montantRegle") * 100)::bigint AS "reste"
+    FROM "CptEcheance" e
+    JOIN "CptContrat" c ON c."id" = e."contratId" AND c."statut" = 'EN_COURS'
+    JOIN "CptClient" cl ON cl."id" = c."clientId"
+    WHERE e."etat" = 'OUVERTE' AND e."montantDu" > e."montantRegle"
+      AND e."montantDu" - e."montantRegle" BETWEEN ${mini}::numeric AND ${maxi}::numeric
+      AND (SELECT count(*) FROM "CptEcheance" a WHERE a."contratId" = e."contratId" AND a."etat" = 'OUVERTE' AND a."rang" < e."rang") < ${ECHEANCES_EN_COURS_PAR_CONTRAT_CPT}
+      AND NOT EXISTS (SELECT 1 FROM "CptRattachement" r
+                      WHERE r."echeanceId" = e."id" AND r."encaissementId" = ${encaissementId} AND r."statut" IN ('PROPOSE', 'CONFIRME', 'VALIDE'))
+    ORDER BY e."contratId", e."rang"`;
+  const couvertes = await refusLignesCouvertesCpt(db, lignes.map((l) => ({ encaissementId, echeanceId: l.echeanceId })));
+  // Lignes triées par contrat puis rang : la première restante de chaque contrat est la plus ancienne qui correspond.
+  const parContrat = new Map<string, (typeof lignes)[number]>();
+  for (const l of lignes) {
+    if (!couvertes.has(cleRattachementCpt({ encaissementId, echeanceId: l.echeanceId })) && !parContrat.has(l.contratId)) parContrat.set(l.contratId, l);
+  }
+  const candidates = [...parContrat.values()].map((l) => ({ ...l, reste: BigInt(l.reste), montantDu: BigInt(l.montantDu) }));
+  const parEcheance = new Map(candidates.map((c) => [c.echeanceId, c]));
+  const suggestions = aideRattachementCpt(enc.montant, enc.payeur, candidates).map((s) => {
+    const c = parEcheance.get(s.echeanceId)!;
+    return { ...s, rang: c.rang, datePrevue: c.datePrevue, montantDu: c.montantDu };
+  });
+  return { suggestions, ecartees: [...new Set(couvertes.values())] };
+}
+
+/** Lecture seule : les premières suggestions et le nombre total de contrats qui correspondent. */
+export async function chargerSuggestionsRattachementCpt(
+  db: CptRattachementDb,
+  encaissementId: string,
+): Promise<{ ok: true; total: number; suggestions: SuggestionRattachementCpt[]; ecartees: string[] } | { ok: false; message: string }> {
+  const enc = await lireEncaissementSansProposition(db, encaissementId);
+  if (!enc.ok) return enc;
+  const { suggestions, ecartees } = await calculerSuggestions(db, encaissementId, enc);
+  return { ok: true, total: suggestions.length, suggestions: suggestions.slice(0, SUGGESTIONS_AFFICHEES_MAX_CPT), ecartees };
+}
+
+/**
+ * Choisir une suggestion crée une PROPOSITION d'identification manuelle (méthode `MANUELLE`, niveau « à confirmer », état PROPOSE) : elle
+ * attend la confirmation du commercial avec le reçu puis la validation du RFCRH (RG-02 : rien n'est jamais validé ici). Le navigateur ne
+ * transmet que deux identifiants : montant, justification et droit d'être proposée sont recalculés ici, sous les verrous. Le verrou du
+ * rapprochement (le même que le moteur) puis les verrous de ligne : deux choix simultanés, ou un choix pendant un rapprochement, ne créent
+ * qu'une proposition.
+ */
+export async function choisirSuggestionRattachementCpt(
+  db: CptRattachementDb,
+  p: ParametresActionCpt & { encaissementId: string; echeanceId: string },
+): Promise<{ ok: true; id: string; numPolice: string; rang: number } | { ok: false; message: string }> {
+  await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('cpt:rapprochement'))`;
+  await verrouiller(db, [p.encaissementId], [p.echeanceId]);
+  const enc = await lireEncaissementSansProposition(db, p.encaissementId);
+  if (!enc.ok) return enc;
+  // La même garde que l'identification manuelle (C-67), avec la même raison, relue sous les verrous.
+  const couverte = [...(await refusLignesCouvertesCpt(db, [{ encaissementId: p.encaissementId, echeanceId: p.echeanceId }])).values()][0];
+  if (couverte) return { ok: false, message: couverte };
+  // Relecture sous verrou : échéance toujours ouverte, reste dû toujours égal au montant, couple libre.
+  const choisie = (await calculerSuggestions(db, p.encaissementId, enc)).suggestions.find((s) => s.echeanceId === p.echeanceId);
+  if (!choisie) return { ok: false, message: MESSAGE_SUGGESTION_PERIMEE_CPT };
+
+  const montant = enc.montant < choisie.reste ? enc.montant : choisie.reste;
+  const justification = justificationSuggestionCpt({ ...choisie, montantEncaissement: enc.montant, payeur: enc.payeur });
+  const cree = await db.cptRattachement.create({
+    data: {
+      encaissementId: p.encaissementId,
+      echeanceId: p.echeanceId,
+      montant: texteDepuisCentimes(montant),
+      methode: "MANUELLE",
+      niveauPreuve: "A_CONFIRMER",
+      statut: "PROPOSE",
+      justification,
+      proposeParId: p.userId,
+    },
+    select: { id: true },
+  });
+  await ecrireAudit(db, {
+    entite: "CptRattachement",
+    entiteId: cree.id,
+    action: "identification_manuelle",
+    apres: { statut: "PROPOSE", montant: texteDepuisCentimes(montant), suggestion: true },
+    motif: justification,
+    userId: p.userId,
+    ip: p.ip,
+  });
+  return { ok: true, id: cree.id, numPolice: choisie.numPolice, rang: choisie.rang };
 }

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   aideRattachementCpt,
   controlerConfirmationCpt,
+  justificationSuggestionCpt,
   memeNomCpt,
   normaliserReferenceRapprochementCpt,
   proposerRattachementsCpt,
@@ -196,5 +197,53 @@ describe("sommes à la validation et reste à rattacher", () => {
   it("T1 : 4 500 payés = 2 500 rattachés + 2 000 « pas une prime » → soldé", () => {
     expect(resteARattacherCpt(fcfa(4500), fcfa(2500), fcfa(2000))).toEqual({ reste: BigInt(0), statut: "SOLDE" });
     expect(resteARattacherCpt(fcfa(4500), fcfa(2500), BigInt(0))).toEqual({ reste: fcfa(2000), statut: "A_RATTACHER" });
+  });
+});
+
+describe("aide au rattachement sans référence (lot GC-5g, T13)", () => {
+  // Contrat groupe de 250 000 ayant reçu 100 000 : il reste 150 000 sur son échéance.
+  const groupe = ech("g", { numPolice: "POL-GRP", clientNom: "Groupe Santé SA", reste: fcfa(150000) });
+  // Un autre contrat au même montant, dont le numéro de police passe AVANT dans l'ordre alphabétique.
+  const homonymeMontant = ech("z", { numPolice: "POL-AAA", clientNom: "Traoré Issa", reste: fcfa(150000) });
+
+  it("T13 : le contrat au nom du payeur est proposé en premier, avant un contrat de même montant", () => {
+    const r = aideRattachementCpt(fcfa(150000), "GROUPE SANTE", [homonymeMontant, groupe]);
+    expect(r.map((s) => [s.numPolice, s.memeNom, s.reste])).toEqual([
+      ["POL-GRP", true, fcfa(150000)],
+      ["POL-AAA", false, fcfa(150000)],
+    ]);
+  });
+
+  it("sans nom reconnu, les contrats sortent dans l'ordre des numéros de police, sans « même nom »", () => {
+    const r = aideRattachementCpt(fcfa(150000), null, [groupe, homonymeMontant]);
+    expect(r.map((s) => [s.numPolice, s.memeNom])).toEqual([
+      ["POL-AAA", false],
+      ["POL-GRP", false],
+    ]);
+  });
+
+  it("ne propose pas un montant hors tolérance (1 FCFA accepté, 1,01 et 2 FCFA refusés)", () => {
+    const avec = (reste: bigint) => aideRattachementCpt(fcfa(150000), "Groupe Santé", [{ ...groupe, reste }]).length;
+    expect(avec(fcfa(150001))).toBe(1);
+    expect(avec(fcfa(149999))).toBe(1);
+    expect(avec(fcfa(150001) + BigInt(1))).toBe(0);
+    expect(avec(fcfa(149998))).toBe(0);
+    // Le montant total du contrat (250 000) ne compte pas : seul le reste dû d'une échéance compte.
+    expect(avec(fcfa(250000))).toBe(0);
+  });
+
+  it("ne propose pas une échéance soldée, même pour un montant dans la tolérance de zéro", () => {
+    expect(aideRattachementCpt(fcfa(150000), "Groupe Santé", [{ ...groupe, reste: BigInt(0) }])).toEqual([]);
+    expect(aideRattachementCpt(fcfa(1), "Groupe Santé", [{ ...groupe, reste: BigInt(0) }])).toEqual([]);
+  });
+
+  it("la justification cite la suggestion retenue, et dit si le nom correspond", () => {
+    const base = { numPolice: "POL-GRP", clientNom: "Groupe Santé SA", rang: 1, reste: fcfa(150000), montantEncaissement: fcfa(150000) };
+    expect(justificationSuggestionCpt({ ...base, payeur: "GROUPE SANTE", memeNom: true })).toBe(
+      "Suggestion retenue : échéance 1 de la police POL-GRP, reste dû 150 000 FCFA pour 150 000 FCFA à rattacher. Le payeur « GROUPE SANTE » porte le même nom que le client « Groupe Santé SA ».",
+    );
+    expect(justificationSuggestionCpt({ ...base, payeur: null, memeNom: false, reste: fcfa(150000) + BigInt(50) })).toContain(
+      "reste dû 150 000,50 FCFA pour 150 000 FCFA à rattacher. Client « Groupe Santé SA » (nom différent de celui du payeur, ou payeur inconnu).",
+    );
   });
 });

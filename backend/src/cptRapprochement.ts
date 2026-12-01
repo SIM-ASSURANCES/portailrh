@@ -527,6 +527,30 @@ export function aideRattachementCpt(
     .sort((a, b) => Number(b.memeNom) - Number(a.memeNom) || a.numPolice.localeCompare(b.numPolice));
 }
 
+/** Nombre de suggestions montrées à l'écran (les « même nom » d'abord) ; le total des contrats correspondants est toujours annoncé. */
+export const SUGGESTIONS_AFFICHEES_MAX_CPT = 10;
+
+/** Centimes → « 150 000 » ou « 150 000,50 » (espaces ordinaires : le texte est enregistré en base et relu tel quel). */
+function montantLisible(centimes: bigint): string {
+  const entier = String(centimes / CENT).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  const decimales = centimes % CENT;
+  return decimales === BigInt(0) ? entier : `${entier},${String(decimales).padStart(2, "0")}`;
+}
+
+/** Justification enregistrée quand une suggestion est retenue (lot GC-5g) : elle cite la suggestion, telle qu'elle était au moment du choix. */
+export function justificationSuggestionCpt(s: {
+  numPolice: string;
+  clientNom: string;
+  rang: number;
+  reste: bigint;
+  montantEncaissement: bigint;
+  payeur: string | null;
+  memeNom: boolean;
+}): string {
+  const nom = s.memeNom ? ` Le payeur « ${s.payeur} » porte le même nom que le client « ${s.clientNom} ».` : ` Client « ${s.clientNom} » (nom différent de celui du payeur, ou payeur inconnu).`;
+  return `Suggestion retenue : échéance ${s.rang} de la police ${s.numPolice}, reste dû ${montantLisible(s.reste)} FCFA pour ${montantLisible(s.montantEncaissement)} FCFA à rattacher.${nom}`;
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Cycle de vie d'un rattachement (deux étapes, conception §6.2)
 // ---------------------------------------------------------------------------------------------------------------------

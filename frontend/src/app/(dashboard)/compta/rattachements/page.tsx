@@ -111,7 +111,7 @@ export default async function RattachementsPage() {
 
       <section className="space-y-3" data-rattachements-a-confirmer>
         <h2 className="text-base font-bold text-foreground">À confirmer par le commercial (étape 1)</h2>
-        <p className="text-sm text-muted-foreground">Déductions et propositions probables : confirmez avec la référence du reçu.</p>
+        <p className="text-sm text-muted-foreground">Déductions, propositions probables et suggestions retenues : confirmez avec la référence du reçu.</p>
         <TableRattachements mode="confirmer" rows={aConfirmer.map(enLigne)} peutAgir={peutConfirmer} />
         {nbAConfirmer > LIGNES_MAX && <p className="text-xs text-muted-foreground">Les {LIGNES_MAX} plus anciennes sont affichées.</p>}
       </section>
@@ -125,7 +125,9 @@ export default async function RattachementsPage() {
 
       <section className="space-y-3" data-rattachements-sans-proposition>
         <h2 className="text-base font-bold text-foreground">Encaissements sans proposition</h2>
-        <p className="text-sm text-muted-foreground">Aucune méthode n&apos;a trouvé de contrat : identifiez-les à la main, ou classez-les « pas une prime » avec un motif.</p>
+        <p className="text-sm text-muted-foreground">
+          Aucune proposition en cours : demandez des suggestions, identifiez-les à la main, ou classez-les « pas une prime » avec un motif.
+        </p>
         <EncaissementsSansProposition
           peutIdentifier={peutIdentifier}
           peutClasser={peutClasser}
