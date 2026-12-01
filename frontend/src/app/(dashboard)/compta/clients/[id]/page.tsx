@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { HistoriqueActes } from "@/components/compta/HistoriqueActes";
 import { LIBELLE_TYPE_COMPTE_CPT } from "@/components/compta/libellesEncaissements";
 import { LIBELLE_FRACTIONNEMENT_CPT, LIBELLE_STATUT_RATTACHEMENT_CPT, VARIANTE_ETAT_ECHEANCE_CPT } from "@/components/compta/libellesCreances";
 import { formaterDateCpt, formaterMontantCpt, LIBELLE_STATUT_CONTRAT_CPT } from "@/components/compta/libellesProduction";
@@ -172,6 +173,8 @@ export default async function FicheClientPage({ params }: { params: Promise<{ id
                 </tbody>
               </table>
             </div>
+            <h4 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Actes et périodes</h4>
+            <HistoriqueActes historique={c.historique} />
           </div>
         ))}
       </section>

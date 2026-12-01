@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Fragment } from "react";
 
+import { HistoriqueActes } from "@/components/compta/HistoriqueActes";
 import {
   formaterDateCpt,
   formaterDateHeureCpt,
@@ -10,7 +12,7 @@ import {
 } from "@/components/compta/libellesProduction";
 import { Button, Input, PageHeader, StatCard } from "@/components/ui";
 import { getSession, hasPermission } from "@/lib/auth";
-import { prisma, rechercherCpt } from "backend";
+import { jourTexteCpt, prisma, rechercherCpt, vueHistoriqueActesCpt } from "backend";
 
 import { AnomaliesProduction } from "./AnomaliesProduction";
 import { ImportProductionCptForm } from "./ImportProductionCptForm";
@@ -53,7 +55,13 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
       where: filtreContrats,
       orderBy: [{ creeAt: "desc" }, { numPolice: "asc" }],
       take: LIGNES_CONTRATS,
-      include: { client: { select: { id: true, nom: true } }, produit: { select: { code: true } }, partenaireApporteur: { select: { nom: true } } },
+      include: {
+        client: { select: { id: true, nom: true } },
+        produit: { select: { code: true } },
+        partenaireApporteur: { select: { nom: true } },
+        actes: { orderBy: [{ date: "asc" }, { creeAt: "asc" }] },
+        echeances: { select: { periodeEffet: true, etat: true, montantDu: true, montantRegle: true } },
+      },
     }),
     prisma.cptImport.findMany({
       where: { type: "PRODUCTION" },
@@ -63,6 +71,8 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
     }),
     prisma.cptAnomalie.findMany({ where: { statut: "A_TRAITER", import: { type: "PRODUCTION" } }, orderBy: { creeAt: "desc" }, take: LIGNES_ANOMALIES }),
   ]);
+
+  const aujourdhui = jourTexteCpt(new Date());
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-10">
@@ -115,8 +125,11 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
                 </tr>
               </thead>
               <tbody>
-                {contrats.map((c) => (
-                  <tr key={c.id} className="border-b border-border last:border-0" data-contrat-police={c.numPolice}>
+                {contrats.map((c) => {
+                  const historique = vueHistoriqueActesCpt(c, aujourdhui);
+                  return (
+                  <Fragment key={c.id}>
+                  <tr data-contrat-police={c.numPolice}>
                     <td className="whitespace-nowrap px-3 py-2 font-semibold text-foreground">{c.numPolice}</td>
                     <td className="px-3 py-2">
                       <Link href={`/compta/clients/${c.client.id}`} className="font-semibold text-primary hover:underline" data-lien-fiche-client>
@@ -131,7 +144,21 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
                     <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums">{formaterMontantCpt(c.primeTtc)}</td>
                     <td className="px-3 py-2">{LIBELLE_STATUT_CONTRAT_CPT[c.statut] ?? c.statut}</td>
                   </tr>
-                ))}
+                  <tr className="border-b border-border last:border-0">
+                    <td colSpan={7} className="px-3 pb-2">
+                      <details data-actes-contrat={c.numPolice}>
+                        <summary className="cursor-pointer text-xs font-semibold text-primary">
+                          Actes et périodes ({historique.nbActes} acte{historique.nbActes > 1 ? "s" : ""}, {historique.periodes.length} période{historique.periodes.length > 1 ? "s" : ""})
+                        </summary>
+                        <div className="mt-2 max-w-[calc(100vw-4rem)]">
+                          <HistoriqueActes historique={historique} />
+                        </div>
+                      </details>
+                    </td>
+                  </tr>
+                  </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>
