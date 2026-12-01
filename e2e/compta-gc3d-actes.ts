@@ -256,6 +256,34 @@ async function main() {
   verifier("SQL direct : valider sur une échéance abandonnée est refusé par la base", await sqlRefuse(`UPDATE "CptRattachement" SET "statut" = 'VALIDE', "valideParId" = '${rfcrh.id}', "valideAt" = now() WHERE "id" = '${enAttente[0]}'`, "CPT_ECHEANCE_ABANDONNEE"));
   verifier("SQL direct : abandonner par un acte une échéance qui a un encaissement est refusé", await sqlRefuse(`UPDATE "CptEcheance" SET "etat" = 'ANNULEE', "abandonActeId" = '${retrait.id}' WHERE "id" = '${ACTa.echeances[0].id}'`, "CptEcheance_abandon_acte_check"));
 
+  // ---------- 4 ter. Une ligne de taxe déclarée reste identique après un retrait, une ristourne, puis une annulation ----------
+  await importer(csv([{ Police: "ACT-T", Produit: "P1", Client: "Traoré Ali", Fractionnement: "Mensuel", Effet: "2026-01-01", Echeance: "2026-12-31", TTC: "120000", Taxe: "8112" }]), user.id);
+  const T = await contratDe("ACT-T");
+  const eT = await encaissement(5, 20000);
+  const idsT = [...(await identifier(eT.id, T.echeances[0].id, 10000)), ...(await identifier(eT.id, T.echeances[1].id, 10000))];
+  await prisma.$transaction((tx) => validerRattachementsCpt(tx, idsT, { userId: rfcrh.id }));
+  const declarationT = await prisma.$transaction((tx) => declarerMoisTcaCpt(tx, { mois: "2026-02-01" }, { userId: rfcrh.id }));
+  verifier("taxe du contrat ACT-T déclarée (février, premier mois non déclaré)", declarationT.ok, JSON.stringify(declarationT));
+  const photoTaxe = async () =>
+    JSON.stringify({
+      lignes: await prisma.cptLigneTaxe.findMany({ where: { declarationId: { not: null } }, orderBy: { id: "asc" } }),
+      declarations: await prisma.cptDeclarationTca.findMany({ orderBy: { mois: "asc" } }),
+      credits: await prisma.cptCreditTaxe.findMany({ orderBy: { id: "asc" } }),
+    });
+  const avantActes = await photoTaxe();
+  const ligneT = await prisma.cptLigneTaxe.findFirstOrThrow({ where: { contratId: T.id, declarationId: { not: null } } });
+  for (const [type, effet, ttc] of [
+    ["Retrait", "2026-04-15", "-27000"],
+    ["Ristourne", "2026-04-20", "-4000"],
+    ["Annulation", "2026-07-01", "0"],
+  ]) {
+    const r = await importer(csv([{ Police: "ACT-T", Produit: "P1", Type: type, Effet: effet, Echeance: "2026-12-31", TTC: ttc, Taxe: type === "Annulation" ? "" : "-270" }]), user.id);
+    verifier(`${type} appliqué sur le contrat à taxe déclarée`, r.bilan.actesCrees === 1, JSON.stringify(r.bilan));
+    verifier(`${type} : lignes déclarées, déclarations et crédits de taxe identiques`, (await photoTaxe()) === avantActes);
+  }
+  verifier("SQL direct : la ligne déclarée ne se modifie pas", await sqlRefuse(`UPDATE "CptLigneTaxe" SET "montant" = 0 WHERE "id" = '${ligneT.id}'`, "CPT_LIGNE_TAXE_VERROUILLEE"));
+  verifier("SQL direct : la ligne déclarée ne se supprime pas", await sqlRefuse(`DELETE FROM "CptLigneTaxe" WHERE "id" = '${ligneT.id}'`, "CPT_LIGNE_TAXE_VERROUILLEE"));
+
   // ---------- 5 bis. Acte sur une échéance couverte par un chèque non retrouvé ou par un rattachement en attente (C-57) ----------
   await importer(csv([{ Police: "ACT-D", Produit: "P1", Client: "Diallo Fatou", Fractionnement: "Mensuel", Effet: "2026-01-01", Echeance: "2026-12-31", TTC: "120000" }]), user.id);
   const D = await contratDe("ACT-D");
