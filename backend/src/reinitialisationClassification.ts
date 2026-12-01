@@ -116,6 +116,7 @@ export const CLASSIFICATION_TABLES: Record<string, ClassementTable> = {
   // GC-3 : production. Conservée par la purge globale ; le module a sa propre remise à zéro (lot GC-11).
   CptContrat: C("contrats de Gestion Compta : remise à zéro propre au module (lot GC-11), jamais supprimés après la mise en service (trigger)"),
   CptActe: C("actes sur les contrats : ajout seul (trigger), remise à zéro propre au module (lot GC-11)"),
+  CptActeAttente: C("actes à effet futur en attente (GC-3d) : remise à zéro propre au module (lot GC-11)"),
   CptEcheance: C("échéances des contrats : remise à zéro propre au module (lot GC-11), jamais supprimées après la mise en service (trigger)"),
   CptImport: C("imports de fichiers de Gestion Compta (empreinte anti-doublon) : remise à zéro propre au module (lot GC-11)"),
   CptAnomalie: C("anomalies d'import et de saisie de Gestion Compta : remise à zéro propre au module (lot GC-11)"),

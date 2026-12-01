@@ -18,6 +18,7 @@ import { chargerFicheClientCpt } from "../backend/src/cptFicheClientDb";
 import { chargerRemunerationPartenaireCpt } from "../backend/src/cptRemunerationDb";
 import { enregistrerReglementPartenaireCpt } from "../backend/src/cptReglementPartenaireDb";
 import { chargerCandidatsCpt, chargerSuggestionsRattachementCpt, confirmerRattachementsCpt, identifierManuellementCpt, rejeterRattachementsCpt, validerRattachementsCpt, MESSAGE_ECHEANCE_ABANDONNEE_CPT } from "../backend/src/cptRattachement";
+import { appliquerActesEchusCpt } from "../backend/src/cptActesDb";
 import { saisirPieceCaisseCpt } from "../backend/src/cptCaisseDb";
 import { chargerCalculMoisCpt, declarerMoisTcaCpt } from "../backend/src/cptTaxeDb";
 
@@ -43,7 +44,7 @@ type Ligne = Record<string, string>;
 const csv = (lignes: Ligne[]) => Buffer.from([ENTETES.join(","), ...lignes.map((l) => ENTETES.map((e) => l[e] ?? "").join(","))].join("\n"), "utf8");
 
 let compteurFichiers = 0;
-async function importer(contenu: Buffer, userId: string) {
+async function importer(contenu: Buffer, userId: string, maintenant?: Date) {
   const definition = validerDefinitionFormat({ ligneEntete: 1, colonnes: COLONNES });
   if (!definition.ok) throw new Error(definition.erreurs.join(" | "));
   const lecture = lireTableurSelonFormat(contenu, definition.definition);
@@ -51,7 +52,7 @@ async function importer(contenu: Buffer, userId: string) {
   const piece = await prisma.cptPieceJointe.create({
     data: { url: `essai-${++compteurFichiers}-${empreinte.slice(0, 8)}.csv`, mime: "text/csv", taille: contenu.length, sha256: empreinte, deposeeParId: userId },
   });
-  return prisma.$transaction((tx) => appliquerImportProductionCpt(tx, { lecture, formatId: null, fichierId: piece.id, empreinte, userId }), { timeout: 300_000, maxWait: 10_000 });
+  return prisma.$transaction((tx) => appliquerImportProductionCpt(tx, { lecture, formatId: null, fichierId: piece.id, empreinte, userId, maintenant }), { timeout: 300_000, maxWait: 10_000 });
 }
 
 const jour = (d: Date) => d.toISOString().slice(0, 10);
@@ -331,6 +332,24 @@ async function main() {
   verifier("le rattachement du chèque se rejette", rejet.ok && rejet.resultats.every((x) => x.ok), JSON.stringify(rejet));
   const apresRejet = await prisma.$transaction((tx) => identifierManuellementCpt(tx, parts));
   verifier("limite connue (C-57) : après le rejet, le crédit redevient rattachable", apresRejet.ok, JSON.stringify(apresRejet));
+
+  // ---------- 5 ter. Annulation saisie le 01/12, effet au 01/03, échéance due le 15/01 (C-58) ----------
+  const le = (j: string) => new Date(`${j}T10:00:00.000Z`);
+  await importer(csv([{ Police: "ACT-F", Produit: "P1", Client: "Fofana Issa", Partenaire: "Courtier A", Fractionnement: "Mensuel", Effet: "2027-01-15", Echeance: "2028-01-14", TTC: "120000" }]), user.id, le("2026-12-01"));
+  const futur = csv([{ Police: "ACT-F", Produit: "P1", Type: "Annulation", Effet: "2027-03-01", Echeance: "2028-01-14", TTC: "0" }]);
+  const h = await importer(futur, user.id, le("2026-12-01"));
+  const F0 = await contratDe("ACT-F");
+  verifier("saisie le 01/12 : acte en attente, aucun acte, aucune échéance abandonnée, contrat en cours", h.bilan.actesEnAttente === 1 && h.bilan.actesCrees === 0 && F0.statut === "EN_COURS" && F0.abandonneLe === null && F0.actes.length === 1 && F0.echeances.every((x) => x.etat === "OUVERTE"), JSON.stringify(h.bilan));
+  const h2 = await importer(csv([{ Police: "ACT-F", Produit: "P1", Type: "Annulation", Client: "Autre fichier", Effet: "2027-03-01", Echeance: "2028-01-14", TTC: "0" }]), user.id, le("2026-12-02"));
+  verifier("le même acte en attente, revu, ne crée rien", h2.bilan.actesEnAttente === 0 && h2.bilan.lignesInchangees === 1 && (await prisma.cptActeAttente.count({ where: { contratId: F0.id } })) === 1, JSON.stringify(h2.bilan));
+  const veille = await prisma.$transaction((tx) => appliquerActesEchusCpt(tx, { maintenant: le("2027-02-28") }));
+  verifier("le 28/02 : rien ne s'applique", veille.appliques === 0 && (await contratDe("ACT-F")).statut === "EN_COURS", JSON.stringify(veille));
+  const [j1, j2] = await Promise.all([1, 2].map(() => prisma.$transaction((tx) => appliquerActesEchusCpt(tx, { maintenant: le("2027-03-02") }))));
+  verifier("le 02/03, deux passages simultanés : appliqué une seule fois", j1.appliques + j2.appliques === 1 && (await prisma.cptActe.count({ where: { contratId: F0.id, type: "ANNULATION" } })) === 1, JSON.stringify([j1, j2]));
+  const F1 = await contratDe("ACT-F");
+  verifier("après le 01/03 : les échéances des 15/01 et 15/02 restent dues", F1.echeances.slice(0, 2).every((x) => x.etat === "OUVERTE" && x.abandonneeLe === null), F1.echeances.slice(0, 3).map((x) => `${jour(x.datePrevue)} ${x.etat}`).join());
+  verifier("après le 01/03 : les suivantes sont abandonnées à la date d'effet, contrat résilié à cette date", F1.echeances.slice(2).every((x) => x.etat === "ANNULEE" && jour(x.abandonneeLe!) === "2027-03-01") && F1.statut === "RESILIE" && jour(F1.abandonneLe!) === "2027-03-01");
+  verifier("SQL direct : la saisie d'un acte en attente ne se modifie pas", await sqlRefuse(`UPDATE "CptActeAttente" SET "dateEffet" = '2027-04-01'`, "CPT_IMMUABLE"));
 
   // ---------- 6. Deux imports simultanés d'un même acte ----------
   const simultane = (client: string) => csv([{ Police: "ACT-B", Produit: "P1", Type: "Tranche", Client: client, Effet: "2026-09-01", Echeance: "2026-12-31", TTC: "5000" }]);

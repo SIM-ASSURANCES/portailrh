@@ -959,6 +959,7 @@ export async function supprimerUtilisateurAction(
     // GC-3 : production (4 relations vers User, toutes en RESTRICT).
     prisma.cptContrat.count({ where: { creeParId: userId } }),
     prisma.cptActe.count({ where: { creeParId: userId } }),
+    prisma.cptActeAttente.count({ where: { creeParId: userId } }),
     prisma.cptImport.count({ where: { creeParId: userId } }),
     prisma.cptAnomalie.count({ where: { traiteeParId: userId } }),
     // GC-4 : encaissements, virements internes et chèques (3 relations vers User, toutes en RESTRICT).

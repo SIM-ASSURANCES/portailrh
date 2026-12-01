@@ -171,6 +171,7 @@ export function ImportProductionCptForm() {
             <li>{resultat.bilan.actesCrees.toLocaleString("fr-FR")} acte(s) enregistré(s)</li>
             <li>{resultat.bilan.echeancesAbandonnees.toLocaleString("fr-FR")} échéance(s) abandonnée(s) par un acte</li>
             <li>{resultat.bilan.actesNonAppliques.toLocaleString("fr-FR")} acte(s) non appliqué(s)</li>
+            <li>{resultat.bilan.actesEnAttente.toLocaleString("fr-FR")} acte(s) en attente de leur date d&apos;effet</li>
           </ul>
         </div>
       )}

@@ -59,6 +59,7 @@ export const LIBELLE_ANOMALIE_PRODUCTION: Record<string, string> = {
   ACTE_ECHEANCIER_A_VERIFIER: "Échéancier à vérifier après un acte",
   ACTE_MONTANT_ANNULATION: "Montant d'annulation différent",
   RISTOURNE_A_RENDRE: "Ristourne à rendre au client",
+  ACTE_EN_ATTENTE: "Acte en attente de sa date d'effet",
   ACTE_SANS_CONTRAT: "Acte sur une police inconnue",
   ECHEANCIER_NON_GENERE: "Échéancier non généré",
   MONTANTS_NON_ENREGISTRABLES: "Montants non enregistrables",

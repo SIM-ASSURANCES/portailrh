@@ -75,14 +75,14 @@ const ligne = (police, type, effet, echeance, ttc, plus = {}) => ({
 // Années éloignées : les états « à venir » et « en cours » ne dépendent pas du jour où le script est lancé.
 const AFFAIRES = bordereau([
   ligne("ACT-E2E-1", "Affaire nouvelle", "01/01/2024", "31/12/2024", "120000", { Client: "Awa Kone", "Téléphone du client": "0700000001", Fractionnement: "Mensuel" }),
-  ligne("ACT-E2E-2", "Affaire nouvelle", "01/01/2090", "31/12/2090", "60000", { Client: "Bamba Yao", "Téléphone du client": "0700000002", Fractionnement: "Mensuel" }),
+  ligne("ACT-E2E-2", "Affaire nouvelle", "01/01/2023", "31/12/2023", "60000", { Client: "Bamba Yao", "Téléphone du client": "0700000002", Fractionnement: "Mensuel" }),
 ]);
 const ACTES = bordereau([
   ligne("ACT-E2E-1", "Retrait", "15/04/2024", "31/12/2024", "-27000"),
   ligne("ACT-E2E-1", "Ristourne", "20/04/2024", "31/12/2024", "-4000"),
   ligne("ACT-E2E-1", "Renouvellement", "01/01/2025", "31/12/2025", "132000"),
-  ligne("ACT-E2E-2", "Annulation", "01/05/2090", "31/12/2090", "0"),
-  ligne("ACT-E2E-2", "Tranche", "01/06/2090", "31/12/2090", "5000"),
+  ligne("ACT-E2E-2", "Annulation", "01/05/2023", "31/12/2023", "0"),
+  ligne("ACT-E2E-2", "Tranche", "01/06/2023", "31/12/2023", "5000"),
   ligne("ACT-E2E-9", "Avenant d'incorporation", "01/05/2024", "31/12/2024", "1000"),
 ]);
 

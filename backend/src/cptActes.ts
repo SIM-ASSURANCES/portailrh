@@ -32,6 +32,13 @@ export const LIBELLE_TYPE_ACTE_CPT: Record<TypeActeProduction, string> = {
 /** Actes qui ouvrent une période (la convention de rémunération est celle de leur date d'effet, C-31). */
 export const ouvrePeriodeCpt = (type: TypeActeProduction): boolean => type === "AFFAIRE_NOUVELLE" || type === "RENOUVELLEMENT";
 
+/**
+ * Un retrait ou une annulation ne s'applique pas avant sa date d'effet (C-58, décision de l'utilisateur) : tant que la date est
+ * future, il attend. Les autres actes n'abandonnent rien et s'appliquent à l'import.
+ */
+export const acteDiffereCpt = (type: TypeActeProduction, dateEffet: string, aujourdhui: string): boolean =>
+  (type === "RETRAIT" || type === "ANNULATION") && dateEffet > aujourdhui;
+
 export interface ActeExistantCpt {
   id: string;
   type: TypeActeProduction;

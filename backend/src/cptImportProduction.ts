@@ -15,8 +15,8 @@
 // Aucun import d'`enc*` ou de `treso*` (règle d'indépendance du module).
 
 import type { Prisma } from "./generated/prisma/client";
-import { ouvrePeriodeCpt } from "./cptActes";
-import { appliquerActeCpt, centimesActeCpt } from "./cptActesDb";
+import { acteDiffereCpt, ouvrePeriodeCpt } from "./cptActes";
+import { appliquerActeCpt, appliquerActesEchusCpt, centimesActeCpt, mettreActeEnAttenteCpt, saisieDepuisAttenteCpt } from "./cptActesDb";
 import { preparerAudit, type CptAuditEntree } from "./cptAudit";
 import { alerterEcartsRemunerationCpt } from "./cptEcartRemunerationDb";
 import { construireEcheancier, dateValideEcheancier, enCentimesEcheancier, texteDepuisCentimes } from "./cptEcheancier";
@@ -77,6 +77,8 @@ export interface BilanImportProduction {
   contratsDifferents: number;
   /** Actes sur une police connue jugés incohérents : rien n'est écrit, une anomalie l'explique. */
   actesNonAppliques: number;
+  /** Retraits et annulations à effet futur, gardés jusqu'à leur date d'effet. */
+  actesEnAttente: number;
   /** Échéances intactes abandonnées par un retrait ou une annulation. */
   echeancesAbandonnees: number;
   lignesRejetees: number;
@@ -149,6 +151,9 @@ export async function appliquerImportProductionCpt(tx: CptImportProductionDb, p:
 
   const lignes: LigneProduction[] = p.lecture.lignes.map((l) => ligneProductionDepuisValeurs(l.numeroLigne, l.valeurs));
 
+  // Les actes en attente dont la date d'effet est arrivée s'appliquent avant de lire les contrats (C-58).
+  await appliquerActesEchusCpt(tx, { maintenant, ip: p.ip });
+
   // ---------- Contexte des contrôles ----------
   const produitsBase = await tx.cptProduit.findMany({ where: { actif: true }, select: { id: true, code: true, libelle: true, tarifReference: true } });
   const idProduitParCode = new Map(produitsBase.map((x) => [normaliserLibelleProduction(x.code), x.id]));
@@ -199,10 +204,17 @@ export async function appliquerImportProductionCpt(tx: CptImportProductionDb, p:
         produit: { select: { code: true } },
         partenaireApporteur: { select: { nom: true } },
         client: { select: { nom: true } },
+        actesEnAttente: { where: { traiteAt: null } },
         actes: { select: { type: true, date: true, periodeFin: true, primeTtc: true, primeNetteHt: true, accessoiresHt: true, taxe: true } },
       },
     });
     for (const c of trouves) {
+      const enAttente = c.actesEnAttente.map((a): [string, ActeEnBase] => {
+        const s = saisieDepuisAttenteCpt(a.saisie);
+        const accessoires = s.accessoires ?? CHIFFRE_ZERO;
+        const taxe = s.taxe ?? CHIFFRE_ZERO;
+        return [`${a.type}|${dateIso(a.dateEffet)}`, { origine: false, primeTtc: s.primeTtc, primeHt: s.primeHt ?? s.primeTtc - accessoires - taxe, accessoires, taxe, dateFin: s.dateFin }];
+      });
       existants.set(c.numPolice, {
         id: c.id,
         connu: {
@@ -217,8 +229,9 @@ export async function appliquerImportProductionCpt(tx: CptImportProductionDb, p:
           accessoires: centimesDepuisDecimal(c.accessoiresHt),
           taxe: centimesDepuisDecimal(c.taxe),
         },
-        actes: new Map(
-          c.actes.map((a): [string, ActeEnBase] => [
+        actes: new Map([
+          ...enAttente,
+          ...c.actes.map((a): [string, ActeEnBase] => [
             `${a.type}|${dateIso(a.date)}`,
             {
               origine: ouvrePeriodeCpt(a.type) && dateIso(a.date) === dateIso(c.dateEffet),
@@ -228,8 +241,8 @@ export async function appliquerImportProductionCpt(tx: CptImportProductionDb, p:
               taxe: centimesActeCpt(a.taxe),
               dateFin: a.periodeFin ? dateIso(a.periodeFin) : null,
             },
-          ])
-        ),
+          ]),
+        ]),
       });
     }
   }
@@ -260,6 +273,7 @@ export async function appliquerImportProductionCpt(tx: CptImportProductionDb, p:
     lignesInchangees: 0,
     contratsDifferents: 0,
     actesNonAppliques: 0,
+    actesEnAttente: 0,
     echeancesAbandonnees: 0,
     lignesRejetees: 0,
     anomaliesCreees: 0,
@@ -366,7 +380,7 @@ export async function appliquerImportProductionCpt(tx: CptImportProductionDb, p:
       } else if (normaliserLibelleProduction(produit.code) !== normaliserLibelleProduction(existant.connu.produit)) {
         refuser(`Acte portant le produit « ${produit.code} » sur un contrat du produit « ${existant.connu.produit} » : acte non appliqué.`);
       } else {
-        const applique = await appliquerActeCpt(tx, {
+        const parametres = {
           contratId: existant.id,
           numPolice,
           saisie: {
@@ -382,7 +396,37 @@ export async function appliquerImportProductionCpt(tx: CptImportProductionDb, p:
           importId,
           userId: p.userId,
           ip: p.ip,
-        });
+        };
+        const accessoiresActe = ligne.accessoires ?? CHIFFRE_ZERO;
+        const taxeActe = ligne.taxe ?? CHIFFRE_ZERO;
+        const memoriser = () =>
+          existant.actes.set(cleActe, {
+            origine: false,
+            primeTtc,
+            primeHt: ligne.primeHt ?? primeTtc - accessoiresActe - taxeActe,
+            accessoires: accessoiresActe,
+            taxe: taxeActe,
+            dateFin: dateEcheance,
+          });
+        if (acteDiffereCpt(typeActe, dateEffet, aujourdhui)) {
+          const attente = await mettreActeEnAttenteCpt(tx, parametres);
+          if (!attente.ok) {
+            refuser(attente.message);
+          } else {
+            bilan.actesEnAttente += 1;
+            audits.push(attente.audit);
+            anomalies.push({
+              type: "ACTE_EN_ATTENTE",
+              objetEntite,
+              objetId,
+              detail: { numeroLigne: ligne.numeroLigne, numPolice, typeActe, dateEffet, message: `Acte à effet futur : rien n'est modifié avant le ${dateEffet} ; il sera appliqué à cette date.` },
+            });
+            memoriser();
+          }
+          for (const s of alertes) anomalies.push({ type: s.code, objetEntite, objetId, detail: detailSignalement(ligne, s) });
+          continue;
+        }
+        const applique = await appliquerActeCpt(tx, parametres);
         if (!applique.ok) {
           refuser(applique.message);
         } else {
@@ -393,16 +437,7 @@ export async function appliquerImportProductionCpt(tx: CptImportProductionDb, p:
           for (const x of applique.signalements) {
             anomalies.push({ type: x.type, objetEntite, objetId, detail: { numeroLigne: ligne.numeroLigne, numPolice, typeActe, dateEffet, acteId: applique.acteId, message: x.message } });
           }
-          const accessoiresActe = ligne.accessoires ?? CHIFFRE_ZERO;
-          const taxeActe = ligne.taxe ?? CHIFFRE_ZERO;
-          existant.actes.set(cleActe, {
-            origine: false,
-            primeTtc,
-            primeHt: ligne.primeHt ?? primeTtc - accessoiresActe - taxeActe,
-            accessoires: accessoiresActe,
-            taxe: taxeActe,
-            dateFin: dateEcheance,
-          });
+          memoriser();
         }
       }
     } else {

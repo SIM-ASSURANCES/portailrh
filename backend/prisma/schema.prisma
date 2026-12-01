@@ -177,6 +177,7 @@ model User {
   cptConventionsCreees         CptConvention[]               @relation("CptConventionCreePar")
   cptContratsCrees             CptContrat[]                  @relation("CptContratCreePar")
   cptActesCrees                CptActe[]                     @relation("CptActeCreePar")
+  cptActesEnAttente CptActeAttente[] @relation("CptActeAttenteCreePar")
   cptImportsFaits              CptImport[]                   @relation("CptImportCreePar")
   cptAnomaliesTraitees         CptAnomalie[]                 @relation("CptAnomalieTraiteePar")
   cptEncaissementsCrees        CptEncaissement[]             @relation("CptEncaissementCreePar")
@@ -2935,6 +2936,7 @@ model CptContrat {
 
   actes     CptActe[]
   echeances CptEcheance[]
+  actesEnAttente CptActeAttente[]
 
   lignesRemuneration    CptLigneRemuneration[]
   decisionsRemuneration CptDecisionModeRemuneration[]
@@ -2972,11 +2974,37 @@ model CptActe {
   creePar       User        @relation("CptActeCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
   creeAt        DateTime    @default(now())
 
+  /// La ligne du bordereau de cet acte déclarait un paiement (jamais une preuve, RG-01).
+  declarePaye Boolean @default(false)
+
+  attente              CptActeAttente?
   echeancesCreees      CptEcheance[] @relation("CptEcheanceCreeeParActe")
   echeancesAbandonnees CptEcheance[] @relation("CptEcheanceAbandonneeParActe")
 
   @@index([contratId, date])
   @@index([importId])
+}
+
+/// Retrait ou annulation reçu avant sa date d'effet (C-58) : appliqué à cette date (acte alors créé), jamais avant. Seuls
+/// `traiteAt` et `acteId` se renseignent, une fois ; traité sans acte = devenu inapplicable (anomalie).
+model CptActeAttente {
+  id        String      @id @default(cuid())
+  contratId String
+  contrat   CptContrat  @relation(fields: [contratId], references: [id], onDelete: Restrict)
+  type      CptTypeActe
+  dateEffet DateTime    @db.Date
+  saisie    Json
+  importId  String
+  import    CptImport   @relation("CptActeAttenteImport", fields: [importId], references: [id], onDelete: Restrict)
+  creeParId String
+  creePar   User        @relation("CptActeAttenteCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
+  creeAt    DateTime    @default(now())
+  traiteAt  DateTime?
+  acteId    String?     @unique
+  acte      CptActe?    @relation(fields: [acteId], references: [id], onDelete: Restrict)
+
+  @@unique([contratId, type, dateEffet])
+  @@index([traiteAt, dateEffet])
 }
 
 /// Échéance d'un contrat. `montantRegle` est DÉNORMALISÉ : il n'est mis à jour que dans la transaction qui valide un
@@ -3050,6 +3078,7 @@ model CptImport {
 
   contrats  CptContrat[]  @relation("CptContratImport")
   actes     CptActe[]     @relation("CptActeImport")
+  actesEnAttente CptActeAttente[] @relation("CptActeAttenteImport")
   anomalies CptAnomalie[]
   /// Relevé produit par cet import (types RELEVE_*, GC-4) ; nul pour un bordereau de production.
   releve    CptReleve?

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { periodesDuContratCpt, planifierActeCpt, vuePeriodesContratCpt, type ContratActesCpt, type EcheanceActeCpt, type PlanActeCpt, type SaisieActeCpt } from "./cptActes";
+import { acteDiffereCpt, periodesDuContratCpt, planifierActeCpt, vuePeriodesContratCpt, type ContratActesCpt, type EcheanceActeCpt, type PlanActeCpt, type SaisieActeCpt } from "./cptActes";
 import { construireEcheancier, enCentimesEcheancier, type FractionnementCpt } from "./cptEcheancier";
 
 const f = (francs: number) => BigInt(francs) * BigInt(100);
@@ -242,6 +242,15 @@ describe("annulation en cours de période", () => {
     expect(motif(c, annulation)).toContain("déjà annulé ou résilié");
     expect(motif(c, saisie({ type: "TRANCHE", date: "2026-06-01", primeTtc: f(1) }))).toContain("déjà annulé ou résilié");
     expect(planifierActeCpt(c, saisie({ type: "RISTOURNE", date: "2026-06-01", primeTtc: f(-1) })).ok).toBe(true);
+  });
+});
+
+describe("acte à effet futur (C-58)", () => {
+  it("seuls un retrait et une annulation attendent leur date d'effet ; le jour même s'applique", () => {
+    expect(acteDiffereCpt("ANNULATION", "2027-03-01", "2026-12-01")).toBe(true);
+    expect(acteDiffereCpt("RETRAIT", "2027-03-01", "2027-02-28")).toBe(true);
+    expect(acteDiffereCpt("ANNULATION", "2027-03-01", "2027-03-01")).toBe(false);
+    expect(acteDiffereCpt("RENOUVELLEMENT", "2027-03-01", "2026-12-01")).toBe(false);
   });
 });
 

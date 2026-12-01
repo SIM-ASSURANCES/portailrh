@@ -3,7 +3,7 @@
 // Aucun import d'`enc*` ou de `treso*` (règle d'indépendance du module).
 
 import type { Prisma } from "./generated/prisma/client";
-import type { CptAuditEntree } from "./cptAudit";
+import { preparerAudit, type CptAuditEntree } from "./cptAudit";
 import { planifierActeCpt, type ContratActesCpt, type SaisieActeCpt, type SignalementActeCpt } from "./cptActes";
 import { enCentimesEcheancier, texteDepuisCentimes, type FractionnementCpt } from "./cptEcheancier";
 
@@ -174,4 +174,94 @@ export async function appliquerActeCpt(tx: Prisma.TransactionClient, p: Parametr
   }
 
   return { ok: true, acteId: acte.id, echeancesCreees: plan.creations.length, echeancesAbandonnees: plan.abandons.length, signalements, audits };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Actes à effet futur (C-58)
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** La saisie telle qu'elle est gardée en attente (les centimes en texte). */
+function versJson(s: SaisieActeCpt): Prisma.InputJsonObject {
+  const t = (m: bigint | null) => (m === null ? null : m.toString());
+  return { type: s.type, date: s.date, dateFin: s.dateFin, primeTtc: s.primeTtc.toString(), primeHt: t(s.primeHt), accessoires: t(s.accessoires), taxe: t(s.taxe), fractionnement: s.fractionnement };
+}
+
+export function saisieDepuisAttenteCpt(json: unknown): SaisieActeCpt {
+  const j = json as Record<string, string | null>;
+  const n = (m: string | null) => (m === null ? null : BigInt(m));
+  return {
+    type: j.type as SaisieActeCpt["type"],
+    date: j.date as string,
+    dateFin: j.dateFin as string,
+    primeTtc: BigInt(j.primeTtc as string),
+    primeHt: n(j.primeHt),
+    accessoires: n(j.accessoires),
+    taxe: n(j.taxe),
+    fractionnement: j.fractionnement as FractionnementCpt | null,
+  };
+}
+
+/** Garde l'acte en attente de sa date d'effet : RIEN n'est modifié. Un acte déjà incohérent aujourd'hui est refusé tout de suite. */
+export async function mettreActeEnAttenteCpt(tx: Prisma.TransactionClient, p: ParametresActeCpt): Promise<{ ok: true; audit: CptAuditEntree } | { ok: false; message: string }> {
+  const essai = planifierActeCpt(await chargerContratActes(tx, p.contratId), p.saisie);
+  if (!essai.ok) return essai;
+  const attente = await tx.cptActeAttente.create({
+    data: { contratId: p.contratId, type: p.saisie.type, dateEffet: date(p.saisie.date), saisie: versJson(p.saisie), importId: p.importId, creeParId: p.userId },
+    select: { id: true },
+  });
+  return {
+    ok: true,
+    audit: {
+      entite: "CptActeAttente",
+      entiteId: attente.id,
+      action: "creation",
+      apres: { contratId: p.contratId, numPolice: p.numPolice, type: p.saisie.type, dateEffet: p.saisie.date, importId: p.importId },
+      mois: date(p.saisie.date),
+      userId: p.userId,
+      ip: p.ip,
+    },
+  };
+}
+
+export interface BilanActesEchusCpt {
+  appliques: number;
+  /** Devenus inapplicables entre-temps : anomalie, rien d'écrit sur le contrat. */
+  nonAppliques: number;
+}
+
+/**
+ * Applique les actes en attente dont la date d'effet est atteinte (date d'effet <= jour), dans l'ordre des dates : le calcul se
+ * fait à ce moment-là, avec la DATE D'EFFET pour référence. Chaque acte est d'abord réservé (deux passages simultanés : un seul).
+ * Appelée au début de chaque import de production et par la tâche des relances ; dans la transaction de l'appelant.
+ */
+export async function appliquerActesEchusCpt(tx: Prisma.TransactionClient, p: { maintenant?: Date; ip?: string | null } = {}): Promise<BilanActesEchusCpt> {
+  const maintenant = p.maintenant ?? new Date();
+  const bilan: BilanActesEchusCpt = { appliques: 0, nonAppliques: 0 };
+  const echus = await tx.cptActeAttente.findMany({
+    where: { traiteAt: null, dateEffet: { lte: date(jour(maintenant)) } },
+    orderBy: [{ dateEffet: "asc" }, { creeAt: "asc" }, { id: "asc" }],
+    include: { contrat: { select: { numPolice: true } } },
+  });
+  for (const a of echus) {
+    const numPolice = a.contrat.numPolice;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`cpt:police:${numPolice}`}))`;
+    const reserve = await tx.cptActeAttente.updateMany({ where: { id: a.id, traiteAt: null }, data: { traiteAt: maintenant } });
+    if (reserve.count !== 1) continue;
+    await tx.$queryRaw`SELECT "id" FROM "CptEcheance" WHERE "contratId" = ${a.contratId} AND "etat" = 'OUVERTE' ORDER BY "id" FOR UPDATE`;
+    const saisie = saisieDepuisAttenteCpt(a.saisie);
+    const r = await appliquerActeCpt(tx, { contratId: a.contratId, numPolice, saisie, importId: a.importId, userId: a.creeParId, ip: p.ip });
+    const detail = { numPolice, typeActe: saisie.type, dateEffet: saisie.date };
+    const anomalie = (type: string, message: string, acteId?: string) =>
+      tx.cptAnomalie.create({ data: { type, objetEntite: "CONTRAT", objetId: a.contratId, importId: a.importId, detail: { ...detail, ...(acteId ? { acteId } : {}), message } } });
+    if (!r.ok) {
+      bilan.nonAppliques += 1;
+      await anomalie("ACTE_INCOHERENT", `Acte en attente non appliqué à sa date d'effet : ${r.message}`);
+      continue;
+    }
+    bilan.appliques += 1;
+    await tx.cptActeAttente.update({ where: { id: a.id }, data: { acteId: r.acteId } });
+    for (const s of r.signalements) await anomalie(s.type, s.message, r.acteId);
+    await tx.cptAudit.createMany({ data: r.audits.map((x) => preparerAudit(x)) });
+  }
+  return bilan;
 }
