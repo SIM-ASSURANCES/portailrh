@@ -235,8 +235,8 @@ Conventions : `Decimal(14,2)` pour les montants, `Decimal(7,6)` pour les taux, `
 | Table | Champs principaux | Contraintes et index |
 |---|---|---|
 | `CptContrat` | id, numPolice **uq**, produitId, natureContrat, clientId, partenaireApporteurId?, dateEffet, dateEcheance, statut, fractionnement, tauxTcaContrat? (SECURPRO), primeNetteHt, accessoiresHt, taxe, primeTtc, declarePaye (booléen du technique), modePaiementDeclare?, referencePaiementDeclaree?, datePaiementDeclaree?, contratOrigineId?, importId?, creeParId | idx (clientId), idx (partenaireApporteurId), idx (statut), idx (referencePaiementDeclaree) |
-| `CptActe` | id, contratId, type, date, montants (JSON ou colonnes), acteOrigineId?, motif? | idx (contratId, date) |
-| `CptEcheance` | id, contratId, rang, periodeDebut, periodeFin, datePrevue, primeTtc, primeHt, accessoires, taxe, montantDu, **montantRegle** (dénormalisé, mis à jour dans la transaction de validation), etat | uq (contratId, rang) ; idx (contratId, etat) ; idx (etat, datePrevue) |
+| `CptActe` | id, contratId, type, date, periodeFin?, montants signés, acteOrigineId?, motif? | idx (contratId, date) ; ajout seul |
+| `CptEcheance` | id, contratId, rang, periodeDebut, periodeFin, datePrevue, primeTtc, primeHt, accessoires, taxe, montantDu, **montantRegle** (dénormalisé, mis à jour dans la transaction de validation), etat, abandonneeLe?, periodeEffet?, acteId?, abandonActeId?, remplaceEcheanceId? (GC-3d) | uq (contratId, rang) ; idx (contratId, etat) ; idx (etat, datePrevue) |
 | `CptImport` | id, type, formatId, fichierId (pièce, uq), empreinte SHA-256, compteId?, periode?, statut, bilan (JSON), creeParId, creeAt | uq (empreinte) → un fichier importé deux fois est détecté |
 | `CptAnomalie` | id, type, objet (entité + id), detail (JSON), statut, traiteeParId?, traiteeAt?, resolution?, creeAt | idx (statut, creeAt) ; idx (objet) |
 

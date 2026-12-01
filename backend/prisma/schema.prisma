@@ -2954,6 +2954,8 @@ model CptActe {
   contrat       CptContrat  @relation(fields: [contratId], references: [id], onDelete: Restrict)
   type          CptTypeActe
   date          DateTime    @db.Date
+  /// Fin de la période portée par la ligne du bordereau (GC-3d) ; nul pour un acte antérieur à ce lot.
+  periodeFin    DateTime?   @db.Date
   /// Montants SIGNÉS de l'acte (négatifs pour un retrait, une ristourne ou une annulation).
   primeNetteHt  Decimal     @default(0) @db.Decimal(14, 2)
   accessoiresHt Decimal     @default(0) @db.Decimal(14, 2)
@@ -2969,6 +2971,9 @@ model CptActe {
   creeParId     String
   creePar       User        @relation("CptActeCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
   creeAt        DateTime    @default(now())
+
+  echeancesCreees      CptEcheance[] @relation("CptEcheanceCreeeParActe")
+  echeancesAbandonnees CptEcheance[] @relation("CptEcheanceAbandonneeParActe")
 
   @@index([contratId, date])
   @@index([importId])
@@ -2994,6 +2999,19 @@ model CptEcheance {
   etat         CptEtatEcheance @default(OUVERTE)
   /// Jour du passage à ANNULEE, posé par la base (C-43) ; nul = inconnu (avant la migration).
   abandonneeLe DateTime?       @db.Date
+  /// Date d'effet de la période de renouvellement à laquelle l'échéance appartient (GC-3d) ; nul = première période du contrat.
+  /// La convention de rémunération est celle en vigueur à cette date (C-31).
+  periodeEffet DateTime?       @db.Date
+  /// Acte qui a ajouté l'échéance (renouvellement, tranche, avenant, remplacement après retrait) ; nul = échéancier d'origine.
+  acteId             String?
+  acte               CptActe?     @relation("CptEcheanceCreeeParActe", fields: [acteId], references: [id], onDelete: Restrict)
+  /// Acte qui l'a abandonnée (retrait, annulation) ; jamais une échéance qui a reçu un encaissement (contrainte en base).
+  abandonActeId      String?
+  abandonActe        CptActe?     @relation("CptEcheanceAbandonneeParActe", fields: [abandonActeId], references: [id], onDelete: Restrict)
+  /// Échéance abandonnée que celle-ci remplace (réduction par retrait) : l'historique de l'échéancier.
+  remplaceEcheanceId String?      @unique
+  remplaceEcheance   CptEcheance? @relation("CptEcheanceRemplacement", fields: [remplaceEcheanceId], references: [id], onDelete: Restrict)
+  remplaceePar       CptEcheance? @relation("CptEcheanceRemplacement")
   creeAt       DateTime        @default(now())
   majAt        DateTime        @updatedAt
 
@@ -3004,6 +3022,8 @@ model CptEcheance {
   lignesRemuneration CptLigneRemuneration[]
 
   @@unique([contratId, rang])
+  @@index([acteId])
+  @@index([abandonActeId])
   @@index([contratId, etat])
   @@index([etat, datePrevue])
 }
