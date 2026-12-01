@@ -8,7 +8,8 @@
 //  4. rejeu réseau des deux actions par des comptes sans le droit et sans session : refusé, rien écrit ; échéance forgée ou périmée refusée ;
 //  5. deux choix simultanés (échéances différentes, même couple, et pendant un rapprochement) : une seule proposition ;
 //  6. C-67 (GC-4f) : une ligne de banque qui peut être le crédit d'un chèque non retrouvé n'est jamais suggérée sur l'échéance que ce chèque
-//     couvre, son choix forgé est refusé, et une suggestion retenue avant le chèque ne se confirme plus ;
+//     couvre, son choix forgé est refusé, et une suggestion retenue avant le chèque ne se confirme plus ; cheque saisi APRÈS la proposition :
+//     le SERVEUR refuse la confirmation et la validation (rejeu réel), pour une suggestion comme pour une identification manuelle ;
 //  7. temps de chargement des suggestions sur le volume (ligne de BANQUE : garde C-67 comprise) ; mobile 390 px ; aucune erreur JavaScript.
 import { chromium } from "playwright";
 import pg from "pg";
@@ -212,7 +213,7 @@ verifier("la proposition est dans « À confirmer », pas dans « À valider »,
 await ligneAConfirmer.locator('input[type="checkbox"]').check();
 verifier("« Confirmer » reste grisé sans reçu", await p.locator("[data-rattachements-bouton-confirmer]").isDisabled());
 await p.locator('[data-rattachements-confirmer] input[name="recu"]').fill("REÇU-T13");
-await declencherAction(p, () => p.locator("[data-rattachements-bouton-confirmer]").click());
+const requeteConfirmation = await declencherAction(p, () => p.locator("[data-rattachements-bouton-confirmer]").click());
 verifier("le commercial confirme avec le reçu", await attendreQue(async () => (await compter(`SELECT count(*) n FROM "CptRattachement" WHERE "encaissementId" = 'e13' AND statut = 'CONFIRME' AND "recuReference" = 'REÇU-T13'`)) === 1));
 await p.close();
 
@@ -220,7 +221,7 @@ await p.close();
 p = await ouvrir(RFCRH);
 verifier("le RFCRH ne voit pas « Suggestions » (il n'identifie pas)", (await p.locator("[data-suggestions-ouvrir]").count()) === 0 && (await p.locator("[data-encaissement-ref]").count()) > 0);
 await p.locator('[data-rattachements-table="valider"] tr[data-rattachement-police="POL-T13"] input[type="checkbox"]').check();
-await declencherAction(p, () => p.locator("[data-rattachements-bouton-valider]").click());
+const requeteValidation = await declencherAction(p, () => p.locator("[data-rattachements-bouton-valider]").click());
 verifier(
   "T13 : après validation, l'échéance est payée (250 000, soldée) et l'encaissement soldé",
   await attendreQue(async () => (await compter(`SELECT count(*) n FROM "CptEcheance" WHERE id = 't13-e1' AND "montantRegle" = 250000 AND etat = 'SOLDEE'`)) === 1 && (await compter(`SELECT count(*) n FROM "CptEncaissement" WHERE id = 'e13' AND statut = 'SOLDE' AND "resteARattacher" = 0`)) === 1),
@@ -263,6 +264,7 @@ const entetes = (requete) => {
   const h = requete.headers();
   return Object.fromEntries(["next-action", "next-router-state-tree", "accept", "content-type", "next-url"].filter((k) => h[k]).map((k) => [k, h[k]]));
 };
+const succes = (r) => r.corps.includes('"status":"success"');
 async function rejouer(ctx, modele, args) {
   const r = await ctx.request.post(`${B}${PAGE}`, { headers: { ...entetes(modele), origin: B }, data: JSON.stringify(args), maxRedirects: 0 });
   return { statut: r.status(), corps: await r.text() };
@@ -340,9 +342,66 @@ verifier("C-67 : la proposition reste PROPOSE", (await compter(`SELECT count(*) 
 await p.close();
 
 // ---------------------------------------------------------------------------------------------------------------------
+// 5 ter. C-67 aux deux étapes, côté SERVEUR : la ligne de banque est proposée sur une échéance, PUIS le chèque est saisi dessus
+// ---------------------------------------------------------------------------------------------------------------------
+for (const n of [93, 94, 95, 96, 97]) {
+  await contrat(`s${n}`, `POL-S${n}`, "cl-issa", [{ du: n * 1000 }]);
+  await encaissement(`eb${n}`, `CPE-2026-0000${n}`, n * 1000, "Société Delta", n * 1000, "co-bni");
+}
+const rfcrh = await contexte(RFCRH);
+const idDuRattachement = async (encId) => (await db.query(`SELECT id FROM "CptRattachement" WHERE "encaissementId" = $1`, [encId])).rows[0]?.id;
+const etatDe = async (encId) => (await db.query(`SELECT statut, methode, "confirmeParId", "valideParId" FROM "CptRattachement" WHERE "encaissementId" = $1`, [encId])).rows;
+const confirmer = async (encId) => rejouer(commercial, requeteConfirmation, [[await idDuRattachement(encId)], "REÇU-C67-S", ""]);
+const valider = async (encId) => rejouer(rfcrh, requeteValidation, [[await idDuRattachement(encId)]]);
+
+// Identification manuelle réelle par l'écran (eb95), AVANT le chèque ; sa requête sert ensuite au rejeu sur eb96.
+p = await ouvrir(COMMERCIAL);
+const l95 = ligne(p, "CPE-2026-000095");
+await l95.locator("[data-identifier-ouvrir]").click();
+const f95 = l95.locator("[data-identifier-formulaire]");
+await f95.locator('input[name="police"]').fill("POL-S95");
+await f95.locator('input[name="recu"]').fill("REÇU-S95");
+await f95.locator('input[name="justification"]').fill("Le client a présenté son reçu bancaire");
+const requeteManuelle = await declencherAction(p, () => f95.locator("[data-identifier-envoyer]").click());
+verifier("avant le chèque : identification manuelle acceptée (confirmée dans le même geste)", await attendreQue(async () => (await etatDe("eb95"))[0]?.statut === "CONFIRME"));
+await p.close();
+// Suggestions retenues avant le chèque : eb93 reste proposée, eb94 est confirmée, eb97 (témoin, jamais de chèque) est proposée.
+for (const n of [93, 94, 97]) await rejouer(commercial, requeteChoix, [`eb${n}`, `s${n}-e1`]);
+const temoinConfirmation = await confirmer("eb97");
+const confirmation94 = await confirmer("eb94");
+verifier(
+  "témoins sans chèque : le rejeu de la confirmation passe (eb94, eb97)",
+  succes(temoinConfirmation) && succes(confirmation94) && (await etatDe("eb97"))[0]?.statut === "CONFIRME" && (await etatDe("eb94"))[0]?.statut === "CONFIRME" && (await etatDe("eb93"))[0]?.statut === "PROPOSE",
+);
+// Les chèques arrivent ensuite sur les échéances proposées.
+for (const n of [93, 94, 95, 96]) {
+  await cheque(`c${n}`, `90${n - 80}`, n * 1000);
+  await rattacherCheque(`c${n}`, `s${n}-e1`, n * 1000);
+}
+const refusChequeNumero = (r, numero) => !succes(r) && r.corps.includes(`chèque n° ${numero}`) && r.corps.includes("deux fois");
+
+const c93 = await confirmer("eb93");
+const e93 = await etatDe("eb93");
+verifier("C-67 étape 1 (suggestion) : le SERVEUR refuse la confirmation, rien n'est écrit", refusChequeNumero(c93, "9013") && e93.length === 1 && e93[0].statut === "PROPOSE" && !e93[0].confirmeParId, `${c93.statut} ${JSON.stringify(e93)}`);
+const v94 = await valider("eb94");
+const e94 = await etatDe("eb94");
+verifier("C-67 étape 2 (suggestion confirmée avant le chèque) : le SERVEUR refuse la validation", refusChequeNumero(v94, "9014") && e94[0].statut === "CONFIRME" && !e94[0].valideParId, `${v94.statut} ${JSON.stringify(e94)}`);
+const v95 = await valider("eb95");
+const e95 = await etatDe("eb95");
+verifier("C-67 étape 2 (identification manuelle faite avant le chèque) : le SERVEUR refuse la validation", refusChequeNumero(v95, "9015") && e95[0].methode === "MANUELLE" && e95[0].statut === "CONFIRME" && !e95[0].valideParId, `${v95.statut} ${JSON.stringify(e95)}`);
+const saisie = { ...JSON.parse(requeteManuelle.postData())[0], encaissementId: "eb96", numPolice: "POL-S96" };
+const m96 = await rejouer(commercial, requeteManuelle, [saisie]);
+verifier("C-67 étape 1 (identification manuelle après le chèque) : refusée par le SERVEUR, rien de créé", refusChequeNumero(m96, "9016") && (await vivants("eb96")) === 0, `${m96.statut}`);
+const temoinValidation = await valider("eb97");
+verifier("témoin : le même rejeu de validation passe sur la ligne sans chèque", succes(temoinValidation) && (await etatDe("eb97"))[0]?.statut === "VALIDE", `${temoinValidation.statut}`);
+verifier(
+  "aucune des échéances couvertes n'est payée par la ligne de banque",
+  (await compter(`SELECT count(*) n FROM "CptEcheance" WHERE id IN ('s93-e1','s94-e1','s95-e1','s96-e1') AND "montantRegle" = 0 AND etat = 'OUVERTE'`)) === 4,
+);
+
+// ---------------------------------------------------------------------------------------------------------------------
 // 6. Deux choix simultanés
 // ---------------------------------------------------------------------------------------------------------------------
-const succes = (r) => r.corps.includes('"status":"success"');
 let uneSeule = 0;
 const details = [];
 for (let i = 1; i <= 4; i++) {
