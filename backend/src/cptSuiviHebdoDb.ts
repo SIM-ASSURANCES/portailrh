@@ -51,12 +51,20 @@ export function contratsSansEncaissementWhere(filtres: FiltresSuiviCpt, maintena
     conditions.push({ OR: [{ datePaiementDeclaree: { lte: jourEnDate(fin) } }, { datePaiementDeclaree: null, creeAt: { lt: apresFin } }] });
   }
   return {
-    declarePaye: true,
     statut: { not: "ANNULE" },
-    echeances: { none: { rattachements: { some: { statut: { in: ["PROPOSE", "CONFIRME", "VALIDE"] } } } } },
     ...(filtres.partenaireId ? { partenaireApporteurId: filtres.partenaireId } : {}),
     ...(filtres.branche ? { produit: { branche: filtres.branche } } : {}),
-    ...(conditions.length > 0 ? { AND: conditions } : {}),
+    AND: [
+      {
+        OR: [
+          // Contrat déclaré payé à sa création, sans aucun rattachement.
+          { declarePaye: true, echeances: { none: { rattachements: { some: { statut: { in: ["PROPOSE", "CONFIRME", "VALIDE"] } } } } } },
+          // Prime ajoutée par un acte dont la ligne la déclarait payée, sans rattachement sur cette échéance (GC-3d).
+          { echeances: { some: { etat: { not: "ANNULEE" }, acte: { declarePaye: true }, rattachements: { none: { statut: { in: ["PROPOSE", "CONFIRME", "VALIDE"] } } } } } },
+        ],
+      },
+      ...conditions,
+    ],
   };
 }
 

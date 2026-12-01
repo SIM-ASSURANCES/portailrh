@@ -1,5 +1,5 @@
 import type { Prisma, PrismaClient } from "./generated/prisma/client";
-import { debiteurDuContratCpt, echeanceAjouteeCpt, syntheseContratCreanceCpt, type SyntheseContratCreanceCpt } from "./cptCreances";
+import { debiteurDuContratCpt, declarationEcheanceCpt, syntheseContratCreanceCpt, type SyntheseContratCreanceCpt } from "./cptCreances";
 import { enCentimesEcheancier } from "./cptEcheancier";
 import type { BaseConventionCpt, FaitGenerateurCpt, ModeReglementCpt, NatureRemunerationCpt } from "./cptReferentiels";
 import { etatHonorairesCpt, type EtatHonorairesCpt } from "./cptHonoraires";
@@ -64,7 +64,7 @@ export const SELECT_CONTRAT_REMUNERATION_CPT = {
       abandonneeLe: true,
       periodeEffet: true,
       acteId: true,
-      acte: { select: { type: true, date: true } },
+      acte: { select: { type: true, date: true, declarePaye: true } },
       remplaceEcheanceId: true,
       primeHt: true,
       accessoires: true,
@@ -124,7 +124,7 @@ function syntheseDe(c: ContratLu, aujourdhui: string): SyntheseContratCreanceCpt
         datePrevue: jour(e.datePrevue),
         montantDu: e.montantDu.toString(),
         montantRegle: e.montantRegle.toString(),
-        ajoutee: echeanceAjouteeCpt(e),
+        ...declarationEcheanceCpt(e),
       })),
     },
     aujourdhui,

@@ -124,7 +124,7 @@ export interface NouvelleEcheanceCpt extends EcheanceCalculee {
   remplaceEcheanceId: string | null;
 }
 
-export type TypeSignalementActeCpt = "ACTE_ECHEANCIER_A_VERIFIER" | "ECHEANCIER_NON_GENERE" | "RISTOURNE_A_RENDRE" | "ACTE_MONTANT_ANNULATION";
+export type TypeSignalementActeCpt = "ACTE_ECHEANCIER_A_VERIFIER" | "ECHEANCIER_NON_GENERE" | "RISTOURNE_A_RENDRE" | "ACTE_MONTANT_ANNULATION" | "PAIEMENT_DECLARE_SUR_ACTE";
 
 export interface SignalementActeCpt {
   type: TypeSignalementActeCpt;

@@ -19,6 +19,7 @@ import { chargerRemunerationPartenaireCpt } from "../backend/src/cptRemuneration
 import { enregistrerReglementPartenaireCpt } from "../backend/src/cptReglementPartenaireDb";
 import { chargerCandidatsCpt, chargerSuggestionsRattachementCpt, confirmerRattachementsCpt, identifierManuellementCpt, rejeterRattachementsCpt, validerRattachementsCpt, MESSAGE_ECHEANCE_ABANDONNEE_CPT } from "../backend/src/cptRattachement";
 import { appliquerActesEchusCpt } from "../backend/src/cptActesDb";
+import { contratsSansEncaissementWhere } from "../backend/src/cptSuiviHebdoDb";
 import { saisirPieceCaisseCpt } from "../backend/src/cptCaisseDb";
 import { chargerCalculMoisCpt, declarerMoisTcaCpt } from "../backend/src/cptTaxeDb";
 
@@ -350,6 +351,19 @@ async function main() {
   verifier("après le 01/03 : les échéances des 15/01 et 15/02 restent dues", F1.echeances.slice(0, 2).every((x) => x.etat === "OUVERTE" && x.abandonneeLe === null), F1.echeances.slice(0, 3).map((x) => `${jour(x.datePrevue)} ${x.etat}`).join());
   verifier("après le 01/03 : les suivantes sont abandonnées à la date d'effet, contrat résilié à cette date", F1.echeances.slice(2).every((x) => x.etat === "ANNULEE" && jour(x.abandonneeLe!) === "2027-03-01") && F1.statut === "RESILIE" && jour(F1.abandonneLe!) === "2027-03-01");
   verifier("SQL direct : la saisie d'un acte en attente ne se modifie pas", await sqlRefuse(`UPDATE "CptActeAttente" SET "dateEffet" = '2027-04-01'`, "CPT_IMMUABLE"));
+
+  // ---------- 5 quater. Un paiement déclaré sur la ligne d'un acte n'est pas ignoré ----------
+  await importer(csv([{ Police: "ACT-P", Produit: "P1", Client: "Pita Rose", Fractionnement: "Comptant", Effet: "2026-01-01", Echeance: "2026-12-31", TTC: "10000" }]), user.id);
+  const avecPaiement = [...COLONNES, { entete: "Paye", champ: "montantPaye", type: "montant", obligatoire: false }];
+  COLONNES.push(avecPaiement[avecPaiement.length - 1]);
+  ENTETES.push("Paye");
+  const k = await importer(csv([{ Police: "ACT-P", Produit: "P1", Type: "Tranche", Effet: "2026-02-01", Echeance: "2026-12-31", TTC: "7000", Paye: "7000" }]), user.id);
+  const P = await contratDe("ACT-P");
+  const ficheP = await chargerFicheClientCpt(prisma, P.clientId, "2026-06-30");
+  verifier("tranche déclarée payée sur un contrat non déclaré : 7 000 « déclaré payé non prouvé »", ficheP?.totaux.declarePayeNonProuve === "7000.00" && P.declarePaye === false, ficheP?.totaux.declarePayeNonProuve);
+  verifier("anomalie « paiement déclaré sur un acte »", (await prisma.cptAnomalie.count({ where: { importId: k.importId, type: "PAIEMENT_DECLARE_SUR_ACTE" } })) === 1);
+  const sans = await prisma.cptContrat.findMany({ where: contratsSansEncaissementWhere({} as never, new Date()), select: { numPolice: true } });
+  verifier("contrôle hebdomadaire : le contrat est listé « déclaré payé sans encaissement »", sans.some((x) => x.numPolice === "ACT-P"), sans.map((x) => x.numPolice).join());
 
   // ---------- 6. Deux imports simultanés d'un même acte ----------
   const simultane = (client: string) => csv([{ Police: "ACT-B", Produit: "P1", Type: "Tranche", Client: client, Effet: "2026-09-01", Echeance: "2026-12-31", TTC: "5000" }]);

@@ -393,6 +393,7 @@ export async function appliquerImportProductionCpt(tx: CptImportProductionDb, p:
             taxe: ligne.taxe,
             fractionnement: ligne.fractionnement,
           },
+          declarePaye: (ligne.montantPaye !== null && ligne.montantPaye > CHIFFRE_ZERO) || ligne.datePaiement !== null || ligne.modePaiement !== null,
           importId,
           userId: p.userId,
           ip: p.ip,

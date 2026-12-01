@@ -66,6 +66,8 @@ export interface ParametresActeCpt {
   contratId: string;
   numPolice: string;
   saisie: SaisieActeCpt;
+  /** La ligne du bordereau déclarait un paiement. */
+  declarePaye?: boolean;
   importId: string;
   userId: string;
   ip?: string | null;
@@ -97,6 +99,7 @@ export async function appliquerActeCpt(tx: Prisma.TransactionClient, p: Parametr
       taxe: texteDepuisCentimes(plan.acte.taxe),
       primeTtc: texteDepuisCentimes(plan.acte.primeTtc),
       acteOrigineId: plan.acte.acteOrigineId,
+      declarePaye: p.declarePaye ?? false,
       importId: p.importId,
       creeParId: p.userId,
     },
@@ -161,6 +164,10 @@ export async function appliquerActeCpt(tx: Prisma.TransactionClient, p: Parametr
 
   // Ristourne sur un contrat dont de la taxe est déjà déclarée : rien n'est réécrit et aucun crédit n'est créé (règle à décider).
   const signalements = [...plan.signalements];
+  // Un paiement déclaré sur une prime ajoutée n'est jamais une preuve : on le dit (créances et contrôle hebdomadaire le comptent).
+  if (p.declarePaye && plan.creations.length > 0 && s.type !== "RETRAIT") {
+    signalements.push({ type: "PAIEMENT_DECLARE_SUR_ACTE", message: "La ligne de l'acte déclare un paiement : il n'est prouvé qu'une fois un encaissement rattaché et validé." });
+  }
   if (s.type === "RISTOURNE") {
     const declaree = await tx.cptLigneTaxe.aggregate({ where: { contratId: p.contratId, declarationId: { not: null } }, _sum: { montant: true } });
     const total = declaree._sum.montant ? centimesActeCpt(declaree._sum.montant) : ZERO;

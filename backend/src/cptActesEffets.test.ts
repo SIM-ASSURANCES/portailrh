@@ -160,9 +160,15 @@ describe("créances après les actes", () => {
     expect(s.depuisLe).toBe("2026-04-01");
   });
 
-  it("une prime ajoutée entre dans le reste dû, jamais dans le « déclaré payé non prouvé »", () => {
-    const s = syntheseContratCreanceCpt({ statut: "EN_COURS", declarePaye: true, echeances: [echeance("2026-01-01", 10000), echeance("2027-01-01", 12000, { ajoutee: true })] }, "2026-09-01");
-    expect(s.resteDu).toBe(f(22000));
-    expect(s.declarePayeNonProuve).toBe(f(10000));
+  it("une prime ajoutée entre dans le reste dû ; « déclaré payé non prouvé » suit la déclaration de SA ligne", () => {
+    const contrat = (declarePaye: boolean, declareeParActe: boolean) =>
+      syntheseContratCreanceCpt(
+        { statut: "EN_COURS", declarePaye, echeances: [echeance("2026-01-01", 10000), { ...echeance("2027-01-01", 12000, { ajoutee: true }), declareeParActe }] },
+        "2026-09-01"
+      );
+    expect(contrat(true, false).resteDu).toBe(f(22000));
+    expect(contrat(true, false).declarePayeNonProuve).toBe(f(10000));
+    expect(contrat(true, true).declarePayeNonProuve).toBe(f(22000));
+    expect(contrat(false, true).declarePayeNonProuve).toBe(f(12000));
   });
 });

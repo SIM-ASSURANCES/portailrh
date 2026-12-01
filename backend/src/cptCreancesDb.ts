@@ -5,7 +5,7 @@ import {
   regrouperParDebiteurCpt,
   repartitionParTrancheCpt,
   syntheseContratCreanceCpt,
-  echeanceAjouteeCpt,
+  declarationEcheanceCpt,
   type ContratPourCreanceCpt,
   type DebiteurCreanceCpt,
   type FiltresCreancesCpt,
@@ -67,7 +67,7 @@ export async function chargerEtatCreancesCpt(db: CreancesDbCpt, f: FiltresCreanc
       client: { select: { id: true, nom: true } },
       partenaireApporteur: { select: { id: true, nom: true, estClient: true } },
       produit: { select: { libelle: true } },
-      echeances: { select: { rang: true, etat: true, datePrevue: true, montantDu: true, montantRegle: true, periodeEffet: true, acte: { select: { type: true } } } },
+      echeances: { select: { rang: true, etat: true, datePrevue: true, montantDu: true, montantRegle: true, periodeEffet: true, acte: { select: { type: true, declarePaye: true } } } },
     },
   });
   const lignes: ContratPourCreanceCpt[] = contrats.map((c) => ({
@@ -89,7 +89,7 @@ export async function chargerEtatCreancesCpt(db: CreancesDbCpt, f: FiltresCreanc
           datePrevue: e.datePrevue.toISOString().slice(0, 10),
           montantDu: e.montantDu.toString(),
           montantRegle: e.montantRegle.toString(),
-          ajoutee: echeanceAjouteeCpt(e),
+          ...declarationEcheanceCpt(e),
         })),
       },
       aujourdhui

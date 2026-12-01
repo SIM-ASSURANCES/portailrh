@@ -1,6 +1,6 @@
 import type { PrismaClient } from "./generated/prisma/client";
 import { etatAfficheEcheance, texteDepuisCentimes, type EtatAfficheEcheance } from "./cptEcheancier";
-import { echeanceAjouteeCpt, syntheseContratCreanceCpt, type SyntheseContratCreanceCpt } from "./cptCreances";
+import { declarationEcheanceCpt, syntheseContratCreanceCpt, type SyntheseContratCreanceCpt } from "./cptCreances";
 import { vueHistoriqueActesCpt, type HistoriqueActesCpt } from "./cptHistoriqueActes";
 import { RECHERCHE_LIMITE_MAX_CPT, rechercherCpt } from "./cptRecherche";
 
@@ -87,7 +87,7 @@ export async function chargerFicheClientCpt(db: FicheClientDbCpt, clientId: stri
         include: {
           produit: { select: { libelle: true, branche: true } },
           partenaireApporteur: { select: { nom: true } },
-          echeances: { orderBy: { rang: "asc" }, include: { acte: { select: { type: true } } } },
+          echeances: { orderBy: { rang: "asc" }, include: { acte: { select: { type: true, declarePaye: true } } } },
           actes: { orderBy: [{ date: "asc" }, { creeAt: "asc" }] },
         },
       },
@@ -120,7 +120,7 @@ export async function chargerFicheClientCpt(db: FicheClientDbCpt, clientId: stri
           datePrevue: jourTexte(e.datePrevue),
           montantDu: e.montantDu.toString(),
           montantRegle: e.montantRegle.toString(),
-          ajoutee: echeanceAjouteeCpt(e),
+          ...declarationEcheanceCpt(e),
         })),
       },
       aujourdhui
