@@ -148,7 +148,7 @@ export async function identifierManuellementCptAction(saisie: SaisieIdentificati
 
   const contrat = await prisma.cptContrat.findFirst({
     where: { numPolice: { equals: saisie.numPolice.trim(), mode: "insensitive" } },
-    select: { numPolice: true, echeances: { where: { etat: "OUVERTE" }, orderBy: { rang: "asc" }, select: { id: true, rang: true } } },
+    select: { numPolice: true, echeances: { where: { etat: "OUVERTE" }, orderBy: [{ datePrevue: "asc" }, { rang: "asc" }], select: { id: true, rang: true } } },
   });
   if (!contrat) return { status: "error", message: "Aucun contrat ne porte ce numéro de police." };
   const rang = (saisie.rang ?? "").trim();

@@ -5,6 +5,7 @@ import { lireMotifRemunerationCpt } from "./cptReglementPartenaire";
 import { texteDepuisCentimes } from "./cptEcheancier";
 import { chargerParametresCpt } from "./cptParametres";
 import type { NatureRemunerationCpt } from "./cptReferentiels";
+import { contratDOrigineRemunerationCpt } from "./cptRemuneration";
 import {
   centimesSignesRemunerationCpt,
   chargerConventionsRemunerationCpt,
@@ -52,7 +53,9 @@ export async function alerterEcartsRemunerationCpt(db: EcartRemunerationDbCpt, c
     });
     for (const c of contrats) {
       const ecarts = detecterEcartsRemunerationCpt({
-        contrat: versContratRemunerationCpt(c),
+        // Le bordereau ne donne ces montants qu'à la création du contrat : ils se comparent au contrat TEL QU'IL A ÉTÉ CRÉÉ,
+        // jamais aux renouvellements, tranches, retraits ou annulations venus ensuite (GC-3d).
+        contrat: contratDOrigineRemunerationCpt(versContratRemunerationCpt(c)),
         declares: {
           COMMISSION: c.commissionDeclaree === null ? null : centimesSignesRemunerationCpt(c.commissionDeclaree),
           HONORAIRES: c.gestionDeclaree === null ? null : centimesSignesRemunerationCpt(c.gestionDeclaree),

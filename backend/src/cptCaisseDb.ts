@@ -486,7 +486,7 @@ export async function declarerChequeImpayeCpt(
 // Gardes du rattachement (appelées par `cptRattachement.ts` et par l'écran « Rattachements ») ; la base rejoue celles de la validation.
 // ---------------------------------------------------------------------------------------------------------------------
 
-export type CptGardeRattachementDb = Pick<PrismaClient, "cptEncaissement" | "cptRattachement">;
+export type CptGardeRattachementDb = Pick<PrismaClient, "cptEncaissement" | "cptRattachement" | "cptEcheance">;
 
 export interface PaireRattachementCpt {
   encaissementId: string;
@@ -519,6 +519,28 @@ export async function refusValidationChequesCpt(db: CptGardeRattachementDb, enca
   return refus;
 }
 
+/** Pour chaque échéance : elle-même et celles qu'elle remplace, de proche en proche (réduction par retrait, GC-3d) : c'est le même dû. */
+async function memeDuCpt(db: CptGardeRattachementDb, echeanceIds: readonly string[]): Promise<Map<string, Set<string>>> {
+  const dus = new Map(echeanceIds.map((id) => [id, new Set([id])]));
+  let aSuivre = new Map(echeanceIds.map((id) => [id, [id]]));
+  while (aSuivre.size > 0) {
+    const lues = await db.cptEcheance.findMany({
+      where: { id: { in: [...new Set([...aSuivre.keys()])] }, remplaceEcheanceId: { not: null } },
+      select: { id: true, remplaceEcheanceId: true },
+    });
+    const suivant = new Map<string, string[]>();
+    for (const e of lues) {
+      const origine = e.remplaceEcheanceId as string;
+      for (const depart of aSuivre.get(e.id) ?? []) {
+        dus.get(depart)!.add(origine);
+        suivant.set(origine, [...(suivant.get(origine) ?? []), depart]);
+      }
+    }
+    aSuivre = suivant;
+  }
+  return dus;
+}
+
 /**
  * Paires (encaissement, échéance) qui rattacheraient une ligne de banque à une échéance déjà couverte (rattachement proposé, confirmé
  * ou validé) par un chèque non retrouvé dont cette ligne peut être le crédit → raison, par `cleRattachementCpt`. `enPlus` : des
@@ -538,7 +560,9 @@ export async function refusLignesCouvertesCpt(
   if (lignes.length === 0) return refus;
   const ligneParId = new Map(lignes.map((l) => [l.id, l]));
   const candidates = paires.filter((p) => ligneParId.has(p.encaissementId));
-  const echeanceIds = [...new Set(candidates.map((p) => p.echeanceId))];
+  // Un chèque qui couvre une échéance remplacée par un retrait couvre aussi sa remplaçante (C-57).
+  const memeDu = await memeDuCpt(db, [...new Set(candidates.map((p) => p.echeanceId))]);
+  const echeanceIds = [...new Set([...memeDu.values()].flatMap((s) => [...s]))];
 
   const vivants = await db.cptRattachement.findMany({
     where: { echeanceId: { in: echeanceIds }, statut: { in: ["PROPOSE", "CONFIRME", "VALIDE"] }, encaissement: { cheque: { isNot: null } } },
@@ -563,7 +587,7 @@ export async function refusLignesCouvertesCpt(
     for (const c of couvertures) {
       const cheque = c.encaissement.cheque;
       const remise = c.encaissement.remiseLigne?.remise;
-      if (c.echeanceId !== paire.echeanceId || !cheque || remise?.sortie.transfertSortant) continue;
+      if (!memeDu.get(paire.echeanceId)!.has(c.echeanceId) || !cheque || remise?.sortie.transfertSortant) continue;
       const concerne = estLigneBancaireDuChequeCpt(ligne, {
         dateReception: iso(cheque.dateReception),
         montant: centimes(cheque.montant),

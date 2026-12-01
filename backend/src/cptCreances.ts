@@ -39,6 +39,13 @@ export interface EcheanceCreanceCpt {
   datePrevue: string;
   montantDu: MontantEntreeCpt;
   montantRegle: MontantEntreeCpt;
+  /** Prime AJOUTÉE après la création (renouvellement, tranche, avenant, GC-3d) : la production ne l'a pas déclarée payée. */
+  ajoutee?: boolean;
+}
+
+/** Échéance dont la prime n'existait pas quand la production a déclaré le contrat payé (un remplacement après retrait n'ajoute rien). */
+export function echeanceAjouteeCpt(e: { periodeEffet: Date | string | null; acte: { type: string } | null }): boolean {
+  return e.periodeEffet !== null || e.acte?.type === "TRANCHE" || e.acte?.type === "AVENANT_INCORPORATION";
 }
 
 export interface ContratCreanceEntreeCpt {
@@ -98,6 +105,7 @@ export function syntheseContratCreanceCpt(contrat: ContratCreanceEntreeCpt, aujo
   let resteEnRetard = ZERO;
   let depuisLe: string | null = null;
   let nbEcheancesEnRetard = 0;
+  let resteAjoute = ZERO;
   for (const e of contrat.echeances) {
     if (e.etat === "ANNULEE") continue;
     const du = enCentimesEcheancier(e.montantDu) ?? ZERO;
@@ -107,6 +115,7 @@ export function syntheseContratCreanceCpt(contrat: ContratCreanceEntreeCpt, aujo
     const etat = etatAfficheEcheance(e, aujourdhui);
     if (etat.resteDu === ZERO) continue;
     resteDu += etat.resteDu;
+    if (e.ajoutee) resteAjoute += etat.resteDu;
     if (e.datePrevue <= aujourdhui) {
       resteEchu += etat.resteDu;
       if (depuisLe === null || e.datePrevue < depuisLe) depuisLe = e.datePrevue;
@@ -123,7 +132,7 @@ export function syntheseContratCreanceCpt(contrat: ContratCreanceEntreeCpt, aujo
     resteDu,
     resteEchu,
     resteEnRetard,
-    declarePayeNonProuve: contrat.declarePaye ? resteDu : ZERO,
+    declarePayeNonProuve: contrat.declarePaye ? resteDu - resteAjoute : ZERO,
     depuisLe,
     joursAnciennete,
     tranche: joursAnciennete === null ? null : trancheCreanceCpt(joursAnciennete),

@@ -1,6 +1,7 @@
 import type { PrismaClient } from "./generated/prisma/client";
 import { etatAfficheEcheance, texteDepuisCentimes, type EtatAfficheEcheance } from "./cptEcheancier";
-import { syntheseContratCreanceCpt, type SyntheseContratCreanceCpt } from "./cptCreances";
+import { echeanceAjouteeCpt, syntheseContratCreanceCpt, type SyntheseContratCreanceCpt } from "./cptCreances";
+import { vueHistoriqueActesCpt, type HistoriqueActesCpt } from "./cptHistoriqueActes";
 import { RECHERCHE_LIMITE_MAX_CPT, rechercherCpt } from "./cptRecherche";
 
 /**
@@ -37,6 +38,8 @@ export interface ContratFicheCpt {
   declarePaye: boolean;
   synthese: SyntheseContratCreanceCpt;
   echeances: EcheanceFicheCpt[];
+  /** Périodes et actes du contrat (GC-3d). */
+  historique: HistoriqueActesCpt;
 }
 
 export interface PaiementFicheCpt {
@@ -84,7 +87,8 @@ export async function chargerFicheClientCpt(db: FicheClientDbCpt, clientId: stri
         include: {
           produit: { select: { libelle: true, branche: true } },
           partenaireApporteur: { select: { nom: true } },
-          echeances: { orderBy: { rang: "asc" } },
+          echeances: { orderBy: { rang: "asc" }, include: { acte: { select: { type: true } } } },
+          actes: { orderBy: [{ date: "asc" }, { creeAt: "asc" }] },
         },
       },
     },
@@ -110,7 +114,14 @@ export async function chargerFicheClientCpt(db: FicheClientDbCpt, clientId: stri
       {
         statut: c.statut,
         declarePaye: c.declarePaye,
-        echeances: c.echeances.map((e) => ({ rang: e.rang, etat: e.etat, datePrevue: jourTexte(e.datePrevue), montantDu: e.montantDu.toString(), montantRegle: e.montantRegle.toString() })),
+        echeances: c.echeances.map((e) => ({
+          rang: e.rang,
+          etat: e.etat,
+          datePrevue: jourTexte(e.datePrevue),
+          montantDu: e.montantDu.toString(),
+          montantRegle: e.montantRegle.toString(),
+          ajoutee: echeanceAjouteeCpt(e),
+        })),
       },
       aujourdhui
     );
@@ -128,6 +139,7 @@ export async function chargerFicheClientCpt(db: FicheClientDbCpt, clientId: stri
       declarePaye: c.declarePaye,
       synthese,
       echeances,
+      historique: vueHistoriqueActesCpt(c, aujourdhui),
     };
   });
 

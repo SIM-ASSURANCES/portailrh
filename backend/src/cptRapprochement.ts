@@ -192,7 +192,8 @@ function grouperParContrat(candidates: readonly EcheanceCandidateCpt[]): Contrat
     c.echeances.push(e);
   }
   const contrats = [...parContrat.values()];
-  for (const c of contrats) c.echeances.sort((a, b) => a.rang - b.rang);
+  // La plus ancienne par la DATE PRÉVUE : après un acte (GC-3d), le rang d'une échéance ajoutée ne suit plus les dates.
+  for (const c of contrats) c.echeances.sort((a, b) => a.datePrevue.localeCompare(b.datePrevue) || a.rang - b.rang);
   contrats.sort((a, b) => a.numPolice.localeCompare(b.numPolice));
   contrats.forEach((c, i) => (c.ordre = i));
   return contrats;

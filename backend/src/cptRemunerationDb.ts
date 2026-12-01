@@ -1,5 +1,5 @@
 import type { Prisma, PrismaClient } from "./generated/prisma/client";
-import { debiteurDuContratCpt, syntheseContratCreanceCpt, type SyntheseContratCreanceCpt } from "./cptCreances";
+import { debiteurDuContratCpt, echeanceAjouteeCpt, syntheseContratCreanceCpt, type SyntheseContratCreanceCpt } from "./cptCreances";
 import { enCentimesEcheancier } from "./cptEcheancier";
 import type { BaseConventionCpt, FaitGenerateurCpt, ModeReglementCpt, NatureRemunerationCpt } from "./cptReferentiels";
 import { etatHonorairesCpt, type EtatHonorairesCpt } from "./cptHonoraires";
@@ -55,13 +55,35 @@ export const SELECT_CONTRAT_REMUNERATION_CPT = {
   produit: { select: { code: true } },
   client: { select: { id: true, nom: true } },
   partenaireApporteur: { select: { id: true, nom: true, estClient: true } },
-  echeances: { select: { id: true, rang: true, datePrevue: true, etat: true, abandonneeLe: true, primeHt: true, accessoires: true, primeTtc: true, montantDu: true, montantRegle: true } },
+  echeances: {
+    select: {
+      id: true,
+      rang: true,
+      datePrevue: true,
+      etat: true,
+      abandonneeLe: true,
+      periodeEffet: true,
+      acteId: true,
+      acte: { select: { type: true, date: true } },
+      remplaceEcheanceId: true,
+      primeHt: true,
+      accessoires: true,
+      primeTtc: true,
+      montantDu: true,
+      montantRegle: true,
+    },
+  },
 } satisfies Prisma.CptContratSelect;
 
 type ContratLu = Prisma.CptContratGetPayload<{ select: typeof SELECT_CONTRAT_REMUNERATION_CPT }>;
 
 /** Contrat sous la forme que lit le moteur. Avec `aLaDate` : tel qu'il était ce jour-là (`regleApres` : encaissé validé depuis). */
-export function versContratRemunerationCpt(c: ContratLu, aLaDate: string | null = null, regleApres: ReadonlyMap<string, bigint> = new Map()): ContratRemunerationCpt {
+export function versContratRemunerationCpt(
+  c: ContratLu,
+  aLaDate: string | null = null,
+  regleApres: ReadonlyMap<string, bigint> = new Map(),
+  aGarder: ReadonlySet<string> = new Set(),
+): ContratRemunerationCpt {
   const contrat = {
     id: c.id,
     numPolice: c.numPolice,
@@ -72,6 +94,10 @@ export function versContratRemunerationCpt(c: ContratLu, aLaDate: string | null 
     dateEffet: jour(c.dateEffet),
     echeances: c.echeances.map((e) => ({
       abandonneeLe: e.abandonneeLe ? jour(e.abandonneeLe) : null,
+      periodeEffet: e.periodeEffet ? jour(e.periodeEffet) : null,
+      acteId: e.acteId,
+      acteLe: e.acte ? jour(e.acte.date) : null,
+      remplaceEcheanceId: e.remplaceEcheanceId,
       regleApres: regleApres.get(e.id) ?? ZERO,
       id: e.id,
       rang: e.rang,
@@ -84,7 +110,7 @@ export function versContratRemunerationCpt(c: ContratLu, aLaDate: string | null 
       montantRegle: centimesSignesRemunerationCpt(e.montantRegle),
     })),
   };
-  return aLaDate ? contratALaDateCpt(contrat, aLaDate) : contrat;
+  return aLaDate ? contratALaDateCpt(contrat, aLaDate, aGarder) : contrat;
 }
 
 function syntheseDe(c: ContratLu, aujourdhui: string): SyntheseContratCreanceCpt {
@@ -92,7 +118,14 @@ function syntheseDe(c: ContratLu, aujourdhui: string): SyntheseContratCreanceCpt
     {
       statut: c.statut,
       declarePaye: c.declarePaye,
-      echeances: c.echeances.map((e) => ({ rang: e.rang, etat: e.etat, datePrevue: jour(e.datePrevue), montantDu: e.montantDu.toString(), montantRegle: e.montantRegle.toString() })),
+      echeances: c.echeances.map((e) => ({
+        rang: e.rang,
+        etat: e.etat,
+        datePrevue: jour(e.datePrevue),
+        montantDu: e.montantDu.toString(),
+        montantRegle: e.montantRegle.toString(),
+        ajoutee: echeanceAjouteeCpt(e),
+      })),
     },
     aujourdhui,
   );
@@ -308,11 +341,13 @@ export async function chargerRemunerationPartenaireCpt(
   const contratsLus = filtres.length > 0 ? await db.cptContrat.findMany({ where: { OR: filtres }, select: SELECT_CONTRAT_REMUNERATION_CPT }) : [];
 
   const regleApres = aLaDate ? await chargerRegleApres(db, contratsLus.flatMap((c) => c.echeances.map((e) => e.id)), aLaDate) : new Map<string, bigint>();
+  // Échéances déjà touchées par un versement à la date demandée : jamais retirées du relevé de cette date.
+  const aGarder = new Set(enregistrees.filter((l) => l.paye !== ZERO).map((l) => l.echeanceId));
   const lignes: LigneRemunerationCalculeeCpt[] = [];
   const conflits: ConflitConventionCpt[] = [];
   const contrats = new Map<string, ContratRemunereInfoCpt>();
   for (const c of contratsLus) {
-    const r = lignesContratCpt({ contrat: versContratRemunerationCpt(c, aLaDate, regleApres), conventions, enregistrees, decisions });
+    const r = lignesContratCpt({ contrat: versContratRemunerationCpt(c, aLaDate, regleApres, aGarder), conventions, enregistrees, decisions });
     const siennes = r.lignes.filter((l) => l.beneficiaireId === partenaireId);
     conflits.push(...r.conflits.filter((x) => x.beneficiaireId === partenaireId));
     if (siennes.length === 0) continue;

@@ -112,6 +112,7 @@ export * from "./cptPrevision";
 export * from "./cptPrevisionDb";
 export * from "./cptProduction";
 export * from "./cptActes";
+export * from "./cptHistoriqueActes";
 // Application en base d'un bordereau de production (GC-3c) : la fonction finit par « Cpt » (Encaissements exporte déjà `appliquerImportProduction`).
 export * from "./cptImportProduction";
 // Création d'un format d'import à partir d'un fichier d'exemple (GC-3i).

@@ -100,7 +100,7 @@ export async function chargerCandidatsCpt(db: CptRattachementDb): Promise<Echean
            to_char(e."datePrevue", 'YYYY-MM-DD') AS "datePrevue",
            ((e."montantDu" - e."montantRegle") * 100)::bigint AS "reste"
     FROM (
-      SELECT *, row_number() OVER (PARTITION BY "contratId" ORDER BY "rang") AS rn
+      SELECT *, row_number() OVER (PARTITION BY "contratId" ORDER BY "datePrevue", "rang") AS rn
       FROM "CptEcheance" WHERE "etat" = 'OUVERTE'
     ) e
     JOIN "CptContrat" c ON c."id" = e."contratId" AND c."statut" = 'EN_COURS'
@@ -276,9 +276,14 @@ export async function confirmerRattachementsCpt(
   const lus = await lireAvecGroupes(db, [...new Set(ids)]);
   if (lus.length === 0) return { ok: false, message: MESSAGE_RATTACHEMENT_INTROUVABLE_CPT };
   const couvertes = await refusLignesCouvertesCpt(db, lus);
+  const abandonnees = new Set(
+    (await db.cptEcheance.findMany({ where: { id: { in: lus.map((l) => l.echeanceId) }, etat: "ANNULEE" }, select: { id: true } })).map((e) => e.id)
+  );
   const resultats: ResultatBlocCpt[] = [];
   for (const bloc of enBlocs(lus)) {
-    const couverte = bloc.map((l) => couvertes.get(cleRattachementCpt(l))).find(Boolean);
+    const couverte = bloc.some((l) => abandonnees.has(l.echeanceId))
+      ? MESSAGE_ECHEANCE_ABANDONNEE_CPT
+      : bloc.map((l) => couvertes.get(cleRattachementCpt(l))).find(Boolean);
     const refus = couverte
       ? ({ ok: false, raison: couverte } as const)
       : bloc
@@ -322,6 +327,9 @@ export async function confirmerRattachementsCpt(
   return { ok: true, resultats };
 }
 
+export const MESSAGE_ECHEANCE_ABANDONNEE_CPT =
+  "L'échéance visée a été abandonnée (retrait ou annulation) : rejetez ce rattachement et rattachez l'encaissement à une échéance ouverte.";
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Étape 2 : validation du RFCRH
 // ---------------------------------------------------------------------------------------------------------------------
@@ -350,13 +358,15 @@ export async function validerRattachementsCpt(
   const echIds = [...new Set(lus.map((l) => l.echeanceId))];
   const [encaissements, echeances, sommesEnc, sommesEch] = await Promise.all([
     db.cptEncaissement.findMany({ where: { id: { in: encIds } }, select: { id: true, montant: true, montantPasUnePrime: true } }),
-    db.cptEcheance.findMany({ where: { id: { in: echIds } }, select: { id: true, montantDu: true } }),
+    db.cptEcheance.findMany({ where: { id: { in: echIds } }, select: { id: true, montantDu: true, etat: true } }),
     db.cptRattachement.groupBy({ by: ["encaissementId"], where: { encaissementId: { in: encIds }, statut: "VALIDE" }, _sum: { montant: true } }),
     db.cptRattachement.groupBy({ by: ["echeanceId"], where: { echeanceId: { in: echIds }, statut: "VALIDE" }, _sum: { montant: true } }),
   ]);
   const montantEnc = new Map(encaissements.map((e) => [e.id, centimes(e.montant)]));
   const pasUnePrime = new Map(encaissements.map((e) => [e.id, centimes(e.montantPasUnePrime)]));
   const duEch = new Map(echeances.map((e) => [e.id, centimes(e.montantDu)]));
+  // Abandonnée par un retrait ou une annulation (GC-3d) : la valider la rouvrirait.
+  const abandonnees = new Set(echeances.filter((e) => e.etat === "ANNULEE").map((e) => e.id));
   const valideEnc = new Map(sommesEnc.map((s) => [s.encaissementId, s._sum.montant ? centimes(s._sum.montant) : ZERO]));
   const valideEch = new Map(sommesEch.map((s) => [s.echeanceId, s._sum.montant ? centimes(s._sum.montant) : ZERO]));
 
@@ -381,6 +391,10 @@ export async function validerRattachementsCpt(
       }
       if (l.confirmeParId && l.confirmeParId === p.userId) {
         refus = MESSAGE_MEME_COMPTE_CPT;
+        break;
+      }
+      if (abandonnees.has(l.echeanceId)) {
+        refus = MESSAGE_ECHEANCE_ABANDONNEE_CPT;
         break;
       }
       const caisse = chequesNonRetrouves.get(l.encaissementId) ?? lignesCouvertes.get(cleRattachementCpt(l));
@@ -687,12 +701,12 @@ async function calculerSuggestions(
     JOIN "CptClient" cl ON cl."id" = c."clientId"
     WHERE e."etat" = 'OUVERTE' AND e."montantDu" > e."montantRegle"
       AND e."montantDu" - e."montantRegle" BETWEEN ${mini}::numeric AND ${maxi}::numeric
-      AND (SELECT count(*) FROM "CptEcheance" a WHERE a."contratId" = e."contratId" AND a."etat" = 'OUVERTE' AND a."rang" < e."rang") < ${ECHEANCES_EN_COURS_PAR_CONTRAT_CPT}
+      AND (SELECT count(*) FROM "CptEcheance" a WHERE a."contratId" = e."contratId" AND a."etat" = 'OUVERTE' AND (a."datePrevue", a."rang") < (e."datePrevue", e."rang")) < ${ECHEANCES_EN_COURS_PAR_CONTRAT_CPT}
       AND NOT EXISTS (SELECT 1 FROM "CptRattachement" r
                       WHERE r."echeanceId" = e."id" AND r."encaissementId" = ${encaissementId} AND r."statut" IN ('PROPOSE', 'CONFIRME', 'VALIDE'))
-    ORDER BY e."contratId", e."rang"`;
+    ORDER BY e."contratId", e."datePrevue", e."rang"`;
   const couvertes = await refusLignesCouvertesCpt(db, lignes.map((l) => ({ encaissementId, echeanceId: l.echeanceId })));
-  // Lignes triées par contrat puis rang : la première restante de chaque contrat est la plus ancienne qui correspond.
+  // Lignes triées par contrat puis date prévue : la première restante de chaque contrat est la plus ancienne qui correspond.
   const parContrat = new Map<string, (typeof lignes)[number]>();
   for (const l of lignes) {
     if (!couvertes.has(cleRattachementCpt({ encaissementId, echeanceId: l.echeanceId })) && !parContrat.has(l.contratId)) parContrat.set(l.contratId, l);

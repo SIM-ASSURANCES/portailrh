@@ -70,6 +70,12 @@ export interface EcheanceRemunerationCpt {
   montantDu: bigint;
   /** Encaissé prouvé : somme des rattachements VALIDÉS (tenue à la validation). */
   montantRegle: bigint;
+  /** Date d'effet de la période de renouvellement (GC-3d) ; absente ou nulle = première période du contrat. */
+  periodeEffet?: string | null;
+  /** Acte qui a ajouté l'échéance ; absent ou nul = échéancier d'origine. Le dû s'arrondit par lot : un acte ne change jamais le dû d'un autre. */
+  acteId?: string | null;
+  /** Échéance abandonnée que celle-ci remplace (réduction par retrait). */
+  remplaceEcheanceId?: string | null;
 }
 
 export interface ContratRemunerationCpt {
@@ -237,6 +243,8 @@ export interface ContratDateCpt extends ContratRemunerationCpt {
   /** Jour du passage à ANNULE ou RESILIE ; nul = inconnu. */
   abandonneLe: string | null;
   echeances: readonly (EcheanceRemunerationCpt & {
+    /** Date de l'acte qui a ajouté l'échéance ; nulle = échéancier d'origine. */
+    acteLe?: string | null;
     /** Jour du passage à ANNULEE ; nul = inconnu. */
     abandonneeLe: string | null;
     /** Encaissé validé APRÈS la date demandée, à retirer de `montantRegle`. */
@@ -248,17 +256,31 @@ export interface ContratDateCpt extends ContratRemunerationCpt {
  * Le contrat tel qu'il était le jour `au` : un abandon DATÉ après `au` n'a pas encore eu lieu ; l'encaissé ne compte que les
  * rattachements validés au plus tard ce jour-là. Un abandon sans date connue reste appliqué (aucune date n'est inventée).
  */
-export function contratALaDateCpt(contrat: ContratDateCpt, au: string): ContratRemunerationCpt {
+export function contratALaDateCpt(contrat: ContratDateCpt, au: string, aGarder: ReadonlySet<string> = new Set()): ContratRemunerationCpt {
   const posterieur = (date: string | null) => date !== null && date > au;
   const abandonne = contrat.statut === "ANNULE" || contrat.statut === "RESILIE";
   return {
     ...contrat,
     statut: abandonne && posterieur(contrat.abandonneLe) ? "EN_COURS" : contrat.statut,
-    echeances: contrat.echeances.map((e) => ({
+    // Une échéance ajoutée par un acte daté APRÈS `au` n'existait pas, sauf si un versement fait au plus tard ce jour la touche
+    // déjà (`aGarder`) : l'effacer ferait disparaître le versement.
+    echeances: contrat.echeances.filter((e) => !(e.acteLe && e.acteLe > au) || aGarder.has(e.id)).map((e) => ({
       ...e,
       etat: e.etat === "ANNULEE" && posterieur(e.abandonneeLe) ? "OUVERTE" : e.etat,
       montantRegle: max0(e.montantRegle - e.regleApres),
     })),
+  };
+}
+
+/**
+ * Le contrat tel qu'il a été CRÉÉ : son échéancier d'origine, rien d'abandonné (comparaison avec les montants du bordereau de
+ * création, C-39).
+ */
+export function contratDOrigineRemunerationCpt(contrat: ContratRemunerationCpt): ContratRemunerationCpt {
+  return {
+    ...contrat,
+    statut: "EN_COURS",
+    echeances: contrat.echeances.filter((e) => !e.acteId).map((e) => ({ ...e, etat: e.etat === "ANNULEE" ? ("OUVERTE" as const) : e.etat })),
   };
 }
 
@@ -318,6 +340,8 @@ export function calculerLigneCpt(entree: {
 export interface LigneRemunerationCalculeeCpt extends MontantsLigneCpt {
   /** Clé stable : contrat | échéance | bénéficiaire | nature. */
   cle: string;
+  /** Date d'effet de la période de la ligne (GC-3d) : les lignes se figent période par période. */
+  periode?: string;
   /** Identifiant en base ; `null` tant qu'aucun règlement n'a touché ce contrat pour ce bénéficiaire et cette nature. */
   ligneId: string | null;
   contratId: string;
@@ -351,8 +375,11 @@ function decisionRetenue(decisions: readonly DecisionModeCpt[], contratId: strin
 }
 
 /**
- * Toutes les lignes de rémunération d'un contrat. Pour un (bénéficiaire, nature) déjà enregistré, la convention et le dû figés
- * priment sur la convention aujourd'hui en vigueur (une convention ajoutée après un règlement ne réécrit rien).
+ * Toutes les lignes de rémunération d'un contrat, PÉRIODE par période : la convention retenue est celle en vigueur à la date d'effet
+ * de la période (C-31 : un renouvellement sous le même numéro prend la convention de sa propre date). Dans une période, un
+ * (bénéficiaire, nature) déjà enregistré garde sa convention et son dû figés (une convention ajoutée après un règlement ne réécrit
+ * rien). Le dû s'arrondit par LOT d'échéances (échéancier d'origine, puis chaque acte) : ajouter une tranche ou renouveler ne change
+ * jamais un dû déjà calculé.
  */
 export function lignesContratCpt(entree: {
   contrat: ContratRemunerationCpt;
@@ -362,9 +389,48 @@ export function lignesContratCpt(entree: {
 }): { lignes: LigneRemunerationCalculeeCpt[]; conflits: ConflitConventionCpt[] } {
   const { contrat, conventions } = entree;
   const enregistrees = (entree.enregistrees ?? []).filter((l) => l.contratId === contrat.id);
-  const decisions = entree.decisions ?? [];
+  const parPeriode = new Map<string, EcheanceRemunerationCpt[]>();
+  for (const e of [...contrat.echeances].sort((a, b) => a.rang - b.rang)) {
+    const effet = e.periodeEffet ?? contrat.dateEffet;
+    parPeriode.set(effet, [...(parPeriode.get(effet) ?? []), e]);
+  }
+  // Un contrat sans échéance n'a pas de ligne, mais ses conflits de conventions restent signalés.
+  if (parPeriode.size === 0) parPeriode.set(contrat.dateEffet, []);
+
+  const lignes: LigneRemunerationCalculeeCpt[] = [];
+  const conflits = new Map<string, ConflitConventionCpt>();
+  for (const [effet, echeances] of [...parPeriode].sort(([a], [b]) => a.localeCompare(b))) {
+    const r = lignesPeriodeCpt({ ...contrat, dateEffet: effet, echeances }, conventions, enregistrees, entree.decisions ?? []);
+    lignes.push(...r.lignes);
+    for (const c of r.conflits) conflits.set(`${c.beneficiaireId}|${c.nature}|${c.conventionIds.join(",")}`, c);
+  }
+  return { lignes: trierLignesRemunerationCpt(lignes), conflits: [...conflits.values()] };
+}
+
+/** Dû initial de chaque échéance d'une période, calculé lot par lot (voir `lignesContratCpt`). */
+function dusParLot(echeances: readonly EcheanceRemunerationCpt[], taux: string, base: BaseConventionCpt): Map<string, bigint> | null {
+  const lots = new Map<string, EcheanceRemunerationCpt[]>();
+  for (const e of echeances) lots.set(e.acteId ?? "", [...(lots.get(e.acteId ?? "") ?? []), e]);
+  const dus = new Map<string, bigint>();
+  for (const lot of lots.values()) {
+    const calcules = dusInitiauxCpt(lot, taux, base);
+    if (!calcules) return null;
+    lot.forEach((e, i) => dus.set(e.id, calcules[i]));
+  }
+  return dus;
+}
+
+/** Les lignes d'UNE période : `contrat.dateEffet` est sa date d'effet, `contrat.echeances` ses échéances triées par rang. */
+function lignesPeriodeCpt(
+  contrat: ContratRemunerationCpt,
+  conventions: readonly ConventionRemunerationCpt[],
+  toutesEnregistrees: readonly LigneEnregistreeCpt[],
+  decisions: readonly DecisionModeCpt[],
+): { lignes: LigneRemunerationCalculeeCpt[]; conflits: ConflitConventionCpt[] } {
+  const echeances = contrat.echeances;
+  const siennes = new Set(echeances.map((e) => e.id));
+  const enregistrees = toutesEnregistrees.filter((l) => siennes.has(l.echeanceId));
   const parId = new Map(conventions.map((c) => [c.id, c]));
-  const echeances = [...contrat.echeances].sort((a, b) => a.rang - b.rang);
   const applicables = conventionsApplicablesCpt(conventions, contrat);
 
   const groupes = new Map<string, { beneficiaireId: string; nature: NatureRemunerationCpt; convention: ConventionRemunerationCpt; figees: Map<string, LigneEnregistreeCpt> }>();
@@ -384,24 +450,29 @@ export function lignesContratCpt(entree: {
 
   const lignes: LigneRemunerationCalculeeCpt[] = [];
   for (const groupe of groupes.values()) {
-    const dus = dusInitiauxCpt(echeances, groupe.convention.taux, groupe.convention.base);
+    const dus = dusParLot(echeances, groupe.convention.taux, groupe.convention.base);
     if (!dus) throw new Error(`Taux invalide sur la convention ${groupe.convention.id}.`);
     const decision = decisionRetenue(decisions, contrat.id, groupe.beneficiaireId, groupe.nature);
     const mode = decision?.mode ?? groupe.convention.modeReglement;
-    echeances.forEach((echeance, i) => {
+    const duInitialDe = (e: EcheanceRemunerationCpt) => groupe.figees.get(e.id)?.du ?? (dus.get(e.id) as bigint);
+    for (const echeance of echeances) {
       const figee = groupe.figees.get(echeance.id);
       const montants = calculerLigneCpt({
         contrat,
         echeance,
-        duInitial: figee ? figee.du : dus[i],
+        duInitial: duInitialDe(echeance),
         faitGenerateur: groupe.convention.faitGenerateur,
         mode,
         paye: figee?.paye ?? ZERO,
         payeEnUneFois: figee?.payeEnUneFois ?? ZERO,
       });
+      // Échéance remplacée par une autre (retrait) : seul ce que le remplacement ne reprend pas est « à régulariser ».
+      const remplacement = echeances.find((e) => e.remplaceEcheanceId === echeance.id);
       lignes.push({
         ...montants,
+        aRegulariser: remplacement ? max0(montants.aRegulariser - duInitialDe(remplacement)) : montants.aRegulariser,
         cle: cleLigneRemunerationCpt(contrat.id, echeance.id, groupe.beneficiaireId, groupe.nature),
+        periode: contrat.dateEffet,
         ligneId: figee?.id ?? null,
         contratId: contrat.id,
         numPolice: contrat.numPolice,
@@ -419,10 +490,10 @@ export function lignesContratCpt(entree: {
         primeEncaissee: echeance.montantRegle,
         primeAbandonnee: primeAbandonneeCpt(contrat, echeance),
       });
-    });
+    }
   }
   const conflits = applicables.conflits.filter((c) => !groupes.has(`${c.beneficiaireId}|${c.nature}`));
-  return { lignes: trierLignesRemunerationCpt(lignes), conflits };
+  return { lignes, conflits };
 }
 
 /** Les plus anciennes d'abord : date prévue de l'échéance, puis police, rang et nature. */

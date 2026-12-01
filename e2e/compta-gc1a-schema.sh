@@ -251,4 +251,26 @@ psql_cpt -d postgres -c 'CREATE DATABASE compta_caisse' >/dev/null
 (DATABASE_URL="postgresql://postgres:pw@localhost:${PORT}/compta_caisse?schema=public" bash -c 'cd backend && npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code --config prisma7.config.ts >/dev/null 2>&1; code=$?; if [ $code -eq 0 ]; then echo "OK  migrate diff vide (schéma et migrations alignés)"; else echo "KO  migrate diff non vide (code $code)"; exit 1; fi')
 DATABASE_URL="postgresql://postgres:pw@localhost:${PORT}/compta_caisse?schema=public" npx tsx e2e/compta-gc4f-caisse.ts | tail -80
 
+echo "== 24. Actes sur un contrat existant (GC-3d), sur une base FRAÎCHE =="
+psql_cpt -d postgres -c 'CREATE DATABASE compta_act' >/dev/null
+(DATABASE_URL="postgresql://postgres:pw@localhost:${PORT}/compta_act?schema=public" bash -c 'cd backend && npx prisma migrate deploy --config prisma7.config.ts 2>&1 | grep -E "successfully applied|rror"')
+# Rejeu direct du SQL de la migration sur la base déjà migrée : sans effet, sans erreur, aucun écart.
+docker exec -i "$NOM" psql -U postgres -d compta_act -v ON_ERROR_STOP=1 -q < backend/prisma/migrations/20261210090000_compta_actes/migration.sql >/dev/null 2>&1 && echo "OK  SQL de la migration des actes rejoué sans erreur" || { echo "KO : rejeu de la migration des actes"; exit 1; }
+(DATABASE_URL="postgresql://postgres:pw@localhost:${PORT}/compta_act?schema=public" bash -c 'cd backend && npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code --config prisma7.config.ts >/dev/null 2>&1') && echo "OK  migrate diff vide après le rejeu" || { echo "KO : écart après rejeu"; exit 1; }
+DATABASE_URL="postgresql://postgres:pw@localhost:${PORT}/compta_act?schema=public" npx tsx e2e/compta-gc3d-actes.ts | tail -80
+# Ordre de fusion : GC-4f (20261211090000) est déjà appliquée quand arrive celle de GC-3d (20261210090000, horodatage antérieur).
+psql_cpt -d postgres -c 'CREATE DATABASE compta_ordre' >/dev/null
+SANS="backend/prisma/.migrations_sans_actes"; CONF="backend/prisma7.sans-actes.config.ts"
+rm -rf "$SANS" "$CONF"; cp -r backend/prisma/migrations "$SANS"; rm -rf "$SANS/20261210090000_compta_actes"
+sed 's|path: "prisma/migrations"|path: "prisma/.migrations_sans_actes"|' backend/prisma7.config.ts > "$CONF"
+ORDRE="postgresql://postgres:pw@localhost:${PORT}/compta_ordre?schema=public"
+(DATABASE_URL="$ORDRE" bash -c 'cd backend && npx prisma migrate deploy --config prisma7.sans-actes.config.ts 2>&1 | grep -E "successfully applied|rror"')
+rm -rf "$SANS" "$CONF"
+verifier_ordre() { docker exec -i "$NOM" psql -U postgres -d compta_ordre -v ON_ERROR_STOP=1 -q -t -A -c "$1"; }
+[ "$(verifier_ordre "SELECT count(*) FROM _prisma_migrations WHERE migration_name IN ('20261211090000_compta_cheques_especes','20261210090000_compta_actes')")" = "1" ] && echo "OK  base préparée avec la migration de GC-4f et sans celle de GC-3d" || { echo "KO : base de départ inattendue"; exit 1; }
+(DATABASE_URL="$ORDRE" bash -c 'cd backend && npx prisma migrate deploy --config prisma7.config.ts 2>&1 | grep -E "compta_actes|successfully applied|rror"')
+[ "$(verifier_ordre "SELECT count(*) FROM _prisma_migrations WHERE migration_name = '20261210090000_compta_actes' AND finished_at IS NOT NULL")" = "1" ] && echo "OK  la migration de GC-3d s'applique après celle de GC-4f" || { echo "KO : migration de GC-3d non appliquée après GC-4f"; exit 1; }
+(DATABASE_URL="$ORDRE" bash -c 'cd backend && npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code --config prisma7.config.ts >/dev/null 2>&1') && echo "OK  migrate diff vide dans cet ordre" || { echo "KO : écart dans cet ordre"; exit 1; }
+[ "$(verifier_ordre "SELECT count(*) FROM pg_trigger WHERE tgname IN ('cpt_rattachement_valide_cheque','cpt_rattachement_valide_cheque_remplacee','cpt_rattachement_echeance_abandonnee')")" = "3" ] && echo "OK  les trois gardes de rattachement sont en place" || { echo "KO : gardes manquantes"; exit 1; }
+
 echo "GC-1a, GC-1b, GC-1e, GC-1f, GC-2a, GC-2d, GC-3a, GC-3c, GC-4a, GC-4d, GC-5b, GC-5c, GC-6b, GC-8a, GC-8b, GC-8f, GC-9a et GC-9c : schéma, paramètres, tâches planifiées, formats d'import, référentiels, index de recherche, production, import de production, encaissements, import des relevés, rattachements, relances, rémunération des partenaires et migrations des 29 et 30 novembre vérifiés."

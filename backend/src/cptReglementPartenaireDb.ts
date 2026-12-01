@@ -37,7 +37,7 @@ export async function moisCloturePourCpt(db: RemunerationEcritureDbCpt, date: st
 }
 
 /**
- * Enregistre (une fois pour toutes) les lignes des couples (contrat, bénéficiaire, nature) touchés : TOUTES les échéances du couple
+ * Enregistre (une fois pour toutes) les lignes des couples (contrat, période, bénéficiaire, nature) touchés : TOUTES les échéances du couple
  * avec la même convention, pour que le dû figé garde le reliquat exact. Renvoie l'identifiant de chaque clé.
  */
 export async function enregistrerLignesRemunerationCpt(
@@ -46,8 +46,10 @@ export async function enregistrerLignesRemunerationCpt(
   cles: ReadonlySet<string>,
   p: ParametresRemunerationCpt,
 ): Promise<Map<string, string>> {
-  const touches = new Set(lignes.filter((l) => cles.has(l.cle)).map((l) => `${l.contratId}|${l.beneficiaireId}|${l.nature}`));
-  const concernees = lignes.filter((l) => touches.has(`${l.contratId}|${l.beneficiaireId}|${l.nature}`));
+  // Couple (contrat, bénéficiaire, nature) d'UNE période : payer une période ne fige pas la convention des autres (C-31, GC-3d).
+  const couple = (l: LigneRemunerationCalculeeCpt) => `${l.contratId}|${l.periode ?? ""}|${l.beneficiaireId}|${l.nature}`;
+  const touches = new Set(lignes.filter((l) => cles.has(l.cle)).map(couple));
+  const concernees = lignes.filter((l) => touches.has(couple(l)));
   const nouvelles = concernees.filter((l) => l.ligneId === null);
   if (nouvelles.length > 0) {
     await db.cptLigneRemuneration.createMany({
