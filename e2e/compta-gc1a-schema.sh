@@ -278,4 +278,13 @@ verifier_ordre() { docker exec -i "$NOM" psql -U postgres -d compta_ordre -v ON_
 (DATABASE_URL="$ORDRE" bash -c 'cd backend && npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code --config prisma7.config.ts >/dev/null 2>&1') && echo "OK  migrate diff vide dans cet ordre" || { echo "KO : écart dans cet ordre"; exit 1; }
 [ "$(verifier_ordre "SELECT count(*) FROM pg_trigger WHERE tgname IN ('cpt_rattachement_valide_cheque','cpt_rattachement_valide_cheque_remplacee','cpt_rattachement_echeance_abandonnee')")" = "3" ] && echo "OK  les trois gardes de rattachement sont en place" || { echo "KO : gardes manquantes"; exit 1; }
 
+echo "== 25. Anomalies accélérées (GC-10 10a-d) : identiques au calcul direct, sur une base FRAÎCHE =="
+psql_cpt -d postgres -c 'CREATE DATABASE compta_anom' >/dev/null
+(DATABASE_URL="postgresql://postgres:pw@localhost:${PORT}/compta_anom?schema=public" bash -c 'cd backend && npx prisma migrate deploy --config prisma7.config.ts 2>&1 | grep -E "successfully applied|rror"')
+for m in 20261214090000_compta_suites_corr 20261215090000_compta_anomalies 20261215110000_compta_anomalies_perf; do
+  docker exec -i "$NOM" psql -U postgres -d compta_anom -v ON_ERROR_STOP=1 -q < "backend/prisma/migrations/$m/migration.sql" >/dev/null 2>&1 && echo "OK  SQL de la migration $m rejoué sans erreur" || { echo "KO : rejeu de $m"; exit 1; }
+done
+(DATABASE_URL="postgresql://postgres:pw@localhost:${PORT}/compta_anom?schema=public" bash -c 'cd backend && npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code --config prisma7.config.ts >/dev/null 2>&1') && echo "OK  migrate diff vide après le rejeu" || { echo "KO : écart après rejeu"; exit 1; }
+DATABASE_URL="postgresql://postgres:pw@localhost:${PORT}/compta_anom?schema=public" npx tsx e2e/compta-gc10a-identite.ts | tail -20
+
 echo "GC-1a, GC-1b, GC-1e, GC-1f, GC-2a, GC-2d, GC-3a, GC-3c, GC-4a, GC-4d, GC-5b, GC-5c, GC-6b, GC-8a, GC-8b, GC-8f, GC-9a et GC-9c : schéma, paramètres, tâches planifiées, formats d'import, référentiels, index de recherche, production, import de production, encaissements, import des relevés, rattachements, relances, rémunération des partenaires et migrations des 29 et 30 novembre vérifiés."

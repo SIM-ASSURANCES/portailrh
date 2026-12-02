@@ -3210,6 +3210,8 @@ model CptEncaissement {
 
   remboursementsTropVerse CptRecuperationTropVerse[]
 
+  pairesDoublonA CptPaireDoublon[] @relation("CptPaireDoublonA")
+  pairesDoublonB CptPaireDoublon[] @relation("CptPaireDoublonB")
   @@unique([compteId, referenceReleve])
   @@index([statut, dateValeur])
   @@index([compteId, dateValeur])
@@ -3875,4 +3877,17 @@ model CptTraitementAnomalie {
 
   @@unique([type, cle])
   @@index([type, traiteeAt])
+}
+
+/// Paire CANDIDATE de double comptage entre comptes (GC-10 10a-d), inscrite par un trigger à la création de l'encaissement : les champs
+/// qui la forment ne changent jamais ; son éligibilité (type de flux, part « pas une prime », compte) se lit à l'affichage.
+model CptPaireDoublon {
+  encaissementAId String
+  encaissementA   CptEncaissement @relation("CptPaireDoublonA", fields: [encaissementAId], references: [id], onDelete: Cascade)
+  encaissementBId String
+  encaissementB   CptEncaissement @relation("CptPaireDoublonB", fields: [encaissementBId], references: [id], onDelete: Cascade)
+  motif           String
+
+  @@id([encaissementAId, encaissementBId])
+  @@index([encaissementBId])
 }

@@ -6,7 +6,7 @@
  * partagée, qu'aucun module ne détectait en permanence, sont écrits ici.
  */
 
-import type { Prisma, PrismaClient } from "./generated/prisma/client";
+import { Prisma, type PrismaClient } from "./generated/prisma/client";
 import { listerTaxeARegulariserCpt } from "./cptAnnulationRattachementDb";
 import { traiterAnomalieCpt } from "./cptAnomalies";
 import { ecrireAudit } from "./cptAudit";
@@ -57,37 +57,18 @@ function fait(type: TypeDetectionCpt, a: Omit<AnomalieDetecteeCpt, "type" | "tra
 // Détections calculées à l'affichage
 // ---------------------------------------------------------------------------------------------------------------------
 
-async function doublesComptages(db: CptDetectionDb): Promise<AnomalieDetecteeCpt[]> {
-  const paires = await db.$queryRaw<
-    { aId: string; aRef: string; aDate: Date; aCompte: string; aLib: string; bId: string; bRef: string; bDate: Date; bLib: string; montant: Prisma.Decimal; motif: string }[]
-  >`
-    WITH c AS (
-      SELECT e."id", e."compteId", e."montant", e."dateValeur", e."referenceReleve", e."telephone", e."referenceClient", e."payeur"
-      FROM "CptEncaissement" e JOIN "CptCompte" k ON k."id" = e."compteId" AND k."type" <> 'CAISSE'
-      WHERE e."typeFlux" = 'ENCAISSEMENT' AND e."montant" > e."montantPasUnePrime"
-    ), cles AS (
-      SELECT "id", "compteId", "montant", "dateValeur", 'ref:' || upper(btrim("referenceReleve")) AS cle FROM c
-      UNION ALL SELECT "id", "compteId", "montant", "dateValeur", 'tel:' || regexp_replace("telephone", '\D', '', 'g') FROM c WHERE length(regexp_replace(COALESCE("telephone", ''), '\D', '', 'g')) >= 8
-      UNION ALL SELECT "id", "compteId", "montant", "dateValeur", 'cli:' || upper(btrim("referenceClient")) FROM c WHERE length(btrim(COALESCE("referenceClient", ''))) >= 4
-      UNION ALL SELECT "id", "compteId", "montant", "dateValeur", 'pay:' || upper(btrim("payeur")) FROM c WHERE length(btrim(COALESCE("payeur", ''))) >= 4
-    ), p AS (
-      SELECT a."id" AS "aId", b."id" AS "bId", min(left(a.cle, 3)) AS motif
-      FROM cles a JOIN cles b ON a."montant" = b."montant" AND a.cle = b.cle AND a."compteId" <> b."compteId" AND a."id" < b."id"
-        AND (a.cle LIKE 'ref:%' OR abs(a."dateValeur" - b."dateValeur") <= 1)
-      GROUP BY a."id", b."id"
-    )
-    SELECT p."aId", x."reference" AS "aRef", x."dateValeur" AS "aDate", x."compteId" AS "aCompte", kx."libelle" AS "aLib",
-           p."bId", y."reference" AS "bRef", y."dateValeur" AS "bDate", ky."libelle" AS "bLib", x."montant", p.motif
-    FROM p
-    JOIN "CptEncaissement" x ON x."id" = p."aId" JOIN "CptCompte" kx ON kx."id" = x."compteId"
-    JOIN "CptEncaissement" y ON y."id" = p."bId" JOIN "CptCompte" ky ON ky."id" = y."compteId"
-    ORDER BY greatest(x."dateValeur", y."dateValeur") DESC, x."reference"`;
-  const MOTIFS: Record<string, string> = { ref: "même référence", tel: "même numéro de téléphone", cli: "même référence du client", pay: "même payeur" };
+interface PaireDoublonCpt {
+  aId: string; aRef: string; aDate: Date; aCompte: string; aLib: string; bId: string; bRef: string; bDate: Date; bLib: string; montant: Prisma.Decimal; motif: string;
+}
+
+const MOTIFS_DOUBLON: Record<string, string> = { ref: "même référence", tel: "même numéro de téléphone", cli: "même référence du client", pay: "même payeur" };
+
+function faitsDoublons(paires: PaireDoublonCpt[]): AnomalieDetecteeCpt[] {
   return paires.map((p) =>
     fait("DOUBLE_COMPTAGE_COMPTES", {
       cle: cleFaitCpt.doubleComptage(p.aId, p.bId),
       libelle: `${p.aRef} (${p.aLib}) et ${p.bRef} (${p.bLib})`,
-      detail: `Même montant sur deux comptes, ${MOTIFS[p.motif] ?? "même identifiant"}, les ${jourFr(iso(p.aDate))} et ${jourFr(iso(p.bDate))}.`,
+      detail: `Même montant sur deux comptes, ${MOTIFS_DOUBLON[p.motif] ?? "même identifiant"}, les ${jourFr(iso(p.aDate))} et ${jourFr(iso(p.bDate))}.`,
       date: iso(p.aDate > p.bDate ? p.aDate : p.bDate),
       compteId: p.aCompte,
       partenaireIds: [],
@@ -97,18 +78,72 @@ async function doublesComptages(db: CptDetectionDb): Promise<AnomalieDetecteeCpt
   );
 }
 
+/**
+ * Doubles comptages entre comptes : les paires candidates inscrites par la base (`CptPaireDoublon`), dont on ne garde que celles encore
+ * éligibles AUJOURD'HUI (deux crédits qui comptent une prime, hors caisse). Jamais périmé : rien n'est à rafraîchir.
+ */
+export async function doublesComptagesCpt(db: CptDetectionDb): Promise<AnomalieDetecteeCpt[]> {
+  return faitsDoublons(
+    await db.$queryRaw<PaireDoublonCpt[]>`
+      SELECT x."id" AS "aId", x."reference" AS "aRef", x."dateValeur" AS "aDate", x."compteId" AS "aCompte", kx."libelle" AS "aLib",
+             y."id" AS "bId", y."reference" AS "bRef", y."dateValeur" AS "bDate", ky."libelle" AS "bLib", x."montant", p."motif"
+      FROM "CptPaireDoublon" p
+      JOIN "CptEncaissement" x ON x."id" = p."encaissementAId" AND x."typeFlux" = 'ENCAISSEMENT' AND x."montant" > x."montantPasUnePrime"
+      JOIN "CptCompte" kx ON kx."id" = x."compteId" AND kx."type" <> 'CAISSE'
+      JOIN "CptEncaissement" y ON y."id" = p."encaissementBId" AND y."typeFlux" = 'ENCAISSEMENT' AND y."montant" > y."montantPasUnePrime"
+      JOIN "CptCompte" ky ON ky."id" = y."compteId" AND ky."type" <> 'CAISSE'
+      ORDER BY greatest(x."dateValeur", y."dateValeur") DESC, x."reference", y."reference"`,
+  );
+}
+
+/** Le même résultat calculé DIRECTEMENT sur tous les encaissements : la référence des tests (trop lent pour un écran). */
+export async function doublesComptagesDirectsCpt(db: CptDetectionDb): Promise<AnomalieDetecteeCpt[]> {
+  return faitsDoublons(
+    await db.$queryRaw<PaireDoublonCpt[]>`
+      WITH c AS (
+        SELECT e."id", e."compteId", e."montant", e."dateValeur", e."referenceReleve", e."telephone", e."referenceClient", e."payeur"
+        FROM "CptEncaissement" e JOIN "CptCompte" k ON k."id" = e."compteId" AND k."type" <> 'CAISSE'
+        WHERE e."typeFlux" = 'ENCAISSEMENT' AND e."montant" > e."montantPasUnePrime"
+      ), cles AS (
+        SELECT "id", "compteId", "montant", "dateValeur", 'ref:' || upper(btrim("referenceReleve")) AS cle FROM c
+        UNION ALL SELECT "id", "compteId", "montant", "dateValeur", 'tel:' || regexp_replace("telephone", '\D', '', 'g') FROM c WHERE length(regexp_replace(COALESCE("telephone", ''), '\D', '', 'g')) >= 8
+        UNION ALL SELECT "id", "compteId", "montant", "dateValeur", 'cli:' || upper(btrim("referenceClient")) FROM c WHERE length(btrim(COALESCE("referenceClient", ''))) >= 4
+        UNION ALL SELECT "id", "compteId", "montant", "dateValeur", 'pay:' || upper(btrim("payeur")) FROM c WHERE length(btrim(COALESCE("payeur", ''))) >= 4
+      ), p AS (
+        SELECT a."id" AS "aId", b."id" AS "bId", min(left(a.cle, 3)) AS motif
+        FROM cles a JOIN cles b ON a."montant" = b."montant" AND a.cle = b.cle AND a."compteId" <> b."compteId" AND a."id" < b."id"
+          AND (a.cle LIKE 'ref:%' OR abs(a."dateValeur" - b."dateValeur") <= 1)
+        GROUP BY a."id", b."id"
+      )
+      SELECT p."aId", x."reference" AS "aRef", x."dateValeur" AS "aDate", x."compteId" AS "aCompte", kx."libelle" AS "aLib",
+             p."bId", y."reference" AS "bRef", y."dateValeur" AS "bDate", ky."libelle" AS "bLib", x."montant", p.motif
+      FROM p
+      JOIN "CptEncaissement" x ON x."id" = p."aId" JOIN "CptCompte" kx ON kx."id" = x."compteId"
+      JOIN "CptEncaissement" y ON y."id" = p."bId" JOIN "CptCompte" ky ON ky."id" = y."compteId"
+      ORDER BY greatest(x."dateValeur", y."dateValeur") DESC, x."reference", y."reference"`,
+  );
+}
+
 async function referencesMultiples(db: CptDetectionDb): Promise<AnomalieDetecteeCpt[]> {
   const lignes = await db.$queryRaw<{ reference: string; polices: string[]; partenaires: (string | null)[]; date: Date }[]>`
-    WITH d AS (
-      SELECT c."referencePaiementDeclaree" AS reference, c."numPolice", c."partenaireApporteurId" AS p, c."creeAt" FROM "CptContrat" c WHERE c."referencePaiementDeclaree" IS NOT NULL
+    WITH r AS (
+      SELECT "referencePaiementDeclaree" AS reference, "id" AS "contratId" FROM "CptContrat" WHERE "referencePaiementDeclaree" IS NOT NULL
+      UNION ALL SELECT "referencePaiementDeclaree", "contratId" FROM "CptActe" WHERE "referencePaiementDeclaree" IS NOT NULL
+      UNION ALL SELECT "referencePaiementDeclaree", "contratId" FROM "CptActeAttente" WHERE "referencePaiementDeclaree" IS NOT NULL AND "traiteAt" IS NULL
+    ), partagees AS (
+      SELECT reference FROM r GROUP BY reference HAVING min("contratId") <> max("contratId")
+    ), d AS (
+      SELECT c."referencePaiementDeclaree" AS reference, c."numPolice", c."partenaireApporteurId" AS p, c."creeAt"
+      FROM partagees g JOIN "CptContrat" c ON c."referencePaiementDeclaree" = g.reference
       UNION ALL
-      SELECT a."referencePaiementDeclaree", c."numPolice", c."partenaireApporteurId", a."creeAt" FROM "CptActe" a JOIN "CptContrat" c ON c."id" = a."contratId" WHERE a."referencePaiementDeclaree" IS NOT NULL
+      SELECT a."referencePaiementDeclaree", c."numPolice", c."partenaireApporteurId", a."creeAt"
+      FROM partagees g JOIN "CptActe" a ON a."referencePaiementDeclaree" = g.reference JOIN "CptContrat" c ON c."id" = a."contratId"
       UNION ALL
-      SELECT a."referencePaiementDeclaree", c."numPolice", c."partenaireApporteurId", a."creeAt" FROM "CptActeAttente" a JOIN "CptContrat" c ON c."id" = a."contratId"
-      WHERE a."referencePaiementDeclaree" IS NOT NULL AND a."traiteAt" IS NULL
+      SELECT a."referencePaiementDeclaree", c."numPolice", c."partenaireApporteurId", a."creeAt"
+      FROM partagees g JOIN "CptActeAttente" a ON a."referencePaiementDeclaree" = g.reference AND a."traiteAt" IS NULL JOIN "CptContrat" c ON c."id" = a."contratId"
     )
     SELECT reference, array_agg(DISTINCT "numPolice") AS polices, array_agg(DISTINCT p) AS partenaires, max("creeAt") AS date
-    FROM d GROUP BY reference HAVING count(DISTINCT "numPolice") > 1
+    FROM d GROUP BY reference
     ORDER BY max("creeAt") DESC, reference`;
   return lignes.map((l) =>
     fait("REFERENCE_MULTIPLE", {
@@ -285,7 +320,7 @@ async function tauxManquants(db: CptDetectionDb): Promise<AnomalieDetecteeCpt[]>
 
 /** Les détections « en liste » : bornées par nature, lues en entier puis filtrées et paginées. */
 const LISTES: Partial<Record<TypeDetectionCpt, (db: CptDetectionDb, p: { maintenant: Date; delaiRemise: number }) => Promise<AnomalieDetecteeCpt[]>>> = {
-  DOUBLE_COMPTAGE_COMPTES: (db) => doublesComptages(db),
+  DOUBLE_COMPTAGE_COMPTES: (db) => doublesComptagesCpt(db),
   PIECE_CAISSE_LIGNE_DOUBLE: (db, p) => piecesDeCaisseDoubles(db, p.delaiRemise),
   REMISE_LIGNE_DOUTEUSE: (db, p) => remisesDouteuses(db, p.delaiRemise),
   REMISE_NON_RETROUVEE: (db, p) => remisesNonRetrouvees(db, p.maintenant, p.delaiRemise),
@@ -359,14 +394,56 @@ async function sourceEncaissements(db: CptDetectionDb, f: FiltresAnomaliesCpt, m
   };
 }
 
+/**
+ * Les mêmes contrats que `contratsSansEncaissementWhere` (contrôle hebdomadaire), en une requête groupée : le filtre généré par Prisma
+ * évalue deux sous-requêtes corrélées sous un OU et ne tient pas à ce volume. Le test `compta-gc10a-identite.ts` compare les deux, filtre
+ * par filtre. `exclus` : contrats dont le fait actuel est déjà traité.
+ */
+export function sqlContratsSansEncaissementCpt(f: Pick<FiltresAnomaliesCpt, "du" | "au" | "compteId" | "partenaireId">, exclus: readonly string[]) {
+  const du = f.du;
+  const au = f.au;
+  const partenaire = f.partenaireId;
+  // Un contrat n'a pas de compte d'encaissement : un filtre de compte écarte tout.
+  const aucun = f.compteId !== null;
+  return Prisma.sql`
+    WITH ids AS (
+      SELECT c."id" FROM "CptContrat" c
+      WHERE c."declarePaye" AND c."statut" <> 'ANNULE'
+        AND (${du}::date IS NULL OR c."datePaiementDeclaree" >= ${du}::date OR (c."datePaiementDeclaree" IS NULL AND c."creeAt" >= ${du}::date))
+        AND (${au}::date IS NULL OR c."datePaiementDeclaree" <= ${au}::date OR (c."datePaiementDeclaree" IS NULL AND c."creeAt" < ${au}::date + 1))
+        AND NOT EXISTS (
+          SELECT 1 FROM "CptEcheance" e JOIN "CptRattachement" r ON r."echeanceId" = e."id"
+          WHERE e."contratId" = c."id" AND r."statut" IN ('PROPOSE', 'CONFIRME', 'VALIDE') AND NOT EXISTS (SELECT 1 FROM "CptAnnulationRattachement" n WHERE n."rattachementId" = r."id"))
+      UNION
+      SELECT c."id" FROM "CptActe" a
+      JOIN "CptEcheance" e ON e."acteId" = a."id" AND e."etat" <> 'ANNULEE'
+      JOIN "CptContrat" c ON c."id" = e."contratId" AND c."statut" <> 'ANNULE'
+      WHERE a."declarePaye"
+        AND (${du}::date IS NULL OR a."datePaiementDeclaree" >= ${du}::date
+             OR (a."datePaiementDeclaree" IS NULL AND (c."datePaiementDeclaree" >= ${du}::date OR (c."datePaiementDeclaree" IS NULL AND c."creeAt" >= ${du}::date))))
+        AND (${au}::date IS NULL OR a."datePaiementDeclaree" <= ${au}::date
+             OR (a."datePaiementDeclaree" IS NULL AND (c."datePaiementDeclaree" <= ${au}::date OR (c."datePaiementDeclaree" IS NULL AND c."creeAt" < ${au}::date + 1))))
+        AND NOT EXISTS (
+          SELECT 1 FROM "CptRattachement" r
+          WHERE r."echeanceId" = e."id" AND r."statut" IN ('PROPOSE', 'CONFIRME', 'VALIDE') AND NOT EXISTS (SELECT 1 FROM "CptAnnulationRattachement" n WHERE n."rattachementId" = r."id"))
+    )
+    SELECT c."id", c."datePaiementDeclaree", c."numPolice" FROM ids JOIN "CptContrat" c ON c."id" = ids."id"
+    WHERE NOT ${aucun}::boolean AND (${partenaire}::text IS NULL OR c."partenaireApporteurId" = ${partenaire}::text) AND NOT (c."id" = ANY(${[...exclus]}::text[]))`;
+}
+
 async function sourceContrats(db: CptDetectionDb, f: FiltresAnomaliesCpt, maintenant: Date, cles: ReadonlySet<string>): Promise<SourceLongue> {
+  // La référence (calcul direct du module) sert aux faits précis : traités à écarter, fait à retrouver.
   const base = contratsSansEncaissementWhere(filtresSuivi(f), maintenant);
   const ids = [...cles].map((c) => c.split(":")[1]);
   const dejaLa = ids.length ? await db.cptContrat.findMany({ where: { AND: [base, { id: { in: ids } }] }, select: SELECTION_CT }) : [];
-  const where: Prisma.CptContratWhereInput = f.compteId ? { id: { in: [] } } : { AND: [base, { id: { notIn: idsTraites(dejaLa.map(faitContrat), cles) } }] };
+  const requete = sqlContratsSansEncaissementCpt(f, idsTraites(dejaLa.map(faitContrat), cles));
   return {
-    compter: () => db.cptContrat.count({ where }),
-    lire: async (saut, prendre) => (await db.cptContrat.findMany({ where, orderBy: [{ datePaiementDeclaree: "asc" }, { numPolice: "asc" }], skip: saut, take: prendre, select: SELECTION_CT })).map(faitContrat),
+    compter: async () => (await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM (${requete}) t`)[0].n,
+    lire: async (saut, prendre) => {
+      const page = await db.$queryRaw<{ id: string }[]>`SELECT t."id" FROM (${requete}) t ORDER BY t."datePaiementDeclaree" ASC NULLS LAST, t."numPolice" OFFSET ${saut} LIMIT ${Math.min(prendre, 2_000_000_000)}`;
+      const lus = new Map((await db.cptContrat.findMany({ where: { id: { in: page.map((p) => p.id) } }, select: SELECTION_CT })).map((c) => [c.id, c]));
+      return page.map((p) => faitContrat(lus.get(p.id)!));
+    },
     retrouver: async (cle) => {
       const c = await db.cptContrat.findFirst({ where: { AND: [base, { id: cle.split(":")[1] ?? "" }] }, select: SELECTION_CT });
       const trouve = c ? faitContrat(c) : null;
@@ -386,6 +463,13 @@ function whereImportSql(f: FiltresAnomaliesCpt) {
 
 async function comptesImports(db: CptDetectionDb, f: FiltresAnomaliesCpt): Promise<{ type: string; total: number }[]> {
   const w = whereImportSql(f);
+  if (!w.compte && !w.partenaire) {
+    const sansJointure = await db.$queryRaw<{ type: string; total: number }[]>`
+      SELECT a."type", count(*)::int AS total FROM "CptAnomalie" a
+      WHERE a."statut"::text = ${w.statut} AND (${w.du}::date IS NULL OR a."creeAt"::date >= ${w.du}::date) AND (${w.au}::date IS NULL OR a."creeAt"::date <= ${w.au}::date)
+      GROUP BY a."type" ORDER BY a."type"`;
+    return sansJointure.map((l) => ({ type: PREFIXE_TYPE_IMPORT_CPT + l.type, total: l.total }));
+  }
   const lignes = await db.$queryRaw<{ type: string; total: number }[]>`
     SELECT a."type", count(*)::int AS total
     FROM "CptAnomalie" a

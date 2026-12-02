@@ -148,6 +148,7 @@ export const CLASSIFICATION_TABLES: Record<string, ClassementTable> = {
   CptTropVerse: C("créances « trop-versé » sur les partenaires (C-42) : jamais modifiées ni supprimées ligne par ligne (triggers), remise à zéro propre au module par TRUNCATE (lot GC-11)"),
   CptRecuperationTropVerse: C("récupérations des créances « trop-versé » : mêmes gardes, même remise à zéro"),
   CptAffectationReimputation: C("affectations des réimputations de trop-versé aux lignes de rémunération : mêmes gardes, même remise à zéro"),
+  CptPaireDoublon: C("paires candidates de doubles comptages (GC-10), inscrites par la base à la création d'un encaissement : suivent les encaissements"),
   CptTraitementAnomalie: C("anomalies détectées marquées traitées (GC-10) : ajout seul (trigger), remise à zéro propre au module (lot GC-11)"),
   CptAnnulationRattachement: C("annulations tracées de rattachements validés (C-83) : jamais modifiées ni supprimées (trigger), remise à zéro propre au module (lot GC-11)"),
   CptAnnulationRemuneration: C("annulations tracées de règlements et de compensations : jamais modifiées ni supprimées (trigger), remise à zéro propre au module (lot GC-11)"),
