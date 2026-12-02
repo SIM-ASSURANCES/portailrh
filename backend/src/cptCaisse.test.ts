@@ -216,7 +216,7 @@ describe("chèque impayé", () => {
   it("refuse un chèque rattaché et validé en disant quoi faire, un chèque non remis, un rattachement en cours, une avance de taxe", () => {
     expect(refusImpayeCpt(libre)).toBeNull();
     expect(refusImpayeCpt({ ...libre, rattachementsValides: 1 })).toBe(MESSAGE_IMPAYE_RATTACHE_CPT);
-    expect(MESSAGE_IMPAYE_RATTACHE_CPT).toMatch(/prévenez le Responsable Finances/);
+    expect(MESSAGE_IMPAYE_RATTACHE_CPT).toMatch(/faites d'abord annuler ce rattachement par une personne qui en a le droit/);
     expect(refusImpayeCpt({ ...libre, statut: "RECU" })).toMatch(/pas encore été remis/);
     expect(refusImpayeCpt({ ...libre, statut: "IMPAYE" })).toMatch(/déjà impayé/);
     expect(refusImpayeCpt({ ...libre, rattachementsEnCours: 1 })).toMatch(/rejette d'abord/);

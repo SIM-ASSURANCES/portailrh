@@ -164,9 +164,9 @@ export interface SituationChequeCpt {
 }
 
 export const MESSAGE_IMPAYE_RATTACHE_CPT =
-  "Ce chèque est rattaché à une échéance par un rattachement validé : l'application ne défait rien toute seule et ne le marque pas impayé. " +
-  "Ne saisissez aucune écriture de compensation : prévenez le Responsable Finances, Comptabilité & RH en lui donnant le numéro du chèque et de l'encaissement. " +
-  "L'annulation d'un rattachement validé n'existe pas encore dans l'application (question Q35).";
+  "Ce chèque est rattaché à une échéance par un rattachement validé : faites d'abord annuler ce rattachement par une personne qui en a le droit " +
+  "(la Direction, écran Rattachements), jamais celle qui l'a validé ou confirmé. Une fois tous ses rattachements validés annulés, marquez le chèque " +
+  "impayé ici. Ne saisissez aucune écriture de compensation.";
 
 /** Raison qui interdit de marquer un chèque impayé, ou `null`. Sert au serveur ET au bouton grisé de l'écran. */
 export function refusImpayeCpt(s: SituationChequeCpt): string | null {
@@ -338,7 +338,7 @@ export function refusRapprochementRemiseCpt(
     return `La banque ne peut pas avoir crédité la remise plus de ${FENETRE_REMISE_JOURS_CPT} jours avant sa date.`;
   }
   if (ligne.rattachementsVivants > 0) {
-    return "Cette ligne porte un rattachement : si elle est la remise, la prime serait comptée deux fois. Le rattachement proposé ou confirmé se rejette d'abord ; un rattachement validé se signale au Responsable Finances.";
+    return "Cette ligne porte un rattachement : si elle est la remise, la prime serait comptée deux fois. Le rattachement proposé ou confirmé se rejette d'abord ; un rattachement validé s'annule d'abord (la Direction, écran Rattachements).";
   }
   if (ligne.statut !== "A_RATTACHER" || ligne.resteARattacher !== ligne.montant || ligne.montantPasUnePrime !== ZERO) {
     return "Cette ligne a déjà été classée en tout ou partie.";

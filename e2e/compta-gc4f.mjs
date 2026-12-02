@@ -251,7 +251,7 @@ await db.query(`UPDATE "CptEncaissement" SET statut = 'SOLDE', "resteARattacher"
 await db.query(`UPDATE "CptEcheance" SET "montantRegle" = 100000, etat = 'SOLDEE' WHERE id = 'ec-e2e'`);
 await recharger(rf, "[data-form-remise]");
 const raisonRattache = await rf.locator('[data-impaye="7001"] [data-raison]').innerText();
-verifier("6. chèque rattaché et validé : bouton grisé qui dit quoi faire", (await rf.locator('[data-impaye="7001"] [data-impaye-ouvrir]').isDisabled()) && raisonRattache.includes("prévenez le Responsable Finances") && raisonRattache.includes("Q35"), raisonRattache);
+verifier("6. chèque rattaché et validé : bouton grisé qui dit quoi faire", (await rf.locator('[data-impaye="7001"] [data-impaye-ouvrir]').isDisabled()) && raisonRattache.includes("faites d'abord annuler ce rattachement"), raisonRattache);
 const avantForce = await etat();
 const repForce = await rejouer(RFCRH, reqImpaye, (args) => [chq1.id, args[1], args[2]]);
 verifier("6. forcé par rejeu : refusé avec la même phrase, rien n'est défait", repForce.includes("rattachement validé") && (await etat()) === avantForce && (await un(`SELECT statut FROM "CptRattachement" WHERE id = 'ra-e2e'`)).statut === "VALIDE");
