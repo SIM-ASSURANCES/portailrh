@@ -266,7 +266,7 @@ docker exec -i "$NOM" psql -U postgres -d compta_act -v ON_ERROR_STOP=1 -q < bac
 # Ordre de fusion : GC-4f (20261211090000) est déjà appliquée quand arrive celle de GC-3d (20261210090000, horodatage antérieur).
 psql_cpt -d postgres -c 'CREATE DATABASE compta_ordre' >/dev/null
 SANS="backend/prisma/.migrations_sans_actes"; CONF="backend/prisma7.sans-actes.config.ts"
-rm -rf "$SANS" "$CONF"; cp -r backend/prisma/migrations "$SANS"; rm -rf "$SANS/20261210090000_compta_actes" "$SANS/20261210100000_compta_actes_attente" "$SANS/20261213090000_compta_corrections" "$SANS/20261213100000_compta_annulation_rattachement" # les dernières dépendent des actes
+rm -rf "$SANS" "$CONF"; cp -r backend/prisma/migrations "$SANS"; rm -rf "$SANS/20261210090000_compta_actes" "$SANS/20261210100000_compta_actes_attente" "$SANS/20261213090000_compta_corrections" "$SANS/20261213100000_compta_annulation_rattachement" "$SANS/20261214090000_compta_suites_corr" "$SANS/20261215090000_compta_anomalies" "$SANS/20261215110000_compta_anomalies_perf" # les dernieres dependent des actes
 sed 's|path: "prisma/migrations"|path: "prisma/.migrations_sans_actes"|' backend/prisma7.config.ts > "$CONF"
 ORDRE="postgresql://postgres:pw@localhost:${PORT}/compta_ordre?schema=public"
 (DATABASE_URL="$ORDRE" bash -c 'cd backend && npx prisma migrate deploy --config prisma7.sans-actes.config.ts 2>&1 | grep -E "successfully applied|rror"')
