@@ -28,6 +28,8 @@ import ExcelJS from "exceljs";
 import pg from "pg";
 import { allerA, attendreElement, declencherAction, recharger } from "./attente.mjs";
 
+// Année de la numérotation des règlements (`CPR-AAAA-NNNNNN`) : celle du jour, puisque les règlements du script sont datés du jour.
+const AN = new Date().toISOString().slice(0, 4);
 const B = process.env.E2E_BASE_URL ?? "http://localhost:3100";
 const DB = process.env.E2E_DATABASE_URL ?? "postgresql://postgres:pw@localhost:55497/e2e";
 if (!/localhost:55497|e2e/i.test(DB)) throw new Error("E2E_DATABASE_URL doit viser une base jetable.");
@@ -145,13 +147,13 @@ if (partie("9e")) {
 
   reqReglement = await cliquerEtCapturer(p, await remplirReglement(p, { nature: "COMMISSION", montant: "3 000", reference: "VIR-T6TER-1" }));
   const r1 = await un(`SELECT reference, montant::float AS montant, "montantAvance"::float AS avance, nature FROM "CptReglementPartenaire"`);
-  verifier("9e. règlement de 3 000 : CPR-2026-000001, nature commission, sans avance", r1?.reference === "CPR-2026-000001" && r1.montant === 3000 && r1.avance === 0 && r1.nature === "COMMISSION", JSON.stringify(r1));
+  verifier("9e. règlement de 3 000 : CPR-AAAA-000001, nature commission, sans avance", r1?.reference === `CPR-${AN}-000001` && r1.montant === 3000 && r1.avance === 0 && r1.nature === "COMMISSION", JSON.stringify(r1));
   const lignes = await lignesPayees(idTer);
   verifier("9e. affecté aux trois échéances les plus anciennes (1 000 chacune) ; les 12 lignes du contrat sont figées", lignes.length === 12 && lignes.filter((l) => l.paye === 1000).map((l) => l.rang).join(",") === "1,2,3" && lignes.every((l) => l.du === 1000));
   verifier("9e. audit : le règlement est tracé avec ses affectations", (await compter("CptAudit", `entite = 'CptReglementPartenaire' AND action = 'reglement_partenaire'`)) === 1);
   await recharger(p);
   verifier("9e. T6 ter après règlement : reste payable 0, reste dû 9 000, payé 3 000, avance 0", (await carte(p, "COMMISSION", "reste-payable")) === 0 && (await carte(p, "COMMISSION", "reste-du")) === 9000 && (await carte(p, "COMMISSION", "paye")) === 3000 && (await carte(p, "COMMISSION", "avance")) === 0);
-  verifier("9e. l'historique montre le règlement", (await p.locator('[data-reglement="CPR-2026-000001"]').count()) === 1);
+  verifier("9e. l'historique montre le règlement", (await p.locator(`[data-reglement="CPR-${AN}-000001"]`).count()) === 1);
 
   // Rejeu réseau avec les anciens paramètres d'avance : le serveur ne les lit plus.
   const avecAvance = (corps) => [{ ...corps[0], montant: "5000", accepterAvance: "true", motif: "Avance demandée par rejeu réseau" }];
@@ -176,7 +178,7 @@ if (partie("9e")) {
   const apresSimultanes = await lignesPayees(idTer);
   verifier("9e. deux règlements simultanés de 1 000 : un seul enregistré, l'autre refusé", nbSimultanes === 1 && /dépasse le payable/.test(a + b), `${nbSimultanes} — ${(a + b).replace(/\s+/g, " ").slice(0, 200)}`);
   verifier("9e. aucun montant affecté deux fois : payé total 4 000, aucune ligne au-delà de son dû", apresSimultanes.reduce((s, l) => s + l.paye, 0) === 4000 && apresSimultanes.every((l) => l.paye <= l.du));
-  verifier("9e. numérotation sans trou : CPR-2026-000002 pour le règlement accepté", (await compter("CptReglementPartenaire", `reference = 'CPR-2026-000002'`)) === 1);
+  verifier("9e. numérotation sans trou : CPR-AAAA-000002 pour le règlement accepté", (await compter("CptReglementPartenaire", `reference = 'CPR-${AN}-000002'`)) === 1);
 
   // Décision « en une fois » sur le contrat.
   await recharger(p);
@@ -373,11 +375,11 @@ if (partie("9g")) {
   const fin = new Date(Date.UTC(Number(jourJ.slice(0, 4)), moisDebut + 2, 0)).toISOString().slice(0, 10);
   const fr = (iso) => iso.split("-").reverse().join("/");
   const libelleTrimestre = `Du ${fr(debut)} au ${fr(fin)}`;
-  /** Solde d'ouverture recalculé en SQL : dû des échéances prévues avant le trimestre − versements actifs et annulations datés avant. */
-  const ouvertureSql = async (partenaire, nature) =>
+  /** Solde d'ouverture recalculé en SQL : dû des échéances prévues avant la période − versements actifs et annulations datés avant. */
+  const ouvertureSql = async (partenaire, nature, depuis = debut) =>
     // Prime abandonnée (contrat annulé ou résilié) : seule la part encaissée de l'échéance reste due (C-31).
-    Number((await un(`SELECT coalesce(sum(CASE WHEN c.statut IN ('ANNULE','RESILIE') OR e.etat = 'ANNULEE' THEN round(l.du * least(e."montantRegle", e."montantDu") / nullif(e."montantDu", 0)) ELSE l.du END),0)::float AS s FROM "CptLigneRemuneration" l JOIN "CptEcheance" e ON e.id = l."echeanceId" JOIN "CptContrat" c ON c.id = l."contratId" WHERE l."partenaireBeneficiaireId" = $1 AND l.nature = $2 AND e."datePrevue" < $3`, [partenaire, nature, debut])).s) -
-    Number((await un(`SELECT coalesce(sum(g.montant),0)::float AS s FROM "CptReglementPartenaire" g WHERE g."partenaireId" = $1 AND g.nature = $2 AND g.date < $3 AND NOT EXISTS (SELECT 1 FROM "CptAnnulationRemuneration" x WHERE x."reglementId" = g.id)`, [partenaire, nature, debut])).s);
+    Number((await un(`SELECT coalesce(sum(CASE WHEN c.statut IN ('ANNULE','RESILIE') OR e.etat = 'ANNULEE' THEN round(l.du * least(e."montantRegle", e."montantDu") / nullif(e."montantDu", 0)) ELSE l.du END),0)::float AS s FROM "CptLigneRemuneration" l JOIN "CptEcheance" e ON e.id = l."echeanceId" JOIN "CptContrat" c ON c.id = l."contratId" WHERE l."partenaireBeneficiaireId" = $1 AND l.nature = $2 AND e."datePrevue" < $3`, [partenaire, nature, depuis])).s) -
+    Number((await un(`SELECT coalesce(sum(g.montant),0)::float AS s FROM "CptReglementPartenaire" g WHERE g."partenaireId" = $1 AND g.nature = $2 AND g.date < $3 AND NOT EXISTS (SELECT 1 FROM "CptAnnulationRemuneration" x WHERE x."reglementId" = g.id)`, [partenaire, nature, depuis])).s);
   const sommeMouvements = async (p) => (await p.locator("[data-montant-mouvement]").allInnerTexts()).reduce((s, t) => s + nombre(t), 0);
 
   const fiche = await ouvrir(RFCRH, `/compta/partenaires/${idCab}?nature=COMMISSION`);
@@ -396,13 +398,17 @@ if (partie("9g")) {
   verifier("9g. solde d'ouverture juste (recalcul SQL : 5 000), clôture = ouverture + dû − versements = 0", periodeCab.ouverture === (await ouvertureSql(idCab, "HONORAIRES")) && periodeCab.ouverture === 5000 && periodeCab.cloture === periodeCab.ouverture + periodeCab.du - periodeCab.verse && periodeCab.cloture === 0, JSON.stringify(periodeCab));
   verifier("9g. les échéances de janvier sont dans le solde d'ouverture, pas dans la liste du trimestre", (await r.locator("[data-releve-ligne]").count()) === 0);
   verifier("9g. honoraires du cabinet : règlement, reprises, trois annulations, règlement ressaisi ; payé 5 000 recoupé par SQL", (await types(r)) === "REGLEMENT,COMPENSATION,COMPENSATION,ANNULATION,ANNULATION,ANNULATION,REGLEMENT" && (await total(r, "paye")) === payeSql && payeSql === 5000 && (await sommeMouvements(r)) === 5000, await types(r));
-  verifier("9g. l'annulation du règlement est nommée avec son numéro et son motif", /Annulation CPR-2026-/.test(await r.locator("[data-releve-mouvements]").innerText()) && /Montant saisi par erreur/.test(await r.locator("[data-releve-mouvements]").innerText()));
+  verifier("9g. l'annulation du règlement est nommée avec son numéro et son motif", new RegExp(`Annulation CPR-${AN}-`).test(await r.locator("[data-releve-mouvements]").innerText()) && /Montant saisi par erreur/.test(await r.locator("[data-releve-mouvements]").innerText()));
   await r.close();
 
   const idTer = await idPartenaire("Courtier T6ter");
-  const tTrimestre = await ouvrir(DIRECTION, `/compta/partenaires/${idTer}/releve?nature=COMMISSION`);
-  const lignesTrimestre = Number((await un(`SELECT count(*)::int AS n FROM "CptLigneRemuneration" l JOIN "CptEcheance" e ON e.id = l."echeanceId" WHERE l."partenaireBeneficiaireId" = $1 AND e."datePrevue" BETWEEN $2 AND $3`, [idTer, debut, fin])).n);
-  verifier("9g. T6 ter, trimestre en cours : ses échéances seulement, ouverture recoupée en SQL", (await tTrimestre.locator("[data-releve-ligne]").count()) === lignesTrimestre && lignesTrimestre > 0 && lignesTrimestre < 12 && (await soldePeriode(tTrimestre, "ouverture")) === (await ouvertureSql(idTer, "COMMISSION")), `${lignesTrimestre} échéances`);
+  // Les 12 mensualités du jeu d'essai sont de 2026 : après 2026 le trimestre en cours n'en contient aucune, le contrôle vise alors le dernier
+  // trimestre de 2026 (période demandée dans l'adresse), pour ne pas devenir vide.
+  const surEnCours = AN === "2026";
+  const [depuisTer, jusquaTer] = surEnCours ? [debut, fin] : ["2026-10-01", "2026-12-31"];
+  const tTrimestre = await ouvrir(DIRECTION, `/compta/partenaires/${idTer}/releve?nature=COMMISSION${surEnCours ? "" : `&du=${depuisTer}&au=${jusquaTer}`}`);
+  const lignesTrimestre = Number((await un(`SELECT count(*)::int AS n FROM "CptLigneRemuneration" l JOIN "CptEcheance" e ON e.id = l."echeanceId" WHERE l."partenaireBeneficiaireId" = $1 AND e."datePrevue" BETWEEN $2 AND $3`, [idTer, depuisTer, jusquaTer])).n);
+  verifier("9g. T6 ter, un trimestre (celui en cours en 2026) : ses échéances seulement, ouverture recoupée en SQL", (await tTrimestre.locator("[data-releve-ligne]").count()) === lignesTrimestre && lignesTrimestre > 0 && lignesTrimestre < 12 && (await soldePeriode(tTrimestre, "ouverture")) === (await ouvertureSql(idTer, "COMMISSION", depuisTer)), `${lignesTrimestre} échéances`);
   await Promise.all([tTrimestre.waitForURL(/periode=tout/), tTrimestre.locator("[data-tout-historique]").click()]);
   await attendreElement(tTrimestre);
   verifier("9g. « Tout l'historique » : ouverture 0, clôture = reste dû à ce jour", (await soldePeriode(tTrimestre, "ouverture")) === 0 && (await soldePeriode(tTrimestre, "cloture")) === (await total(tTrimestre, "reste-du")));
@@ -444,7 +450,7 @@ if (partie("9g")) {
   writeFileSync(join(dossier, "releve.pdf"), corps);
   const texte = execFileSync("pdftotext", ["-enc", "UTF-8", "-layout", join(dossier, "releve.pdf"), "-"]).toString("utf8");
   rmSync(dossier, { recursive: true, force: true });
-  verifier("9g. PDF : en-tête, partenaire, nature, compensation, annulation et payé 5 000", pdf.status() === 200 && corps.subarray(0, 4).toString() === "%PDF" && /RELEVÉ PARTENAIRE/.test(texte) && /Cabinet Compensation/.test(texte) && /Compensation/.test(texte) && texte.includes(libelleTrimestre) && /Solde d.ouverture/.test(texte) && /Solde de clôture/.test(texte) && /Annulation/.test(texte) && /CPR-2026-\d{6}/.test(texte) && /5 000 FCFA/.test(texte), texte.slice(0, 300).replace(/\s+/g, " "));
+  verifier("9g. PDF : en-tête, partenaire, nature, compensation, annulation et payé 5 000", pdf.status() === 200 && corps.subarray(0, 4).toString() === "%PDF" && /RELEVÉ PARTENAIRE/.test(texte) && /Cabinet Compensation/.test(texte) && /Compensation/.test(texte) && texte.includes(libelleTrimestre) && /Solde d.ouverture/.test(texte) && /Solde de clôture/.test(texte) && /Annulation/.test(texte) && new RegExp(`CPR-${AN}-\\d{6}`).test(texte) && /5 000 FCFA/.test(texte), texte.slice(0, 300).replace(/\s+/g, " "));
 
   const anonyme = await browser.newContext();
   verifier("9g. sans session : export 401, PDF 401", (await anonyme.request.get(url(idCab, "COMMISSION", "csv"), { maxRedirects: 0 })).status() === 401 && (await anonyme.request.get(`${B}/api/compta/partenaires/${idCab}/releve?nature=COMMISSION`, { maxRedirects: 0 })).status() === 401);

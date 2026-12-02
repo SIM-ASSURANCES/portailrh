@@ -941,32 +941,39 @@ let demandeId10b = null;
 }
 
 // ── Scénario 11 ──────────────────────────────────────────────────────────────────────────────────────
-// Congé validé couvrant aujourd'hui + une arrivée pointée aujourd'hui (pointage inséré en base, à commenter)
+// Congé validé couvrant le jour testé + une arrivée pointée ce jour (pointage inséré en base, à commenter)
 // → « Présence du jour » de rh@ affiche « Pointé pendant un congé » ; le reporting RH de la journée
 // affiche 1 jour de congé et 1 jour pointé pendant un congé pour ce compte (colonnes « Jours de congé »
 // et « Pointé pendant un congé »).
+// Le jour testé est aujourd'hui s'il est ouvré, sinon le prochain jour ouvré (ni samedi, ni dimanche, ni férié) : un congé sans jour ouvré
+// est refusé (règle R4), le script ne passait pas un week-end.
 {
-  const aujourdhuiStr = iso(new Date());
+  const feries = new Set((await q(`SELECT to_char(date, 'YYYY-MM-DD') AS j FROM "JourFerie"`)).map((f) => f.j));
+  let cible = new Date();
+  while (estWeekEnd(cible) || feries.has(iso(cible))) cible = ajouterJours(cible, 1);
+  const jourTeste = iso(cible);
+  const estAujourdhui = jourTeste === iso(new Date());
 
-  // Enregistrement d'un congé validé couvrant aujourd'hui pour collaborateur@
+  // Enregistrement d'un congé validé couvrant le jour testé pour collaborateur@
   const rh = await connecter("rh@simassurances.test");
   await allerA(rh.p, `${B}/conges/saisie-rh`, "form");
   await rh.p.getByLabel("Salarié").selectOption({ label: "Collaborateur Test" });
   await rh.p.getByLabel("Motif").fill("Congé couvrant aujourd'hui pour test de pointage");
-  await rh.p.getByLabel("Date de début").fill(aujourdhuiStr);
-  await rh.p.getByLabel("Date de fin").fill(aujourdhuiStr);
+  await rh.p.getByLabel("Date de début").fill(jourTeste);
+  await rh.p.getByLabel("Date de fin").fill(jourTeste);
   await soumettreEtAttendreId(rh.p, "/conges/saisie-rh");
 
-  // Scénario 11 : pointage d'arrivée inséré directement en base aujourd'hui pendant le congé validé
+  // Scénario 11 : pointage d'arrivée inséré directement en base ce jour-là pendant le congé validé (heure du script, et non `now()` de la base)
+  const heurePointage = estAujourdhui ? new Date().toISOString() : `${jourTeste}T08:00:00.000Z`;
   await q(
     `INSERT INTO "Pointage" (id, type, source, heure, "heurePrevue", "userId")
-     VALUES ('e2e-pointage-conge-11', 'ARRIVEE', 'ORDINATEUR', now(), '08:00', $1)
-     ON CONFLICT (id) DO UPDATE SET heure = now()`,
-    [collabId]
+     VALUES ('e2e-pointage-conge-11', 'ARRIVEE', 'ORDINATEUR', $2::timestamptz AT TIME ZONE 'UTC', '08:00', $1)
+     ON CONFLICT (id) DO UPDATE SET heure = EXCLUDED.heure`,
+    [collabId, heurePointage]
   );
 
-  // « Présence du jour »
-  await allerA(rh.p, `${B}/pointage/rh/presence`);
+  // « Présence du jour » (du jour testé)
+  await allerA(rh.p, `${B}/pointage/rh/presence${estAujourdhui ? "" : `?date=${jourTeste}`}`);
   const badgePresent = (await rh.p.locator("[data-pointe-en-conge]").count()) > 0;
   await verifier(
     "11.a",
@@ -979,7 +986,7 @@ let demandeId10b = null;
   // Reporting RH
   await allerA(
     rh.p,
-    `${B}/pointage/rh/reporting?dateDebut=${aujourdhuiStr}&dateFin=${aujourdhuiStr}&service=Commercial`
+    `${B}/pointage/rh/reporting?dateDebut=${jourTeste}&dateFin=${jourTeste}&service=Commercial`
   );
   const ligneCollab = await rh.p.locator('tr:has-text("Collaborateur Test")').first();
   const texteLigne = await ligneCollab.innerText();

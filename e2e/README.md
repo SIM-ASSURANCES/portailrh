@@ -58,8 +58,23 @@ Gestion Compta : `COMPTA_PG_PORT` (script de schéma) et `E2E_PG_PORT` + `E2E_DA
 
 `compta-gc5g.mjs` (GC-5g : suggestions de rattachement sans référence, T13, garde des chèques C-67, rejeux réseau, choix simultanés, mesure sur 12 000 échéances, 390 px) se lance sur une base neuve, serveur ordinaire.
 
-`compta-gc1e.mjs` et `compta-gc6b.mjs` se lancent sur une base démarrée avec `PLANIFICATEUR_ACTIF=false`. `conges-recette.mjs` ne passe que du
-lundi au vendredi : son scénario 11 saisit un congé daté du jour, refusé un week-end (règle R4).
+`compta-gc1e.mjs` et `compta-gc6b.mjs` se lancent sur une base démarrée avec `PLANIFICATEUR_ACTIF=false`. `compta-gc1e.mjs` (rappel de taxe : aucun
+créneau avant le 10) et `conges-recette.mjs` (scénario 11 : congé du jour, ou du prochain jour ouvré) passent n'importe quel jour.
+
+**Rejouer un script à une autre date** (tests seulement, jamais dans l'application) : `date-simulee.cjs` décale l'horloge JavaScript du serveur ET du
+script d'un nombre entier de jours. Exporter les deux variables, relancer la base, puis le script :
+
+```bash
+export E2E_DATE_SIMULEE=2026-12-19 NODE_OPTIONS="--require $(pwd -W)/e2e/date-simulee.cjs"
+PLANIFICATEUR_ACTIF=false bash e2e/base-jetable.sh && node e2e/conges-recette.mjs && bash e2e/arreter.sh
+unset E2E_DATE_SIMULEE NODE_OPTIONS
+```
+
+Limites : l'horloge de PostgreSQL (`now()`) et celle du navigateur restent réelles ; choisir une date future proche (le cookie de session d'une date
+passée paraît expiré au navigateur). `compta-gc9.mjs` garde un jeu d'essai de 2026 : après 2026 son contrôle de trimestre vise le dernier trimestre de 2026.
+
+Autres scripts qui dépendent du jour (non modifiés) : `conges-pointage.ts` ne se lance que du lundi au jeudi ; `presence-rh.mjs` avertit qu'un week-end
+les compteurs de manquants sont nuls ; `reinitialisation-pointage.mjs` déclare son contrôle des absences « non applicable » si la veille est un week-end.
 
 ## Fiabilisation du pointage (2026-10-14)
 

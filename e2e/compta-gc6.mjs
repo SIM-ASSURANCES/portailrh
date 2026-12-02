@@ -192,7 +192,13 @@ verifier("4b. contrats sans encaissement : 4, dont 4 depuis 7 jours ou plus et 2
 ind = await texteIndicateur(p, "taxe-payee-avance");
 verifier("4b. taxe payée d'avance : calculée depuis le lot GC-8 (0 FCFA, aucune avance déclarée), plus de « Disponible au lot GC-8 »", !/Disponible au lot GC-8/.test(ind) && /0 FCFA/.test(ind) && /0 encaissement/.test(ind), ind);
 ind = await texteIndicateur(p, "ecart-technique-reel");
-verifier("4b. écart technique / réel : 5 contrats payés en une fois, 50 000 déclarés, 0 prouvé, écart 50 000", /5 contrats payés en une fois/.test(ind) && /50 000 FCFA/.test(ind) && /prouvé par un rattachement validé : 0 FCFA/.test(ind), ind);
+// « Depuis le 1er janvier » : de janvier à mi-mars, une partie des paiements déclarés (âges en jours) tombe l'année précédente. L'attendu est donc
+// calculé sur les cinq contrats du jeu d'essai (POL-C1, C2, C3 à sa date d'import, PR et RJ), 10 000 chacun.
+const depuisJanvier = (age) => jour(-age) >= `${jour(0).slice(0, 4)}-01-01`;
+const nbAnnee = [70, 9, 35, 50, 12].filter(depuisJanvier).length;
+const milliers = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+const technique = nbAnnee * 10000;
+verifier(`4b. écart technique / réel : ${nbAnnee} contrats payés en une fois, ${milliers(technique)} déclarés, 0 prouvé, écart ${milliers(technique)}`, new RegExp(`(?<!\\d)${nbAnnee} contrats payés en une fois`).test(ind) &&ind.includes(`${milliers(technique)} FCFA`) && /prouvé par un rattachement validé : 0 FCFA/.test(ind), ind);
 // Mêmes chiffres que les listes (sans filtre) : le total des listes est celui des indicateurs.
 const totalListes = await p.locator("[data-liste-encaissements-sans-contrat] h2").innerText();
 verifier("4b. l'indicateur et la liste disent le même total d'encaissements (59) et de contrats (4)", totalListes.includes("(59)") && (await p.locator("[data-liste-contrats-sans-encaissement] h2").innerText()).includes("(4)"));
@@ -205,7 +211,9 @@ await db.query(`UPDATE "CptRattachement" SET statut = 'CONFIRME', "confirmeParId
 await db.query(`UPDATE "CptRattachement" SET statut = 'VALIDE', "valideParId" = $1, "valideAt" = now() WHERE id = 'r-prop'`, [autreId]);
 p = await ouvrir(COMMERCIAL);
 ind = await texteIndicateur(p, "ecart-technique-reel");
-verifier("4b. avec un rattachement validé de 2 500 : prouvé 2 500, écart 47 500", /prouvé par un rattachement validé : 2 500 FCFA/.test(ind) && /47 500 FCFA/.test(ind), ind);
+// POL-PR (payé déclaré il y a 50 jours) ne compte que s'il est de l'année en cours.
+const prouve = depuisJanvier(50) ? 2500 : 0;
+verifier(`4b. avec un rattachement validé de 2 500 : prouvé ${milliers(prouve)}, écart ${milliers(technique - prouve)}`, ind.includes(`prouvé par un rattachement validé : ${milliers(prouve)} FCFA`) && ind.includes(`${milliers(technique - prouve)} FCFA`), ind);
 await p.close();
 
 // ---------- 5. Mobile 390 px ----------
