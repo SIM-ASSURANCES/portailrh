@@ -58,7 +58,8 @@ export interface CreanceReleveCpt {
   creeAt: string;
   montant: bigint;
   motif: string;
-  recuperations: { type: TypeRecuperationCpt; date: string; creeAt: string; montant: bigint; motif: string; encaissement: string | null }[];
+  /** `encaissement` : le virement d'un remboursement. La récupération est datée du jour de son classement (C-43) ; sa date de valeur est affichée à côté (C-80). */
+  recuperations: { type: TypeRecuperationCpt; date: string; creeAt: string; montant: bigint; motif: string; encaissement: { reference: string; dateValeur: string } | null }[];
 }
 
 export interface MouvementTropVerseReleveCpt {
@@ -301,7 +302,7 @@ export function construireReleveRemunerationCpt(entree: {
         date: x.date,
         creeAt: x.creeAt,
         reference: c.reglementReference,
-        detail: `${x.encaissement ? `Encaissement ${x.encaissement} — ` : ""}${x.motif}`,
+        detail: `${x.encaissement ? `Encaissement ${x.encaissement.reference}, virement du ${jourFr(x.encaissement.dateValeur)} (date de valeur) — ` : ""}${x.motif}`,
         montant: -x.montant,
       })),
     ])

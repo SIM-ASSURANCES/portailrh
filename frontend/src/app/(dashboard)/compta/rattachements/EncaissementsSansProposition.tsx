@@ -19,6 +19,8 @@ export interface EncaissementSansPropositionCpt {
   /** Reste à rattacher, au format d'affichage et en FCFA entiers (pour pré-remplir les formulaires). */
   reste: string;
   resteBrut: string;
+  /** Payeur du relevé face au nom de chaque partenaire d'une créance trop-versé (C-81), par identifiant de créance. */
+  controlesPayeur?: Record<string, { partenaire: string; contrepartie: string | null; avertissement: string | null }>;
 }
 
 type Mode = "suggestions" | "identifier" | "pasUnePrime";
@@ -38,11 +40,14 @@ export function EncaissementsSansProposition({
   peutIdentifier,
   peutClasser,
   creances = [],
+  aujourdhui = "",
 }: {
   rows: EncaissementSansPropositionCpt[];
   peutIdentifier: boolean;
   peutClasser: boolean;
   creances?: CreanceARembourserCpt[];
+  /** Date du jour affichée : une récupération est datée du classement (C-43), pas du virement. */
+  aujourdhui?: string;
 }) {
   const router = useRouter();
   const [ouvert, setOuvert] = useState<{ id: string; mode: Mode } | null>(null);
@@ -156,6 +161,22 @@ export function EncaissementsSansProposition({
                     options={[{ value: "", label: "Non, ce n'est pas un remboursement" }, ...creances.map((c) => ({ value: c.id, label: c.libelle }))]}
                     hint="La somme classée rembourse la créance choisie ; le motif doit alors faire 10 caractères au moins."
                   />
+                  {champs.creance && r.controlesPayeur?.[champs.creance] && (
+                    <div className="mt-2 space-y-1 text-sm" data-controle-payeur>
+                      <p className="text-foreground">
+                        Payeur du relevé : <strong data-payeur-virement>{r.controlesPayeur[champs.creance].contrepartie ?? "non indiqué"}</strong> · partenaire :{" "}
+                        <strong data-partenaire-creance>{r.controlesPayeur[champs.creance].partenaire}</strong>
+                      </p>
+                      <p className="text-xs text-muted-foreground" data-dates-remboursement>
+                        Date de valeur du virement : {r.dateValeur}. La récupération sera datée d&apos;aujourd&apos;hui ({aujourdhui}).
+                      </p>
+                      {r.controlesPayeur[champs.creance].avertissement && (
+                        <p role="status" className="rounded-lg bg-warning-bg px-3 py-2 text-warning" data-avertissement-payeur>
+                          {r.controlesPayeur[champs.creance].avertissement}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
               <div className="sm:col-span-2">

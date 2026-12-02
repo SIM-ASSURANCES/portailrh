@@ -706,7 +706,7 @@ if (partie("9v")) {
   await pf.close();
   const compteBanque = (await un(`SELECT id FROM "CptCompte" WHERE libelle = 'Banque E2E'`)).id;
   const aujourdhuiIso = new Date().toISOString().slice(0, 10);
-  const releveBanque = Buffer.from(["Date de valeur,Référence,Libellé,Débit,Crédit", `${aujourdhuiIso},REMB-DOUBLE,VIREMENT COURTIER DOUBLE,,100`, `${aujourdhuiIso},REMB-QV,VIREMENT COURTIER QUATREVINGT,,30`].join("\n"), "utf8");
+  const releveBanque = Buffer.from(["Date de valeur,Référence,Libellé,Débit,Crédit", `2026-03-20,REMB-DOUBLE,VIREMENT COURTIER DOUBLE,,100`, `${aujourdhuiIso},REMB-QV,VIREMENT COURTIER QUATREVINGT,,30`, `${aujourdhuiIso},REMB-AUTRE,VIREMENT SOCIETE MERE,,5`].join("\n"), "utf8");
   const pi = await ouvrir(COMPTABLE, "/compta/encaissements");
   await pi.locator("[data-import-releve-compte]").selectOption(compteBanque);
   await pi.locator("input[data-import-releve-fichier]").setInputFiles({ name: "remboursements.csv", mimeType: "text/csv", buffer: releveBanque });
@@ -733,7 +733,37 @@ if (partie("9v")) {
     return { req, erreur };
   }
   const nbRecuperations = () => compter("CptRecuperationTropVerse");
+  /** Ouvre la liaison d'un virement à une créance sans l'envoyer ; rend ce que l'écran montre du payeur. */
+  async function controlePayeur(referenceReleve, creanceId) {
+    const e = await enc(referenceReleve);
+    const p = await ouvrir(RFCRH, "/compta/rattachements");
+    const bloc = p.locator(`[data-encaissement-ref="${e.reference}"]`);
+    await bloc.locator("[data-pas-une-prime-ouvrir]").click();
+    await bloc.locator('select[name="tropVerse"]').selectOption(creanceId);
+    const c = bloc.locator("[data-controle-payeur]");
+    await c.waitFor();
+    const r = {
+      payeur: await c.locator("[data-payeur-virement]").innerText(),
+      partenaire: await c.locator("[data-partenaire-creance]").innerText(),
+      dates: await c.locator("[data-dates-remboursement]").innerText(),
+      avertissement: (await c.locator("[data-avertissement-payeur]").count()) ? await c.locator("[data-avertissement-payeur]").innerText() : "",
+      bouton: await bloc.locator("[data-pas-une-prime-envoyer]").count(),
+    };
+    await p.close();
+    return r;
+  }
+  const proche = await controlePayeur("REMB-DOUBLE", c1.id);
+  verifier("9v. liaison : payeur (libellé) à côté du partenaire, noms proches sans avertissement, date de valeur et date du classement dites", proche.payeur === "VIREMENT COURTIER DOUBLE" && proche.partenaire === "Courtier Double" && proche.avertissement === "" && /20\/03\/2026/.test(proche.dates) && /datée d.aujourd.hui/.test(proche.dates), JSON.stringify(proche));
+  const different = await controlePayeur("REMB-AUTRE", c1.id);
+  verifier("9v. liaison : noms différents, avertissement sans blocage", /ne ressemble pas au nom du partenaire/.test(different.avertissement) && different.bouton === 1, JSON.stringify(different));
+  const ctxPasse = await contexte(RFCRH);
+  const relevePasse = async () => (await ctxPasse.request.get(`${B}/api/compta/export/remuneration?partenaire=${idDouble}&nature=COMMISSION&format=csv&du=2026-01-01&au=2026-03-31`)).text();
+  const passeAvant = await relevePasse();
   const r1 = await rembourser("REMB-DOUBLE", c1.id, 100, "Le courtier a rendu le second virement");
+  const passeApres = await relevePasse();
+  verifier("9v. relevé d'un trimestre passé (celui du virement) identique avant et après le classement fait aujourd'hui", passeAvant.includes("Solde de clôture") && passeAvant === passeApres, `${passeAvant.length} / ${passeApres.length}`);
+  const toutApresRemboursement = await (await ctxPasse.request.get(`${B}/api/compta/export/remuneration?partenaire=${idDouble}&nature=COMMISSION&format=csv&periode=tout`)).text();
+  verifier("9v. tout l'historique : la récupération cite la date de valeur du virement", toutApresRemboursement.includes("virement du 20/03/2026 (date de valeur)"), toutApresRemboursement.split("\n").find((l) => /remboursement/i.test(l)) ?? "");
   const e1 = await enc("REMB-DOUBLE");
   verifier("9v. remboursement : 100 classés « pas une prime » ET liés à la créance, audit, créance soldée", r1.erreur === "" && e1.pup === 100 && e1.reste === 0 && e1.statut === "SOLDE" && (await creanceDe(second.id)).recupere === 100 && (await compter("CptAudit", `action = 'remboursement_trop_verse'`)) === 1 && (await compter("CptAudit", `action = 'pas_une_prime' AND "entiteId" = $1`, [e1.id])) === 1, r1.erreur);
   verifier("9v. aucun rattachement à une échéance n'a été créé pour ce virement", (await compter("CptRattachement", `"encaissementId" = $1`, [e1.id])) === 0);

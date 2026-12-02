@@ -53,7 +53,7 @@ export async function chargerReleveRemunerationCpt(
         creeAt: t.creeAt,
         montant: t.montant,
         motif: t.motif,
-        recuperations: t.recuperations.map((x) => ({ type: x.type, date: x.date, creeAt: x.creeAt, montant: x.montant, motif: x.motif, encaissement: x.encaissement?.reference ?? null })),
+        recuperations: t.recuperations.map((x) => ({ type: x.type, date: x.date, creeAt: x.creeAt, montant: x.montant, motif: x.motif, encaissement: x.encaissement })),
       })),
     periode,
     situationAu,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { construireReleveRemunerationCpt, lignesExportReleveRemunerationCpt, type CreanceReleveCpt } from "./cptReleveRemuneration";
-import { creanceTropVerseCpt, planifierReimputationCpt, refusRemboursementCpt, resteARecupererCpt } from "./cptTropVerse";
+import { controlePayeurTropVerseCpt, creanceTropVerseCpt, planifierReimputationCpt, refusRemboursementCpt, resteARecupererCpt } from "./cptTropVerse";
 import { lignesContratCpt, type ContratRemunerationCpt, type ConventionRemunerationCpt, type LigneEnregistreeCpt } from "./cptRemuneration";
 
 const F = (fcfa: number) => BigInt(fcfa) * BigInt(100);
@@ -90,7 +90,7 @@ describe("C-42 — le relevé montre la créance et ses récupérations à leurs
     motif: "100 versés au lieu de 80",
     recuperations: [
       { type: "REIMPUTATION", date: "2026-03-05", creeAt: "2026-03-05T10:00:00.000Z", montant: F(80), motif: "Part réellement due", encaissement: null },
-      { type: "REMBOURSEMENT", date: "2026-04-02", creeAt: "2026-04-02T10:00:00.000Z", montant: F(20), motif: "Virement du partenaire", encaissement: "CPE-2026-000001" },
+      { type: "REMBOURSEMENT", date: "2026-04-02", creeAt: "2026-04-02T10:00:00.000Z", montant: F(20), motif: "Virement du partenaire", encaissement: { reference: "CPE-2026-000001", dateValeur: "2026-03-28" } },
     ],
   };
   const releve = (periode?: { du: string; au: string }) =>
@@ -135,5 +135,56 @@ describe("C-42 — le relevé montre la créance et ses récupérations à leurs
     const sans = construireReleveRemunerationCpt({ nature: "COMMISSION", lignes: lignes(), clients: new Map(), reglements: [], compensations: [] });
     expect(sans.tropVerse).toBeNull();
     expect(lignesExportReleveRemunerationCpt(sans).at(-1)?.section).toBe("Solde de clôture");
+  });
+});
+
+describe("C-81 — le payeur du virement lié à une créance : avertissement, jamais un blocage", () => {
+  const nom = "Courtage Alpha";
+  it("noms proches (casse, accents, mots en plus, ordre) : aucun avertissement", () => {
+    for (const payeur of ["Courtage Alpha", "COURTAGE ALPHA SARL", "Alpha Courtage", "courtage  álpha"]) {
+      expect(controlePayeurTropVerseCpt({ payeur, libelle: null }, nom)).toEqual({ contrepartie: payeur.trim(), avertissement: null });
+    }
+  });
+  it("noms différents : avertissement qui nomme les deux et dit que la liaison reste possible", () => {
+    const r = controlePayeurTropVerseCpt({ payeur: "Awa Kone", libelle: "VIREMENT COURTAGE ALPHA" }, nom);
+    expect(r.contrepartie).toBe("Awa Kone");
+    expect(r.avertissement).toMatch(/payeur du relevé \(« Awa Kone »\) ne ressemble pas au nom du partenaire « Courtage Alpha »/);
+    expect(r.avertissement).toMatch(/La liaison reste possible/);
+  });
+  it("payeur absent : le libellé sert de contrepartie ; ni l'un ni l'autre : avertissement", () => {
+    expect(controlePayeurTropVerseCpt({ payeur: null, libelle: "VIREMENT COURTAGE ALPHA" }, nom)).toEqual({ contrepartie: "VIREMENT COURTAGE ALPHA", avertissement: null });
+    expect(controlePayeurTropVerseCpt({ payeur: " ", libelle: "REMISE CHEQUE" }, nom).avertissement).toMatch(/^Le libellé du relevé/);
+    const vide = controlePayeurTropVerseCpt({ payeur: null, libelle: "  " }, nom);
+    expect(vide.contrepartie).toBeNull();
+    expect(vide.avertissement).toMatch(/ni payeur ni libellé/);
+  });
+});
+
+describe("C-80 — le relevé affiche la date de valeur du virement sans changer la date de la récupération", () => {
+  it("récupération datée du classement, virement antérieur cité dans le détail (écran et export)", () => {
+    const r = construireReleveRemunerationCpt({
+      nature: "COMMISSION",
+      lignes: lignes(),
+      clients: new Map(),
+      reglements: [],
+      compensations: [],
+      creances: [
+        {
+          reglementReference: "CPR-2026-000009",
+          date: "2026-02-10",
+          creeAt: "2026-02-10T10:00:00.000Z",
+          montant: F(20),
+          motif: "versement à tort",
+          recuperations: [{ type: "REMBOURSEMENT", date: "2026-04-02", creeAt: "2026-04-02T10:00:00.000Z", montant: F(20), motif: "Virement rendu", encaissement: { reference: "CPE-2026-000001", dateValeur: "2026-03-28" } }],
+        },
+      ],
+      periode: { du: "2026-01-01", au: "2026-03-31" },
+    });
+    // Le virement est du premier trimestre, son classement du deuxième : le relevé du premier ne bouge pas.
+    expect(r.tropVerse?.mouvements.map((m) => m.type)).toEqual(["CREANCE"]);
+    const t = construireReleveRemunerationCpt({ nature: "COMMISSION", lignes: lignes(), clients: new Map(), reglements: [], compensations: [], creances: [{ reglementReference: "CPR-2026-000009", date: "2026-02-10", creeAt: "2026-02-10T10:00:00.000Z", montant: F(20), motif: "m", recuperations: [{ type: "REMBOURSEMENT", date: "2026-04-02", creeAt: "2026-04-02T10:00:00.000Z", montant: F(20), motif: "Virement rendu", encaissement: { reference: "CPE-2026-000001", dateValeur: "2026-03-28" } }] }] });
+    const rembourse = t.tropVerse!.mouvements.find((m) => m.type === "REMBOURSEMENT")!;
+    expect([rembourse.date, rembourse.detail]).toEqual(["2026-04-02", "Encaissement CPE-2026-000001, virement du 28/03/2026 (date de valeur) — Virement rendu"]);
+    expect(lignesExportReleveRemunerationCpt(t).some((l) => String(l.detail).includes("virement du 28/03/2026"))).toBe(true);
   });
 });

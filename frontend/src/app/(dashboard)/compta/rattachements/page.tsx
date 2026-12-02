@@ -8,6 +8,7 @@ import { peutVoirRemunerationCpt } from "@/lib/compta/droitsRemuneration";
 import {
   chargerTropVersesCpt,
   cleRattachementCpt,
+  controlePayeurTropVerseCpt,
   LIBELLE_METHODE_RATTACHEMENT_CPT,
   LIBELLE_NIVEAU_PREUVE_CPT,
   prisma,
@@ -63,7 +64,7 @@ export default async function RattachementsPage() {
       where: SANS_PROPOSITION,
       orderBy: [{ dateValeur: "asc" }, { reference: "asc" }],
       take: SANS_PROPOSITION_MAX,
-      select: { id: true, reference: true, dateValeur: true, payeur: true, telephone: true, montant: true, resteARattacher: true },
+      select: { id: true, reference: true, dateValeur: true, payeur: true, libelle: true, telephone: true, montant: true, resteARattacher: true },
     }),
   ]);
 
@@ -129,6 +130,7 @@ export default async function RattachementsPage() {
           Aucune proposition en cours : demandez des suggestions, identifiez-les à la main, ou classez-les « pas une prime » avec un motif.
         </p>
         <EncaissementsSansProposition
+          aujourdhui={formaterDateCpt(new Date())}
           peutIdentifier={peutIdentifier}
           peutClasser={peutClasser}
           creances={creances.map((c) => ({
@@ -144,6 +146,8 @@ export default async function RattachementsPage() {
             montant: formaterMontantCpt(e.montant),
             reste: formaterMontantCpt(e.resteARattacher),
             resteBrut: e.resteARattacher.toString(),
+            // C-81 : contrôle du payeur calculé ici pour chaque créance proposée (avertissement, jamais un blocage).
+            controlesPayeur: Object.fromEntries(creances.map((c) => [c.id, { partenaire: c.partenaireNom, ...controlePayeurTropVerseCpt(e, c.partenaireNom) }])),
           }))}
         />
         {nbSansProposition > SANS_PROPOSITION_MAX && <p className="text-xs text-muted-foreground">Les {SANS_PROPOSITION_MAX} plus anciens sont affichés.</p>}

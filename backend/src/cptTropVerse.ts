@@ -1,4 +1,5 @@
 import { texteDepuisCentimes } from "./cptEcheancier";
+import { memeNomCpt } from "./cptRapprochement";
 import { planifierReglementCpt, type PartAffecteeCpt } from "./cptReglementPartenaire";
 import type { LigneRemunerationCalculeeCpt } from "./cptRemuneration";
 
@@ -25,6 +26,26 @@ export const LIBELLE_RECUPERATION_CPT: Record<TypeRecuperationCpt, string> = {
 /** Créance à créer par une annulation : seulement pour un règlement dont le versement a bien été fait, du montant du règlement. */
 export function creanceTropVerseCpt(entree: { type: "REGLEMENT" | "COMPENSATION"; versementEffectue: boolean; montant: bigint }): bigint | null {
   return entree.type === "REGLEMENT" && entree.versementEffectue ? entree.montant : null;
+}
+
+/**
+ * Le virement n'a pas de partenaire en base (C-42, limite 1) : au moment de la liaison, le payeur du relevé (à défaut son libellé) est
+ * comparé au nom du partenaire avec la règle de l'aide au rattachement (`memeNomCpt`). Un écart AVERTIT, il ne bloque rien (C-81).
+ */
+export function controlePayeurTropVerseCpt(
+  virement: { payeur: string | null; libelle: string | null },
+  partenaireNom: string,
+): { contrepartie: string | null; avertissement: string | null } {
+  const payeur = virement.payeur?.trim() || null;
+  const contrepartie = payeur ?? (virement.libelle?.trim() || null);
+  if (contrepartie === null) {
+    return { contrepartie, avertissement: `Le relevé n'indique ni payeur ni libellé : vérifiez que ce virement vient bien de « ${partenaireNom} ». La liaison reste possible.` };
+  }
+  if (memeNomCpt(contrepartie, partenaireNom)) return { contrepartie, avertissement: null };
+  return {
+    contrepartie,
+    avertissement: `Le ${payeur ? "payeur" : "libellé"} du relevé (« ${contrepartie} ») ne ressemble pas au nom du partenaire « ${partenaireNom} » : vérifiez avant de lier. La liaison reste possible.`,
+  };
 }
 
 export function resteARecupererCpt(montant: bigint, recuperations: readonly { montant: bigint }[]): bigint {
