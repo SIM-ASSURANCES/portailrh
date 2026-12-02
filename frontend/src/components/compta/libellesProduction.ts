@@ -30,6 +30,7 @@ export function formaterDateHeureCpt(date: Date | null | undefined): string {
 
 /** Type d'anomalie (`CptAnomalie.type`) → phrase courte. Un type inconnu s'affiche tel quel. */
 export const LIBELLE_ANOMALIE_PRODUCTION: Record<string, string> = {
+  CONTRAT_A_CREER: "Contrat à créer (signalé par le commercial)",
   NUM_POLICE_MANQUANT: "Numéro de police manquant",
   PRODUIT_MANQUANT: "Produit manquant",
   PRODUIT_INCONNU: "Produit inconnu",

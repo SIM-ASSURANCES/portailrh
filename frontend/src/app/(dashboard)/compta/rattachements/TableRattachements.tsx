@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { Button, Input } from "@/components/ui";
 
 import { confirmerRattachementsCptAction, rejeterRattachementsCptAction, validerRattachementsCptAction } from "./actions";
@@ -82,7 +83,7 @@ export function TableRattachements({ mode, rows, peutAgir }: { mode: "confirmer"
   const bloquee = rows.find((r) => r.blocage && (selection.has(r.id) || (r.groupe !== null && rows.some((x) => x.groupe === r.groupe && selection.has(x.id)))));
   return (
     <div className="space-y-3" data-rattachements-table={mode}>
-      <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
+      <TableCartesCpt className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
         <table className="w-full min-w-[960px] text-left text-sm">
           <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
@@ -152,7 +153,7 @@ export function TableRattachements({ mode, rows, peutAgir }: { mode: "confirmer"
             ))}
           </tbody>
         </table>
-      </div>
+      </TableCartesCpt>
 
       {peutAgir && mode === "confirmer" && (
         <div className="flex flex-wrap items-end gap-3" data-rattachements-confirmer>

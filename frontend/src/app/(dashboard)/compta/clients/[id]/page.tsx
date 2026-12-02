@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { HistoriqueActes } from "@/components/compta/HistoriqueActes";
 import { LIBELLE_TYPE_COMPTE_CPT } from "@/components/compta/libellesEncaissements";
 import { LIBELLE_FRACTIONNEMENT_CPT, LIBELLE_STATUT_RATTACHEMENT_CPT, VARIANTE_ETAT_ECHEANCE_CPT } from "@/components/compta/libellesCreances";
@@ -32,7 +33,7 @@ function TableauPaiements({ paiements, vide, attribut }: { paiements: PaiementFi
     );
   }
   return (
-    <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated" {...{ [attribut]: true }}>
+    <div {...{ [attribut]: true }}><TableCartesCpt className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
       <table className="w-full min-w-[760px] text-left text-sm">
         <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
           <tr>
@@ -65,7 +66,7 @@ function TableauPaiements({ paiements, vide, attribut }: { paiements: PaiementFi
           ))}
         </tbody>
       </table>
-    </div>
+    </TableCartesCpt></div>
   );
 }
 
@@ -145,7 +146,7 @@ export default async function FicheClientPage({ params }: { params: Promise<{ id
               Du {formaterDateCpt(c.dateEffet)} au {formaterDateCpt(c.dateEcheance)} · apporteur : {c.partenaireNom ?? "—"} · prime {formaterMontantCpt(c.primeTtc)} FCFA · encaissé{" "}
               {formaterMontantCpt(Number(c.synthese.encaisseProuve) / 100)} · reste dû {formaterMontantCpt(Number(c.synthese.resteDu) / 100)}
             </p>
-            <div className="overflow-x-auto">
+            <TableCartesCpt className="overflow-x-auto">
               <table className="w-full min-w-[620px] text-left text-sm">
                 <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>
@@ -172,7 +173,7 @@ export default async function FicheClientPage({ params }: { params: Promise<{ id
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableCartesCpt>
             <h4 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Actes et périodes</h4>
             <HistoriqueActes historique={c.historique} />
           </div>
@@ -228,7 +229,7 @@ export default async function FicheClientPage({ params }: { params: Promise<{ id
         {suivi.promesses.length === 0 ? (
           <p className="text-sm text-muted-foreground">Aucune promesse de paiement.</p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
+          <TableCartesCpt className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
             <table className="w-full min-w-[620px] text-left text-sm">
               <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
@@ -256,7 +257,7 @@ export default async function FicheClientPage({ params }: { params: Promise<{ id
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableCartesCpt>
         )}
         <h3 className="text-sm font-bold text-foreground">Relances consignées</h3>
         {suivi.relances.length === 0 ? (

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { formaterDateCpt, formaterMontantCpt } from "@/components/compta/libellesProduction";
 import { Badge, PageHeader } from "@/components/ui";
 import { getSession, hasPermission } from "@/lib/auth";
@@ -42,7 +43,7 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
         paiements prouvés dont la date de valeur tombe dans la période, y compris le paiement d&apos;un retard. <strong>Promesses</strong> : montants promis en cours (déjà compris dans le
         prévu, jamais ajoutés).
       </p>
-      <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated" data-prevision={granularite}>
+      <div data-prevision={granularite}><TableCartesCpt className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
         <table className="w-full min-w-[860px] text-left text-sm">
           <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
@@ -105,7 +106,7 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
             </tr>
           </tfoot>
         </table>
-      </div>
+      </TableCartesCpt></div>
     </div>
   );
 }

@@ -60,7 +60,7 @@ export function RattachementsValides({ rows, peutAnnuler, vide }: { rows: Rattac
   return (
     <ul className="space-y-2">
       {rows.map((r) => (
-        <li key={r.id} className="rounded-xl border border-border bg-card p-3 shadow-elevated" data-rattachement-valide={r.encaissement} data-police={r.police}>
+        <li key={r.id} className="rounded-xl border border-border bg-card p-3 shadow-elevated [overflow-wrap:anywhere]" data-rattachement-valide={r.encaissement} data-police={r.police}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
               <div className="font-semibold text-foreground">

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { PaginationCpt } from "@/components/compta/Pagination";
 import { Button, Input, PageHeader } from "@/components/ui";
 import { getSession, hasPermission } from "@/lib/auth";
@@ -38,7 +39,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
           {q ? "Aucun client ne correspond à cette recherche." : "Aucun client enregistré : ils sont créés par l'import de la production."}
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
+        <TableCartesCpt className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
           <table className="w-full min-w-[560px] text-left text-sm">
             <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
@@ -63,7 +64,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
               ))}
             </tbody>
           </table>
-        </div>
+        </TableCartesCpt>
       )}
       <PaginationCpt nom="client(s)" total={total} page={Math.min(page, nbPages)} nbPages={nbPages} precedent={page > 1 ? lien(page - 1) : null} suivant={page < nbPages ? lien(page + 1) : null} />
     </div>

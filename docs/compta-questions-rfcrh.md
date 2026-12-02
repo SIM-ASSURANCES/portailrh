@@ -66,6 +66,7 @@
 | **Q48** | **Annulation d'un rattachement validé (C-83, C-84, réponse provisoire à Q35)** : est-ce bien la Direction (jamais le validateur ni le confirmateur) qui annule, ou aussi le RFCRH pour les rattachements qu'il n'a pas validés ? Une annulation doit-elle être validée par une seconde personne ou signée ? Faut-il une pièce justificative obligatoire ? | Rattachement |
 | **Q49** | **Taxe d'un rattachement annulé (C-85, à traiter avec Q36)** : comment la régulariser, qu'elle soit déjà déclarée ou non : ligne négative sur le premier mois ouvert, crédit à récupérer, déclaration rectificative ? Qui la décide ? **Aujourd'hui** : la ligne reste comptée telle quelle et elle est signalée « à régulariser » ; si le même argent est rattaché ailleurs, la nouvelle taxe s'ajoute. | Taxe |
 | **Q50** | **Rattacher de nouveau le même paiement à la même échéance après annulation** (validation annulée par erreur) : doit-ce être possible, et qui le décide ? **Aujourd'hui** : refusé (C-86) ; la correction passe par une autre échéance ou reste en attente. | Rattachement |
+| **Q51** | **Contrat introuvable (C-88)** : la production doit-elle recevoir une notification, ou la liste du contrôle hebdomadaire et de « Production » suffit-elle (appliqué) ? Quelles indications sont obligatoires (aujourd'hui au moins le produit, le client ou le partenaire) ? Un délai de saisie du contrat doit-il déclencher une relance ? | Encaissements, production |
 
 ### Chèques et espèces (GC-4f)
 

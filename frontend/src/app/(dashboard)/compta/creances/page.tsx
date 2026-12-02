@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { EvaluerPromessesBouton } from "../clients/[id]/RelancesPromesses";
+import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { PaginationCpt } from "@/components/compta/Pagination";
 import { VARIANTE_ETAT_ECHEANCE_CPT } from "@/components/compta/libellesCreances";
 import { formaterDateCpt, formaterMontantCpt } from "@/components/compta/libellesProduction";
@@ -145,7 +146,7 @@ export default async function CreancesPage({ searchParams }: { searchParams: Pro
                     {d.depuisLe ? formaterDateCpt(new Date(`${d.depuisLe}T00:00:00Z`)) : "—"}
                     {d.joursAnciennete !== null && ` (${d.joursAnciennete} jour${d.joursAnciennete > 1 ? "s" : ""})`} · dernière relance {d.derniereRelance ? formaterDateCpt(new Date(`${d.derniereRelance}T00:00:00Z`)) : "aucune"}
                   </p>
-                  <div className="overflow-x-auto">
+                  <TableCartesCpt className="overflow-x-auto">
                     <table className="w-full min-w-[640px] text-left">
                       <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
                         <tr>
@@ -178,7 +179,7 @@ export default async function CreancesPage({ searchParams }: { searchParams: Pro
                         ))}
                       </tbody>
                     </table>
-                  </div>
+                  </TableCartesCpt>
                 </div>
               </details>
             ))}
@@ -206,7 +207,7 @@ export default async function CreancesPage({ searchParams }: { searchParams: Pro
             Aucune échéance en retard ou due dans les 7 jours.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
+          <TableCartesCpt className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
             <table className="w-full min-w-[760px] text-left text-sm">
               <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
@@ -239,7 +240,7 @@ export default async function CreancesPage({ searchParams }: { searchParams: Pro
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableCartesCpt>
         )}
         <PaginationCpt
           nom="échéance(s)"

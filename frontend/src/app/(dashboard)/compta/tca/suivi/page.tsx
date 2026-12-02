@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { AvertissementTaxe, OngletsTaxe } from "@/components/compta/AvertissementTaxe";
 import { PaginationCpt } from "@/components/compta/Pagination";
 import { formaterMontantCpt } from "@/components/compta/libellesProduction";
@@ -67,7 +68,7 @@ export default async function SuiviTaxePage({ searchParams }: { searchParams: Pr
           Aucun contrat concerné par la taxe ce mois-ci.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated" data-suivi-taxe>
+        <div data-suivi-taxe><TableCartesCpt className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
           <table className="min-w-full divide-y divide-border">
             <thead>
               <tr>
@@ -101,7 +102,7 @@ export default async function SuiviTaxePage({ searchParams }: { searchParams: Pr
               ))}
             </tbody>
           </table>
-        </div>
+        </TableCartesCpt></div>
       )}
       <PaginationCpt nom="contrat(s)" page={suivi.page} nbPages={suivi.nbPages} total={suivi.total} precedent={suivi.page > 1 ? lien(suivi.page - 1) : null} suivant={suivi.page < suivi.nbPages ? lien(suivi.page + 1) : null} />
       <p className="text-sm text-muted-foreground">

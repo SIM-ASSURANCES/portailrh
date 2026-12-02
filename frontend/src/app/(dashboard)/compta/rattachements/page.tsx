@@ -11,6 +11,7 @@ import {
   controlePayeurTropVerseCpt,
   LIBELLE_METHODE_RATTACHEMENT_CPT,
   LIBELLE_NIVEAU_PREUVE_CPT,
+  listerContratsACreerCpt,
   listerRattachementsValidesCpt,
   PERMISSION_ANNULATION_RATTACHEMENT_CPT,
   raisonBlocageAnnulationRattachementCpt,
@@ -52,6 +53,7 @@ export default async function RattachementsPage({ searchParams }: { searchParams
   const peutValider = hasPermission(session, "cpt.valider_rattachement");
   const peutIdentifier = hasPermission(session, "cpt.identifier_encaissement") && peutConfirmer;
   const peutClasser = hasPermission(session, "cpt.classer_pas_une_prime");
+  const peutSignaler = hasPermission(session, "cpt.identifier_encaissement");
   const peutLancer = hasPermission(session, "cpt.identifier_encaissement") || peutValider || hasPermission(session, "cpt.importer_releves");
   const peutAnnuler = hasPermission(session, PERMISSION_ANNULATION_RATTACHEMENT_CPT);
   const recherche = await searchParams;
@@ -104,6 +106,12 @@ export default async function RattachementsPage({ searchParams }: { searchParams
   const [chequesNonRetrouves, lignesCouvertes] = await Promise.all([
     refusValidationChequesCpt(prisma, aValider.map((r) => r.encaissementId)),
     refusLignesCouvertesCpt(prisma, [...aConfirmer, ...aValider]),
+  ]);
+
+  // C-88 : signalements « contrat à créer » des encaissements affichés, et produits proposés au formulaire.
+  const [signales, produits] = await Promise.all([
+    listerContratsACreerCpt(prisma, { encaissementIds: sansProposition.map((e) => e.id) }),
+    peutSignaler ? prisma.cptProduit.findMany({ orderBy: { code: "asc" }, select: { code: true, libelle: true } }) : [],
   ]);
 
   const enLigne = (r: (typeof aConfirmer)[number]): LigneRattachementCpt => ({
@@ -185,6 +193,8 @@ export default async function RattachementsPage({ searchParams }: { searchParams
           aujourdhui={formaterDateCpt(new Date())}
           peutIdentifier={peutIdentifier}
           peutClasser={peutClasser}
+          peutSignaler={peutSignaler}
+          produits={produits}
           creances={creances.map((c) => ({
             id: c.id,
             libelle: `${c.partenaireNom} · ${c.reglementReference} · reste ${montantCentimesCpt(c.reste)} FCFA`,
@@ -198,6 +208,9 @@ export default async function RattachementsPage({ searchParams }: { searchParams
             montant: formaterMontantCpt(e.montant),
             reste: formaterMontantCpt(e.resteARattacher),
             resteBrut: e.resteARattacher.toString(),
+            contratSignale: signales.lignes
+              .filter((s) => s.encaissementId === e.id)
+              .map((s) => `Contrat signalé à créer le ${formaterDateCpt(s.signaleLe)}${s.signalePar ? ` par ${s.signalePar}` : ""} : la production ne l'a pas encore traité.`)[0] ?? null,
             // C-81 : contrôle du payeur calculé ici pour chaque créance proposée (avertissement, jamais un blocage).
             controlesPayeur: Object.fromEntries(creances.map((c) => [c.id, { partenaire: c.partenaireNom, ...controlePayeurTropVerseCpt(e, c.partenaireNom) }])),
           }))}

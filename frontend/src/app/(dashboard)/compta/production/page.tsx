@@ -12,12 +12,14 @@ import {
 } from "@/components/compta/libellesProduction";
 import { Button, Input, PageHeader, StatCard } from "@/components/ui";
 import { getSession, hasPermission } from "@/lib/auth";
-import { jourTexteCpt, prisma, rechercherCpt, vueHistoriqueActesCpt } from "backend";
+import { ANOMALIE_CONTRAT_A_CREER_CPT, jourTexteCpt, prisma, rechercherCpt, vueHistoriqueActesCpt } from "backend";
 
 import { AnomaliesProduction } from "./AnomaliesProduction";
 import { ImportProductionCptForm } from "./ImportProductionCptForm";
 
 const LIGNES_CONTRATS = 50;
+// Anomalies de la production : celles de ses imports, et les contrats signalés à créer par le commercial (C-88).
+const ANOMALIES_PRODUCTION = { statut: "A_TRAITER" as const, OR: [{ import: { type: "PRODUCTION" as const } }, { type: ANOMALIE_CONTRAT_A_CREER_CPT }] };
 const LIGNES_IMPORTS = 20;
 const LIGNES_ANOMALIES = 50;
 
@@ -50,7 +52,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
   const [nbContrats, nbImports, nbAnomalies, contrats, imports, anomalies] = await Promise.all([
     prisma.cptContrat.count(),
     prisma.cptImport.count({ where: { type: "PRODUCTION" } }),
-    prisma.cptAnomalie.count({ where: { statut: "A_TRAITER", import: { type: "PRODUCTION" } } }),
+    prisma.cptAnomalie.count({ where: ANOMALIES_PRODUCTION }),
     prisma.cptContrat.findMany({
       where: filtreContrats,
       orderBy: [{ creeAt: "desc" }, { numPolice: "asc" }],
@@ -69,7 +71,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
       take: LIGNES_IMPORTS,
       include: { creePar: { select: { fullName: true } }, fichier: { select: { nomOrigine: true } } },
     }),
-    prisma.cptAnomalie.findMany({ where: { statut: "A_TRAITER", import: { type: "PRODUCTION" } }, orderBy: { creeAt: "desc" }, take: LIGNES_ANOMALIES }),
+    prisma.cptAnomalie.findMany({ where: ANOMALIES_PRODUCTION, orderBy: { creeAt: "desc" }, take: LIGNES_ANOMALIES }),
   ]);
 
   const aujourdhui = jourTexteCpt(new Date());

@@ -16,6 +16,7 @@ import { dateIsoAfficheeCpt, montantCentimesCpt } from "@/components/compta/libe
 import {
   annulerRattachementCpt,
   chargerSuggestionsRattachementCpt,
+  chercherContratsCpt,
   choisirSuggestionRattachementCpt,
   classerPasUnePrimeCpt,
   classerRemboursementTropVerseCpt,
@@ -28,6 +29,7 @@ import {
   PERMISSION_ANNULATION_RATTACHEMENT_CPT,
   prisma,
   rejeterRattachementsCpt,
+  signalerContratAbsentCpt,
   validerRattachementsCpt,
   type ResultatBlocCpt,
 } from "backend";
@@ -289,4 +291,71 @@ export async function annulerRattachementCptAction(rattachementId: string, motif
   const taxe = r.lignesTaxe > 0 ? ` ${r.lignesTaxe} ligne(s) de taxe à régulariser.` : "";
   const resiliee = r.resiliee ? " Le contrat est résilié : l'échéance non échue redevient due, à examiner." : "";
   return { status: "success", message: `Validation annulée : l'échéance redevient due et le montant revient à rattacher.${taxe}${resiliee}` };
+}
+
+export interface ContratTrouveAfficheCpt {
+  police: string;
+  client: string;
+  produit: string;
+  partenaire: string | null;
+  echeance: { rang: number; datePrevue: string; reste: string } | null;
+}
+
+export type ResultatRechercheContratCpt = { status: "success"; complet: boolean; contrats: ContratTrouveAfficheCpt[] } | { status: "error"; message: string };
+
+/** L'identification (produit, client, partenaire, contrat) : `cpt.identifier_encaissement` et la consultation. */
+async function exigerRecherche(): Promise<SessionCpt | null> {
+  const session = await getSession();
+  if (!session || !hasPermission(session, "cpt.consulter") || !hasPermission(session, "cpt.identifier_encaissement")) return null;
+  return session;
+}
+
+/** Retrouver le contrat par client, partenaire, produit ou police (GC-CORR corr-g). Lecture seule. */
+export async function chercherContratsCptAction(saisie: string): Promise<ResultatRechercheContratCpt> {
+  if (!(await exigerRecherche())) return { status: "error", message: "Action non autorisée." };
+  if (typeof saisie !== "string") return { status: "error", message: "Demande invalide." };
+  const r = await chercherContratsCpt(prisma, saisie.slice(0, 120));
+  return {
+    status: "success",
+    complet: r.complet,
+    contrats: r.contrats.map((c) => ({
+      police: c.numPolice,
+      client: c.client,
+      produit: c.produit,
+      partenaire: c.partenaire,
+      echeance: c.echeance ? { rang: c.echeance.rang, datePrevue: dateIsoAfficheeCpt(c.echeance.datePrevue.toISOString().slice(0, 10)), reste: `${montantCentimesCpt(enCentimesEcheancier(c.echeance.reste) ?? BigInt(0))} FCFA` } : null,
+    })),
+  };
+}
+
+export interface SaisieContratAbsentAfficheeCpt {
+  encaissementId: string;
+  produitCode: string;
+  client: string;
+  partenaire: string;
+  justification: string;
+}
+
+/** Signale à la production un encaissement dont le contrat n'existe pas (C-88). Rien n'est créé, rattaché ni notifié. */
+export async function signalerContratAbsentCptAction(saisie: SaisieContratAbsentAfficheeCpt): Promise<ResultatRattachementCpt> {
+  const session = await exigerRecherche();
+  if (!session) return NON_AUTORISE;
+  if (!saisie || typeof saisie.encaissementId !== "string") return { status: "error", message: "Demande invalide." };
+  const ip = getTrustedClientIp(await headers());
+  const r = await prisma.$transaction(
+    (tx) =>
+      signalerContratAbsentCpt(tx, {
+        userId: session.user.id,
+        ip,
+        encaissementId: saisie.encaissementId,
+        produitCode: saisie.produitCode,
+        client: saisie.client,
+        partenaire: saisie.partenaire,
+        justification: saisie.justification,
+      }),
+    { timeout: DELAI_TRANSACTION_MS },
+  );
+  if (!r.ok) return { status: "error", message: r.message };
+  rafraichir();
+  return { status: "success", message: "Signalé à la production : le contrat figure au contrôle hebdomadaire comme à créer." };
 }

@@ -156,6 +156,7 @@ export * from "./cptReleveRemunerationDb";
 export * from "./cptRelancesDb";
 // Traitement des anomalies de l'import (GC-3h) : noms finissant par « Cpt ».
 export * from "./cptAnomalies";
+export * from "./cptContratAbsent";
 export { CPT_PERMISSIONS_DEPOT_PIECE_JOINTE } from "./cptPermissions";
 export { CPT_PARAMETRES, chargerParametresCpt, modifierParametreCpt, type CptParametresValeurs } from "./cptParametres";
 export { ecrireAudit as ecrireAuditCpt, type CptAuditEntree } from "./cptAudit";

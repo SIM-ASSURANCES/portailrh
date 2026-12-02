@@ -6,7 +6,8 @@ import { toast } from "sonner";
 
 import { Button, Input, Select } from "@/components/ui";
 
-import { classerPasUnePrimeCptAction, identifierManuellementCptAction } from "./actions";
+import { classerPasUnePrimeCptAction, identifierManuellementCptAction, signalerContratAbsentCptAction } from "./actions";
+import { RechercheContrat } from "./RechercheContrat";
 import { SuggestionsRattachement } from "./SuggestionsRattachement";
 
 export interface EncaissementSansPropositionCpt {
@@ -19,11 +20,13 @@ export interface EncaissementSansPropositionCpt {
   /** Reste à rattacher, au format d'affichage et en FCFA entiers (pour pré-remplir les formulaires). */
   reste: string;
   resteBrut: string;
+  /** Signalement « contrat à créer » encore à traiter par la production (C-88). */
+  contratSignale?: string | null;
   /** Payeur du relevé face au nom de chaque partenaire d'une créance trop-versé (C-81), par identifiant de créance. */
   controlesPayeur?: Record<string, { partenaire: string; contrepartie: string | null; avertissement: string | null }>;
 }
 
-type Mode = "suggestions" | "identifier" | "pasUnePrime";
+type Mode = "suggestions" | "identifier" | "pasUnePrime" | "contratAbsent";
 
 /** Créance trop-versé encore à récupérer (C-42), proposée au classement « pas une prime » à qui voit la rémunération. */
 export interface CreanceARembourserCpt {
@@ -39,25 +42,30 @@ export function EncaissementsSansProposition({
   rows,
   peutIdentifier,
   peutClasser,
+  peutSignaler = false,
+  produits = [],
   creances = [],
   aujourdhui = "",
 }: {
   rows: EncaissementSansPropositionCpt[];
   peutIdentifier: boolean;
   peutClasser: boolean;
+  /** Identifier sans contrat existant (C-88). */
+  peutSignaler?: boolean;
+  produits?: { code: string; libelle: string }[];
   creances?: CreanceARembourserCpt[];
   /** Date du jour affichée : une récupération est datée du classement (C-43), pas du virement. */
   aujourdhui?: string;
 }) {
   const router = useRouter();
   const [ouvert, setOuvert] = useState<{ id: string; mode: Mode } | null>(null);
-  const [champs, setChamps] = useState({ police: "", rang: "", montant: "", justification: "", recu: "", motif: "", creance: "" });
+  const [champs, setChamps] = useState({ police: "", rang: "", montant: "", justification: "", recu: "", motif: "", creance: "", produit: "", client: "", partenaire: "" });
   const [erreur, setErreur] = useState<string | null>(null);
   const [enCours, startTransition] = useTransition();
 
   function ouvrir(row: EncaissementSansPropositionCpt, mode: Mode) {
     setErreur(null);
-    setChamps({ police: "", rang: "", montant: row.resteBrut, justification: "", recu: "", motif: "", creance: "" });
+    setChamps({ police: "", rang: "", montant: row.resteBrut, justification: "", recu: "", motif: "", creance: "", produit: "", client: "", partenaire: "" });
     setOuvert(ouvert?.id === row.id && ouvert.mode === mode ? null : { id: row.id, mode });
   }
 
@@ -65,7 +73,9 @@ export function EncaissementsSansProposition({
     setErreur(null);
     startTransition(async () => {
       const r =
-        mode === "identifier"
+        mode === "contratAbsent"
+          ? await signalerContratAbsentCptAction({ encaissementId: row.id, produitCode: champs.produit, client: champs.client, partenaire: champs.partenaire, justification: champs.justification })
+          : mode === "identifier"
           ? await identifierManuellementCptAction({
               encaissementId: row.id,
               numPolice: champs.police,
@@ -96,15 +106,29 @@ export function EncaissementsSansProposition({
       {rows.map((r) => (
         <div key={r.id} className="rounded-xl border border-border bg-card p-3 shadow-elevated" data-encaissement-ref={r.reference}>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
+            <div className="min-w-0 [overflow-wrap:anywhere]">
               <div className="font-semibold text-foreground">
                 {r.reference} · <span className="tabular-nums">{r.reste}</span> à rattacher
                 {r.reste !== r.montant ? <span className="text-xs font-normal text-muted-foreground"> (sur {r.montant})</span> : null}
               </div>
               <div className="text-xs text-muted-foreground">
                 {r.dateValeur} · {r.payeur}
-                {r.telephone ? ` · ${r.telephone}` : ""}
               </div>
+              <div className="text-xs text-muted-foreground" data-numero-payeur>
+                Numéro du payeur :{" "}
+                {r.telephone ? (
+                  <a href={`tel:${r.telephone}`} className="font-semibold text-primary underline-offset-2 hover:underline">
+                    {r.telephone}
+                  </a>
+                ) : (
+                  "non indiqué sur le relevé"
+                )}
+              </div>
+              {r.contratSignale && (
+                <p className="mt-1 max-w-xl text-xs font-semibold text-warning" data-contrat-signale>
+                  {r.contratSignale}
+                </p>
+              )}
             </div>
             <div className="flex flex-wrap gap-2">
               {peutIdentifier && (
@@ -115,6 +139,11 @@ export function EncaissementsSansProposition({
               {peutIdentifier && (
                 <Button type="button" variant="secondary" onClick={() => ouvrir(r, "identifier")} data-identifier-ouvrir>
                   Identifier
+                </Button>
+              )}
+              {peutSignaler && !r.contratSignale && (
+                <Button type="button" variant="secondary" onClick={() => ouvrir(r, "contratAbsent")} data-contrat-absent-ouvrir>
+                  Contrat introuvable
                 </Button>
               )}
               {peutClasser && (
@@ -131,6 +160,9 @@ export function EncaissementsSansProposition({
 
           {ouvert?.id === r.id && ouvert.mode === "identifier" && (
             <div className="mt-3 grid gap-3 sm:grid-cols-2" data-identifier-formulaire>
+              <div className="sm:col-span-2">
+                <RechercheContrat onChoisi={(police, rang) => setChamps((c) => ({ ...c, police, rang }))} />
+              </div>
               <Input name="police" label="N° de police" value={champs.police} onChange={maj("police")} disabled={enCours} />
               <Input name="rang" label="Échéance (rang, vide = la plus ancienne ouverte)" value={champs.rang} onChange={maj("rang")} disabled={enCours} />
               <Input name="montant" label="Montant à rattacher (FCFA)" inputMode="numeric" value={champs.montant} onChange={maj("montant")} disabled={enCours} />
@@ -141,6 +173,36 @@ export function EncaissementsSansProposition({
               <div className="sm:col-span-2">
                 <Button type="button" loading={enCours} disabled={enCours || champs.police.trim() === "" || champs.recu.trim() === "" || champs.justification.trim().length < 10} onClick={() => envoyer(r, "identifier")} data-identifier-envoyer>
                   Identifier et confirmer
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {ouvert?.id === r.id && ouvert.mode === "contratAbsent" && (
+            <div className="mt-3 grid gap-3 sm:grid-cols-2" data-contrat-absent-formulaire>
+              <p className="text-sm text-muted-foreground sm:col-span-2">
+                À utiliser seulement si le contrat n&apos;existe pas : cherchez-le d&apos;abord par « Identifier ». La production le verra au contrôle hebdomadaire ; rien n&apos;est rattaché.
+              </p>
+              <Select
+                name="produit"
+                label="Produit (si connu)"
+                value={champs.produit}
+                onChange={(e) => setChamps((c) => ({ ...c, produit: e.target.value }))}
+                disabled={enCours}
+                options={[{ value: "", label: "Je ne sais pas" }, ...produits.map((p) => ({ value: p.code, label: `${p.code} · ${p.libelle}` }))]}
+              />
+              <Input name="client" label="Client" value={champs.client} onChange={maj("client")} disabled={enCours} maxLength={120} />
+              <Input name="partenaire" label="Partenaire (si connu)" value={champs.partenaire} onChange={maj("partenaire")} disabled={enCours} maxLength={120} />
+              <Input name="justification" label="Justification (10 caractères au moins)" value={champs.justification} onChange={maj("justification")} disabled={enCours} maxLength={500} />
+              <div className="sm:col-span-2">
+                <Button
+                  type="button"
+                  loading={enCours}
+                  disabled={enCours || champs.justification.trim().length < 10 || [champs.produit, champs.client, champs.partenaire].every((v) => v.trim() === "")}
+                  onClick={() => envoyer(r, "contratAbsent")}
+                  data-contrat-absent-envoyer
+                >
+                  Signaler à la production
                 </Button>
               </div>
             </div>

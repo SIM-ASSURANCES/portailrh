@@ -116,6 +116,9 @@ force jamais une refonte. Numérotation `C-n` (comme les `V2-An` d'Encaissements
 | C-86 | Le couple annulé n'est pas rattaché de nouveau ; garde en base modifiée (**appliqué, provisoire**) | L'unicité « un seul rattachement vivant par couple encaissement / échéance » **n'est pas levée** : le moteur ne repropose plus le couple (ni le groupe qui le contient) et l'identification manuelle le refuse avec la raison. **Garde existante modifiée** : `cpt_rattachement_garde` ne compte plus les rattachements annulés dans les plafonds « montant de l'encaissement » et « montant dû » (sans quoi l'échéance redevenue due ne pourrait plus être payée) ; les refus eux-mêmes sont inchangés. Les paliers de relance déjà réservés ne sont pas renvoyés ; un palier jamais atteint peut partir pour la ligne rouverte. Un rattachement d'un groupe s'annule seul. | **Q50** |
 
 | C-87 | Chèque impayé déjà validé : deux gestes séparés (GC-CORR, **appliqué, provisoire** ; complète C-66) | Le refus reste : un chèque rattaché et **validé** ne se marque pas impayé. Le message dit désormais quoi faire : **faire annuler** le rattachement (C-83) par une personne qui en a le droit (la Direction), jamais celle qui l'a validé ou confirmé ; une fois tous ses rattachements validés annulés, l'impayé passe par le chemin existant (neutralisation « pas une prime » tracée). **Aucun bouton ne fait les deux** : l'annulation relève de `cpt.annuler_rattachement`, l'impayé garde son droit de C-62 (`cpt.classer_pas_une_prime`, avec les rôles de départ le RFCRH et non le Comptable qui saisit les chèques). Une proposition non validée se rejette toujours d'abord. | Q35 |
+| C-88 | Contrat introuvable : signalement à la production (GC-CORR corr-g, **appliqué, provisoire**) | Depuis un encaissement « sans proposition », un compte qui porte `cpt.identifier_encaissement` (et la consultation) enregistre ce qu'il sait (au moins le produit, le client ou le partenaire) et une justification de 10 à 500 caractères. C'est une **anomalie ordinaire** (`CptAnomalie`, type `CONTRAT_A_CREER`, audit `signalement_contrat_absent`) : elle figure au **contrôle hebdomadaire** (« Contrats à créer ») et dans les anomalies à traiter de « Production », qui la marque traitée comme les autres. **Aucune notification, aucune table, rien de créé, rattaché ni payé.** Un seul signalement ouvert par encaissement (verrou de la ligne) ; refusé si une proposition est en cours, ou si la référence du client désigne un contrat existant. Quand le contrat existe, rien n'est signalé : la recherche par client, partenaire, produit ou police (index de GC-3f, 10 résultats) remplit l'identification manuelle. **Comportement modifié** : les anomalies de « Production » ne sont plus seulement celles de ses imports. | **Q51** |
+| C-89 | Écrans du commercial sous 768 px (GC-CORR corr-g, **appliqué**) | Les tableaux de Rattachements, Contrôle hebdomadaire, Encaissements, Clients (liste et fiche), Créances, Prévisions et Taxe s'affichent en **cartes** sous 768 px (`TableCartesCpt`, un seul balisage, tableau inchangé au-delà). Les référentiels utilisent déjà le tableau responsive commun. Paramètres et Production (hors du profil commercial) restent en tableaux défilants. Pas de tri ni d'en-tête sur téléphone ; « Tout sélectionner » reste proposé. | — |
+
 ---
 
 ## 2. Règle de copie et inventaire de duplication
@@ -352,6 +355,17 @@ Cible : 100 000 encaissements et 50 000 contrats par an, **10 ans minimum** ⇒ 
 | Promesses de paiement | état affiché recalculé ; évaluation enregistrée par une personne | l'état affiché suit ; une évaluation enregistrée reste |
 | Anomalies | aucune n'est créée à la validation | rien |
 | Gardes des chèques (Q39, C-67), contreparties de remise et de virement | lecture des rattachements vivants | un rattachement annulé n'est plus vivant |
+
+#### Diagnostic GC-CORR corr-g : écran mobile du commercial face au plan GC-5
+
+| Attendu par le plan | Avant (GC-5d, GC-5g) | Après (C-88, C-89) |
+|---|---|---|
+| Liste « encaissements sans contrat » avec le numéro du payeur | liste présente, numéro affiché seulement s'il existe, sans libellé | « Numéro du payeur » toujours affiché (appel au toucher), « non indiqué sur le relevé » sinon |
+| Identification par produit, client, partenaire, contrat existant | numéro de police à connaître, ou suggestions par montant | recherche par client, partenaire, produit ou police qui remplit l'identification |
+| Contrat non existant | rien | « Contrat introuvable » : anomalie lue par la production (C-88) |
+| Justification enregistrée | oui (identification) | oui aussi pour le contrat introuvable |
+| Production alertée seulement si le contrat n'existe pas | aucune alerte propre | liste du contrôle hebdomadaire et anomalies de « Production », sans notification |
+| Utilisable au téléphone | « À confirmer » et d'autres tableaux défilaient horizontalement | cartes sous 768 px (C-89) |
 
 ### 6.3 Échéancier (C-1, C-2)
 

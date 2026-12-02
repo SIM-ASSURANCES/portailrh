@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { formaterDateCpt, formaterMontantCpt } from "@/components/compta/libellesProduction";
 import { Badge } from "@/components/ui";
 import { chargerChequesEtEspecesCpt, chargerParametresCpt, chargerRemisesCpt, prisma, TYPES_COMPTE_DE_REMISE_CPT, type ChequeSuiviCpt, type RemiseSuivieCpt } from "backend";
@@ -164,7 +165,7 @@ function ResumeRemise({ r }: { r: RemiseSuivieCpt }) {
 function TableCheques({ cheques, colonne, cellule, vide }: { cheques: ChequeSuiviCpt[]; colonne: string; cellule: (c: ChequeSuiviCpt) => React.ReactNode; vide: string }) {
   if (cheques.length === 0) return <p className={VIDE}>{vide}</p>;
   return (
-    <div className={CADRE}>
+    <TableCartesCpt className={CADRE}>
       <table className="w-full min-w-[760px] text-left text-sm">
         <thead className={TETE}>
           <tr>
@@ -199,6 +200,6 @@ function TableCheques({ cheques, colonne, cellule, vide }: { cheques: ChequeSuiv
           ))}
         </tbody>
       </table>
-    </div>
+    </TableCartesCpt>
   );
 }

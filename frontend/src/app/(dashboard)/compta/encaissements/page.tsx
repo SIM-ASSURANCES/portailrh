@@ -8,6 +8,7 @@ import {
   LIBELLE_TYPE_FLUX_CPT,
   libelleAnomalieReleve,
 } from "@/components/compta/libellesEncaissements";
+import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { formaterDateCpt, formaterDateHeureCpt, formaterMontantCpt } from "@/components/compta/libellesProduction";
 import { Badge, Button, PageHeader, Select, StatCard } from "@/components/ui";
 import { getSession, hasPermission } from "@/lib/auth";
@@ -129,7 +130,7 @@ export default async function EncaissementsPage({ searchParams }: { searchParams
             Aucun relevé importé : le contrôle apparaît dès le premier import.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
+          <TableCartesCpt className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
             <table className="w-full min-w-[860px] text-left text-sm">
               <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
@@ -160,7 +161,7 @@ export default async function EncaissementsPage({ searchParams }: { searchParams
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableCartesCpt>
         )}
       </section>
 
@@ -198,7 +199,7 @@ export default async function EncaissementsPage({ searchParams }: { searchParams
             Aucun encaissement ne correspond.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
+          <TableCartesCpt className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
             <table className="w-full min-w-[900px] text-left text-sm">
               <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
@@ -234,7 +235,7 @@ export default async function EncaissementsPage({ searchParams }: { searchParams
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableCartesCpt>
         )}
         <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
           <span data-encaissements-total>
@@ -278,7 +279,7 @@ export default async function EncaissementsPage({ searchParams }: { searchParams
         {releves.length === 0 ? (
           <p className="rounded-lg border border-border bg-muted/40 px-4 py-6 text-center text-sm text-muted-foreground">Aucun relevé importé pour l&apos;instant.</p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
+          <TableCartesCpt className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
             <table className="w-full min-w-[820px] text-left text-sm">
               <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
@@ -307,7 +308,7 @@ export default async function EncaissementsPage({ searchParams }: { searchParams
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableCartesCpt>
         )}
       </section>
     </div>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { formaterDateCpt, formaterMontantCpt } from "@/components/compta/libellesProduction";
 import { Badge, Button, PageHeader, Select, StatCard } from "@/components/ui";
 import { getSession, hasPermission } from "@/lib/auth";
@@ -15,6 +16,7 @@ import {
   libelleAgeCpt,
   LIBELLE_BRANCHE_CPT,
   lireFiltresSuiviCpt,
+  listerContratsACreerCpt,
   listerContratsSansEncaissementCpt,
   LIBELLE_NATURE_REMUNERATION_CPT,
   listerEcartsRemunerationCpt,
@@ -53,6 +55,8 @@ export default async function ControleHebdomadairePage({ searchParams }: { searc
   const tropVerse = peutVoirRemunerationCpt(session) ? await totalTropVerseARecupererCpt(prisma) : null;
   const delaiRemise = (await chargerParametresCpt(prisma))["remise.delai_alerte_jours"];
   const remises = await chargerRemisesCpt(prisma, { maintenant, delaiJours: delaiRemise });
+
+  const aCreer = await listerContratsACreerCpt(prisma);
 
   const [indicateurs, encaissements, contrats] = await Promise.all([
     chargerIndicateursHebdoCpt(prisma, maintenant),
@@ -200,7 +204,7 @@ export default async function ControleHebdomadairePage({ searchParams }: { searc
             Aucun encaissement sans contrat.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
+          <TableCartesCpt className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
             <table className="w-full min-w-[820px] text-left text-sm">
               <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
@@ -234,7 +238,7 @@ export default async function ControleHebdomadairePage({ searchParams }: { searc
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableCartesCpt>
         )}
         <Pagination
           nom="encaissement(s)"
@@ -244,6 +248,41 @@ export default async function ControleHebdomadairePage({ searchParams }: { searc
           precedent={pageEnc > 1 ? lien(filtres, { page: pageEnc - 1, pageContrats: pageCon }) : null}
           suivant={pageEnc < nbPagesEnc ? lien(filtres, { page: pageEnc + 1, pageContrats: pageCon }) : null}
         />
+      </section>
+
+      <section className="space-y-3" data-contrats-a-creer={aCreer.total}>
+        <h2 className="text-base font-bold text-foreground">
+          Contrats à créer <span className="text-sm font-normal text-muted-foreground">({aCreer.total.toLocaleString("fr-FR")})</span>
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Encaissements dont le commercial n&apos;a pas trouvé le contrat. La production le saisit ou l&apos;importe, puis marque l&apos;anomalie traitée depuis « Production ».
+        </p>
+        {aCreer.lignes.length === 0 ? (
+          <p className="rounded-lg border border-border bg-muted/40 px-4 py-6 text-center text-sm text-muted-foreground" data-liste-vide>
+            Aucun contrat signalé à créer.
+          </p>
+        ) : (
+          <ul className="divide-y divide-border rounded-xl border border-border bg-card shadow-elevated">
+            {aCreer.lignes.map((s) => (
+              <li key={s.id} className="space-y-1 px-3 py-2 text-sm [overflow-wrap:anywhere]" data-contrat-a-creer={s.encaissement}>
+                <div className="font-semibold text-foreground">
+                  {s.encaissement}
+                  {s.reste !== null && <span className="tabular-nums"> · {formaterMontantCpt(s.reste)} à rattacher</span>}
+                </div>
+                <div className="text-foreground">
+                  {[s.produit && `Produit : ${s.produit}`, s.client && `Client : ${s.client}`, s.partenaire && `Partenaire : ${s.partenaire}`].filter(Boolean).join(" · ")}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  {s.justification} — signalé le {formaterDateCpt(s.signaleLe)}
+                  {s.signalePar ? ` par ${s.signalePar}` : ""}
+                  {s.payeur ? ` · payeur ${s.payeur}` : ""}
+                  {s.telephone ? ` (${s.telephone})` : ""}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {aCreer.total > aCreer.lignes.length && <p className="text-xs text-muted-foreground">Les {aCreer.lignes.length} plus anciens sont affichés.</p>}
       </section>
 
       <section className="space-y-3" data-liste-contrats-sans-encaissement>
@@ -259,7 +298,7 @@ export default async function ControleHebdomadairePage({ searchParams }: { searc
             Aucun contrat déclaré payé sans encaissement.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
+          <TableCartesCpt className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
             <table className="w-full min-w-[860px] text-left text-sm">
               <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
@@ -298,7 +337,7 @@ export default async function ControleHebdomadairePage({ searchParams }: { searc
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableCartesCpt>
         )}
         <Pagination
           nom="contrat(s)"
@@ -356,7 +395,7 @@ function TableEcarts({
   autorise?: boolean;
 }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
+    <TableCartesCpt className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
       <table className="w-full min-w-[720px] text-left text-sm">
         <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
           <tr>
@@ -400,7 +439,7 @@ function TableEcarts({
           })}
         </tbody>
       </table>
-    </div>
+    </TableCartesCpt>
   );
 }
 

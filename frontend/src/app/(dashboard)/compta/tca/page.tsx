@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { AvertissementTaxe, OngletsTaxe } from "@/components/compta/AvertissementTaxe";
 import { formaterDateCpt, formaterDateHeureCpt, formaterMontantCpt } from "@/components/compta/libellesProduction";
 import { Badge, Button, Input, PageHeader, StatCard } from "@/components/ui";
@@ -146,7 +147,7 @@ export default async function TaxePage({ searchParams }: { searchParams: Promise
             Aucun taux manquant.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
+          <TableCartesCpt className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
             <table className="min-w-full divide-y divide-border">
               <thead>
                 <tr>
@@ -169,7 +170,7 @@ export default async function TaxePage({ searchParams }: { searchParams: Promise
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableCartesCpt>
         )}
       </section>
 
@@ -188,7 +189,7 @@ export default async function TaxePage({ searchParams }: { searchParams: Promise
         {declarations.length === 0 ? (
           <p className="rounded-lg border border-border bg-muted/40 px-4 py-4 text-center text-sm text-muted-foreground">Aucune déclaration pour l&apos;instant.</p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
+          <TableCartesCpt className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
             <table className="min-w-full divide-y divide-border">
               <thead>
                 <tr>
@@ -211,7 +212,7 @@ export default async function TaxePage({ searchParams }: { searchParams: Promise
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableCartesCpt>
         )}
       </section>
     </div>
