@@ -24,7 +24,8 @@ const LIGNES_ANOMALIES = 50;
 const STATUTS = Object.keys(LIBELLE_STATUT_ENCAISSEMENT_CPT);
 const FLUX = Object.keys(LIBELLE_TYPE_FLUX_CPT);
 
-type Recherche = { compte?: string; statut?: string; flux?: string; page?: string };
+type Recherche = {
+  reference?: string; compte?: string; statut?: string; flux?: string; page?: string };
 
 /** Lit un champ texte ou numérique d'un JSON libre (bilan d'import, détail d'anomalie) sans jamais supposer sa forme. */
 function champ(json: unknown, cle: string): string | number | null {
@@ -53,8 +54,11 @@ export default async function EncaissementsPage({ searchParams }: { searchParams
   const statutFiltre = STATUTS.includes(recherche.statut ?? "") ? (recherche.statut as string) : "";
   const fluxFiltre = FLUX.includes(recherche.flux ?? "") ? (recherche.flux as string) : "";
   const pageDemandee = Math.max(1, Math.floor(Number(recherche.page)) || 1);
+  // Lien depuis les anomalies (GC-10) : un seul encaissement, par son identifiant métier.
+  const referenceFiltre = /^CPE-\d{4}-\d{6,}$/.test(recherche.reference ?? "") ? (recherche.reference as string) : "";
 
   const where = {
+    ...(referenceFiltre ? { reference: referenceFiltre } : {}),
     ...(compteFiltre ? { compteId: compteFiltre } : {}),
     ...(statutFiltre ? { statut: statutFiltre as "A_RATTACHER" | "SOLDE" | "SANS_OBJET" } : {}),
     ...(fluxFiltre ? { typeFlux: fluxFiltre as TypeFluxCpt } : {}),
