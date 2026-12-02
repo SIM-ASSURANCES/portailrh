@@ -3,6 +3,7 @@ import { chargerParametresCpt, seuilsRelance } from "./cptParametres";
 import {
   ageEnJoursCpt,
   dateLimiteAgeCpt,
+  declarationAProuverCpt,
   debutAnneeCpt,
   ecartTechniqueReelCpt,
   FILTRES_SUIVI_VIDES_CPT,
@@ -37,35 +38,66 @@ export function encaissementsSansContratWhere(filtres: FiltresSuiviCpt, maintena
   };
 }
 
+const RATTACHEMENT_VIVANT: Prisma.CptRattachementWhereInput = { statut: { in: ["PROPOSE", "CONFIRME", "VALIDE"] } };
+
 /**
  * Contrats déclarés payés sans encaissement : la production dit « payé » (`declarePaye`) et aucune échéance du contrat n'a de
  * rattachement proposé, confirmé ou validé (un rattachement REJETÉ ne compte pas). Un contrat annulé est écarté : il n'a jamais été
- * en vigueur. La date d'âge est la date de paiement déclarée, à défaut la date de création du contrat (import).
+ * en vigueur. La date d'âge est la date de paiement déclarée, à défaut la date de création du contrat (import) ; pour le paiement
+ * déclaré sur la ligne d'un acte, sa propre date quand elle est enregistrée (C-82).
  */
 export function contratsSansEncaissementWhere(filtres: FiltresSuiviCpt, maintenant: Date, ageMinJours?: number): Prisma.CptContratWhereInput {
   const fin = [filtres.au, ageMinJours !== undefined ? dateLimiteAgeCpt(maintenant, ageMinJours) : null].filter((j): j is string => j !== null).sort()[0];
+  // La période porte sur la date d'âge : celle du contrat, et pour un acte la sienne (à défaut celle du contrat).
   const conditions: Prisma.CptContratWhereInput[] = [];
-  if (filtres.du) conditions.push({ OR: [{ datePaiementDeclaree: { gte: jourEnDate(filtres.du) } }, { datePaiementDeclaree: null, creeAt: { gte: jourEnDate(filtres.du) } }] });
+  const conditionsActe: Prisma.CptEcheanceWhereInput[] = [];
+  if (filtres.du) {
+    const duContrat: Prisma.CptContratWhereInput = { OR: [{ datePaiementDeclaree: { gte: jourEnDate(filtres.du) } }, { datePaiementDeclaree: null, creeAt: { gte: jourEnDate(filtres.du) } }] };
+    conditions.push(duContrat);
+    conditionsActe.push({ OR: [{ acte: { datePaiementDeclaree: { gte: jourEnDate(filtres.du) } } }, { acte: { datePaiementDeclaree: null }, contrat: duContrat }] });
+  }
   if (fin) {
     const apresFin = new Date(jourEnDate(fin).getTime() + 86_400_000);
-    conditions.push({ OR: [{ datePaiementDeclaree: { lte: jourEnDate(fin) } }, { datePaiementDeclaree: null, creeAt: { lt: apresFin } }] });
+    const auContrat: Prisma.CptContratWhereInput = { OR: [{ datePaiementDeclaree: { lte: jourEnDate(fin) } }, { datePaiementDeclaree: null, creeAt: { lt: apresFin } }] };
+    conditions.push(auContrat);
+    conditionsActe.push({ OR: [{ acte: { datePaiementDeclaree: { lte: jourEnDate(fin) } } }, { acte: { datePaiementDeclaree: null }, contrat: auContrat }] });
   }
   return {
     statut: { not: "ANNULE" },
     ...(filtres.partenaireId ? { partenaireApporteurId: filtres.partenaireId } : {}),
     ...(filtres.branche ? { produit: { branche: filtres.branche } } : {}),
-    AND: [
-      {
-        OR: [
-          // Contrat déclaré payé à sa création, sans aucun rattachement.
-          { declarePaye: true, echeances: { none: { rattachements: { some: { statut: { in: ["PROPOSE", "CONFIRME", "VALIDE"] } } } } } },
-          // Prime ajoutée par un acte dont la ligne la déclarait payée, sans rattachement sur cette échéance (GC-3d).
-          { echeances: { some: { etat: { not: "ANNULEE" }, acte: { declarePaye: true }, rattachements: { none: { statut: { in: ["PROPOSE", "CONFIRME", "VALIDE"] } } } } } },
-        ],
-      },
-      ...conditions,
+    OR: [
+      // Contrat déclaré payé à sa création, sans aucun rattachement.
+      { declarePaye: true, echeances: { none: { rattachements: { some: RATTACHEMENT_VIVANT } } }, AND: conditions },
+      // Prime ajoutée par un acte dont la ligne la déclarait payée, sans rattachement sur cette échéance (GC-3d).
+      { echeances: { some: { etat: { not: "ANNULEE" }, acte: { declarePaye: true }, rattachements: { none: RATTACHEMENT_VIVANT }, AND: conditionsActe } } },
     ],
   };
+}
+
+/** Ce qu'il faut lire d'un contrat de la liste pour son âge et sa référence (`declarationAProuverCpt`). */
+export const SELECTION_DECLARATIONS_CONTRAT_CPT = {
+  declarePaye: true,
+  datePaiementDeclaree: true,
+  referencePaiementDeclaree: true,
+  creeAt: true,
+  echeances: {
+    select: {
+      etat: true,
+      acte: { select: { declarePaye: true, datePaiementDeclaree: true, referencePaiementDeclaree: true } },
+      rattachements: { where: RATTACHEMENT_VIVANT, select: { id: true }, take: 1 },
+    },
+  },
+} satisfies Prisma.CptContratSelect;
+
+export function declarationDuContratLuCpt(c: Prisma.CptContratGetPayload<{ select: typeof SELECTION_DECLARATIONS_CONTRAT_CPT }>) {
+  return declarationAProuverCpt({
+    datePaiementDeclaree: c.datePaiementDeclaree,
+    referencePaiementDeclaree: c.referencePaiementDeclaree,
+    creeAt: c.creeAt,
+    declarationContrat: c.declarePaye && c.echeances.every((e) => e.rattachements.length === 0),
+    actes: c.echeances.flatMap((e) => (e.etat !== "ANNULEE" && e.acte?.declarePaye && e.rattachements.length === 0 ? [e.acte] : [])),
+  });
 }
 
 export interface LigneEncaissementSansContratCpt {
@@ -97,10 +129,6 @@ export interface LigneContratSansEncaissementCpt {
   dateParDefaut: boolean;
   age: number;
   primeTtc: string;
-}
-
-export function dateAgeContratCpt(c: { datePaiementDeclaree: Date | null; creeAt: Date }): Date {
-  return c.datePaiementDeclaree ?? c.creeAt;
 }
 
 export async function listerEncaissementsSansContratCpt(
@@ -166,11 +194,9 @@ export async function listerContratsSansEncaissementCpt(
       skip: (page - 1) * TAILLE_PAGE_SUIVI_CPT,
       take: TAILLE_PAGE_SUIVI_CPT,
       select: {
+        ...SELECTION_DECLARATIONS_CONTRAT_CPT,
         id: true,
         numPolice: true,
-        referencePaiementDeclaree: true,
-        datePaiementDeclaree: true,
-        creeAt: true,
         primeTtc: true,
         client: { select: { id: true, nom: true } },
         partenaireApporteur: { select: { nom: true } },
@@ -181,7 +207,7 @@ export async function listerContratsSansEncaissementCpt(
   return {
     total,
     lignes: contrats.map((c) => {
-      const date = dateAgeContratCpt(c);
+      const declaration = declarationDuContratLuCpt(c);
       return {
         id: c.id,
         numPolice: c.numPolice,
@@ -190,10 +216,10 @@ export async function listerContratsSansEncaissementCpt(
         partenaireNom: c.partenaireApporteur?.nom ?? null,
         produitLibelle: c.produit.libelle,
         branche: c.produit.branche,
-        referencePaiementDeclaree: c.referencePaiementDeclaree,
-        datePaiement: date,
-        dateParDefaut: c.datePaiementDeclaree === null,
-        age: ageEnJoursCpt(date, maintenant),
+        referencePaiementDeclaree: declaration.reference,
+        datePaiement: declaration.date,
+        dateParDefaut: declaration.dateParDefaut,
+        age: ageEnJoursCpt(declaration.date, maintenant),
         primeTtc: c.primeTtc.toString(),
       };
     }),

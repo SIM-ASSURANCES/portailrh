@@ -7,7 +7,8 @@
 //  4. effets : créances, rémunération (convention de la période, relevé d'une période passée), taxe déclarée inchangée ;
 //  5. un rattachement en attente sur une échéance abandonnée ne se valide pas (application ET SQL direct) ;
 //  6. modification d'un acte refusée en SQL direct ; suppression refusée après la mise en service ;
-//  7. deux imports simultanés du même acte : un seul acte.
+//  7. deux imports simultanés du même acte : un seul acte ;
+//  8. référence et date de paiement déclarées sur la ligne d'un acte : enregistrées, réutilisation signalée, contrôle hebdomadaire (C-82).
 import { createHash } from "node:crypto";
 
 import { prisma } from "../backend/src/prisma";
@@ -19,7 +20,8 @@ import { chargerRemunerationPartenaireCpt } from "../backend/src/cptRemuneration
 import { enregistrerReglementPartenaireCpt } from "../backend/src/cptReglementPartenaireDb";
 import { chargerCandidatsCpt, chargerSuggestionsRattachementCpt, confirmerRattachementsCpt, identifierManuellementCpt, rejeterRattachementsCpt, validerRattachementsCpt, MESSAGE_ECHEANCE_ABANDONNEE_CPT } from "../backend/src/cptRattachement";
 import { appliquerActesEchusCpt } from "../backend/src/cptActesDb";
-import { contratsSansEncaissementWhere } from "../backend/src/cptSuiviHebdoDb";
+import { contratsSansEncaissementWhere, listerContratsSansEncaissementCpt } from "../backend/src/cptSuiviHebdoDb";
+import { FILTRES_SUIVI_VIDES_CPT } from "../backend/src/cptSuiviHebdo";
 import { saisirPieceCaisseCpt } from "../backend/src/cptCaisseDb";
 import { chargerCalculMoisCpt, declarerMoisTcaCpt } from "../backend/src/cptTaxeDb";
 
@@ -364,6 +366,36 @@ async function main() {
   verifier("anomalie « paiement déclaré sur un acte »", (await prisma.cptAnomalie.count({ where: { importId: k.importId, type: "PAIEMENT_DECLARE_SUR_ACTE" } })) === 1);
   const sans = await prisma.cptContrat.findMany({ where: contratsSansEncaissementWhere({} as never, new Date()), select: { numPolice: true } });
   verifier("contrôle hebdomadaire : le contrat est listé « déclaré payé sans encaissement »", sans.some((x) => x.numPolice === "ACT-P"), sans.map((x) => x.numPolice).join());
+
+  // ---------- 5 quinquies. Référence et date de paiement déclarées sur la ligne d'un acte (C-82) ----------
+  for (const [entete, champ, type] of [["Reference", "referencePaiement", "texte"], ["DatePaie", "datePaiement", "date"]]) {
+    COLONNES.push({ entete, champ, type, obligatoire: false });
+    ENTETES.push(entete);
+  }
+  await importer(csv([{ Police: "ACT-R", Produit: "P1", Client: "Rose Aka", Fractionnement: "Comptant", Effet: "2026-01-01", Echeance: "2026-12-31", TTC: "10000" }]), user.id);
+  await importer(csv([{ Police: "ACT-R", Produit: "P1", Type: "Tranche", Effet: "2026-02-01", Echeance: "2026-12-31", TTC: "7000", Paye: "7000", Reference: "T_REFACTE0001", DatePaie: "2026-02-03" }]), user.id);
+  const tranche = await prisma.cptActe.findFirstOrThrow({ where: { contrat: { numPolice: "ACT-R" }, type: "TRANCHE" } });
+  verifier("C-82 : la référence et la date déclarées sur la ligne de l'acte sont enregistrées", tranche.referencePaiementDeclaree === "T_REFACTE0001" && jour(tranche.datePaiementDeclaree!) === "2026-02-03", JSON.stringify(tranche));
+  const alerteRef = (importId: string) => prisma.cptAnomalie.count({ where: { importId, type: "REFERENCE_DEJA_UTILISEE" } });
+  const meme = await importer(csv([{ Police: "ACT-R", Produit: "P1", Type: "Tranche", Effet: "2026-03-01", Echeance: "2026-12-31", TTC: "1000", Reference: "T_REFACTE0001" }]), user.id);
+  verifier("C-82 : la même police qui reprend sa référence n'est pas signalée (même règle qu'une affaire nouvelle)", (await alerteRef(meme.importId)) === 0);
+  const neuve = await importer(csv([{ Police: "ACT-S", Produit: "P1", Client: "Sery Ban", Fractionnement: "Comptant", Effet: "2026-01-01", Echeance: "2026-12-31", TTC: "7000", Paye: "7000", Reference: "T_REFACTE0001" }]), user.id);
+  verifier("C-82 : une affaire nouvelle qui réutilise la référence d'une ligne d'acte est signalée « déjà utilisée »", (await alerteRef(neuve.importId)) === 1);
+  const autreActe = await importer(csv([{ Police: "ACT-P", Produit: "P1", Type: "Tranche", Effet: "2026-04-01", Echeance: "2026-12-31", TTC: "2000", Reference: "T_REFACTE0001" }]), user.id);
+  verifier("C-82 : une ligne d'acte d'une autre police qui la réutilise est signalée aussi", (await alerteRef(autreActe.importId)) === 1);
+  // Acte à effet futur : la référence est gardée avec l'attente, contrôlée, puis reportée sur l'acte.
+  await importer(csv([{ Police: "ACT-R", Produit: "P1", Type: "Annulation", Effet: "2026-11-01", Echeance: "2026-12-31", TTC: "0", Reference: "T_ATTENTE00001" }]), user.id, le("2026-03-15"));
+  const surAttente = await importer(csv([{ Police: "ACT-T", Produit: "P1", Client: "Tano Ju", Fractionnement: "Comptant", Effet: "2026-01-01", Echeance: "2026-12-31", TTC: "3000", Reference: "T_ATTENTE00001" }]), user.id, le("2026-03-16"));
+  verifier("C-82 : la référence d'un acte en attente compte déjà", (await alerteRef(surAttente.importId)) === 1);
+  const liste = await listerContratsSansEncaissementCpt(prisma, FILTRES_SUIVI_VIDES_CPT, new Date("2026-06-30T00:00:00.000Z"), 1);
+  const ligneR = liste.lignes.find((x) => x.numPolice === "ACT-R");
+  verifier("C-82 : contrôle hebdomadaire, ACT-R listé avec la référence et la date de la ligne de son acte", ligneR?.referencePaiementDeclaree === "T_REFACTE0001" && jour(ligneR.datePaiement) === "2026-02-03" && !ligneR.dateParDefaut, JSON.stringify(ligneR));
+  const periode = async (du: string, au: string) => (await listerContratsSansEncaissementCpt(prisma, { ...FILTRES_SUIVI_VIDES_CPT, du, au }, new Date("2026-06-30T00:00:00.000Z"), 1)).lignes.some((x) => x.numPolice === "ACT-R");
+  verifier("C-82 : le filtre de période porte sur la date déclarée par l'acte", (await periode("2026-02-01", "2026-02-28")) && !(await periode("2026-05-01", "2026-05-31")));
+  await prisma.$transaction((tx) => appliquerActesEchusCpt(tx, { maintenant: le("2026-11-02") }));
+  const annulationAppliquee = await prisma.cptActe.findFirstOrThrow({ where: { contrat: { numPolice: "ACT-R" }, type: "ANNULATION" } });
+  verifier("C-82 : l'acte en attente appliqué porte sa référence", annulationAppliquee.referencePaiementDeclaree === "T_ATTENTE00001", JSON.stringify(annulationAppliquee));
+  verifier("SQL direct : la référence d'un acte ne se modifie pas", await sqlRefuse(`UPDATE "CptActe" SET "referencePaiementDeclaree" = 'AUTRE' WHERE "id" = '${tranche.id}'`, "CPT_IMMUABLE"));
 
   // ---------- 6. Deux imports simultanés d'un même acte ----------
   const simultane = (client: string) => csv([{ Police: "ACT-B", Produit: "P1", Type: "Tranche", Client: client, Effet: "2026-09-01", Echeance: "2026-12-31", TTC: "5000" }]);

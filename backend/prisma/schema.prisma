@@ -2976,6 +2976,9 @@ model CptActe {
 
   /// La ligne du bordereau de cet acte déclarait un paiement (jamais une preuve, RG-01).
   declarePaye Boolean @default(false)
+  /// Référence et date de paiement déclarées sur cette ligne (C-82) ; nulles pour un acte antérieur ou une ligne qui n'en portait pas.
+  referencePaiementDeclaree String?
+  datePaiementDeclaree      DateTime? @db.Date
 
   attente              CptActeAttente?
   echeancesCreees      CptEcheance[] @relation("CptEcheanceCreeeParActe")
@@ -2983,6 +2986,7 @@ model CptActe {
 
   @@index([contratId, date])
   @@index([importId])
+  @@index([referencePaiementDeclaree])
 }
 
 /// Retrait ou annulation reçu avant sa date d'effet (C-58) : appliqué à cette date (acte alors créé), jamais avant. Seuls
@@ -2994,6 +2998,9 @@ model CptActeAttente {
   type      CptTypeActe
   dateEffet DateTime    @db.Date
   saisie    Json
+  /// Référence et date de paiement déclarées sur la ligne (C-82) : reportées sur l'acte à son application.
+  referencePaiementDeclaree String?
+  datePaiementDeclaree      DateTime? @db.Date
   importId  String
   import    CptImport   @relation("CptActeAttenteImport", fields: [importId], references: [id], onDelete: Restrict)
   creeParId String
@@ -3005,6 +3012,7 @@ model CptActeAttente {
 
   @@unique([contratId, type, dateEffet])
   @@index([traiteAt, dateEffet])
+  @@index([referencePaiementDeclaree])
 }
 
 /// Échéance d'un contrat. `montantRegle` est DÉNORMALISÉ : il n'est mis à jour que dans la transaction qui valide un

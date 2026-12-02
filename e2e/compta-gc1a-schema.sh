@@ -258,11 +258,12 @@ psql_cpt -d postgres -c 'CREATE DATABASE compta_act' >/dev/null
 docker exec -i "$NOM" psql -U postgres -d compta_act -v ON_ERROR_STOP=1 -q < backend/prisma/migrations/20261210090000_compta_actes/migration.sql >/dev/null 2>&1 && echo "OK  SQL de la migration des actes rejoué sans erreur" || { echo "KO : rejeu de la migration des actes"; exit 1; }
 (DATABASE_URL="postgresql://postgres:pw@localhost:${PORT}/compta_act?schema=public" bash -c 'cd backend && npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code --config prisma7.config.ts >/dev/null 2>&1') && echo "OK  migrate diff vide après le rejeu" || { echo "KO : écart après rejeu"; exit 1; }
 DATABASE_URL="postgresql://postgres:pw@localhost:${PORT}/compta_act?schema=public" npx tsx e2e/compta-gc3d-actes.ts | tail -80
+docker exec -i "$NOM" psql -U postgres -d compta_act -v ON_ERROR_STOP=1 -q < backend/prisma/migrations/20261213090000_compta_corrections/migration.sql >/dev/null 2>&1 && echo "OK  SQL de la migration des corrections (références des actes) rejoué sans erreur" || { echo "KO : rejeu de la migration des corrections"; exit 1; }
 docker exec -i "$NOM" psql -U postgres -d compta_act -v ON_ERROR_STOP=1 -q < backend/prisma/migrations/20261210100000_compta_actes_attente/migration.sql >/dev/null 2>&1 && echo "OK  SQL de la migration des actes en attente rejoué sans erreur" || { echo "KO : rejeu de la migration des actes en attente"; exit 1; }
 # Ordre de fusion : GC-4f (20261211090000) est déjà appliquée quand arrive celle de GC-3d (20261210090000, horodatage antérieur).
 psql_cpt -d postgres -c 'CREATE DATABASE compta_ordre' >/dev/null
 SANS="backend/prisma/.migrations_sans_actes"; CONF="backend/prisma7.sans-actes.config.ts"
-rm -rf "$SANS" "$CONF"; cp -r backend/prisma/migrations "$SANS"; rm -rf "$SANS/20261210090000_compta_actes" "$SANS/20261210100000_compta_actes_attente"
+rm -rf "$SANS" "$CONF"; cp -r backend/prisma/migrations "$SANS"; rm -rf "$SANS/20261210090000_compta_actes" "$SANS/20261210100000_compta_actes_attente" "$SANS/20261213090000_compta_corrections" # la dernière dépend des actes
 sed 's|path: "prisma/migrations"|path: "prisma/.migrations_sans_actes"|' backend/prisma7.config.ts > "$CONF"
 ORDRE="postgresql://postgres:pw@localhost:${PORT}/compta_ordre?schema=public"
 (DATABASE_URL="$ORDRE" bash -c 'cd backend && npx prisma migrate deploy --config prisma7.sans-actes.config.ts 2>&1 | grep -E "successfully applied|rror"')

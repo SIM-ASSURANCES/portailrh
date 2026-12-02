@@ -280,6 +280,20 @@ export interface ContexteControleProduction {
   dernierMoisCloture?: string | null;
 }
 
+/**
+ * Références déjà portées en base : par un contrat à sa création, ou par la ligne d'un acte, appliqué ou en attente (C-82). Une même
+ * police ne compte qu'une fois. Le contrôle « référence déjà utilisée » (T4) ne distingue pas l'origine.
+ */
+export function indexerReferencesUtiliseesCpt(declarations: readonly { numPolice: string; reference: string | null }[]): Map<string, string[]> {
+  const index = new Map<string, string[]>();
+  for (const { numPolice, reference } of declarations) {
+    if (!reference) continue;
+    const polices = index.get(reference) ?? [];
+    if (!polices.includes(numPolice)) index.set(reference, [...polices, numPolice]);
+  }
+  return index;
+}
+
 export function indexerProduitsProduction(produits: ProduitConnuProduction[]): Map<string, ProduitConnuProduction> {
   const index = new Map<string, ProduitConnuProduction>();
   for (const p of produits) {

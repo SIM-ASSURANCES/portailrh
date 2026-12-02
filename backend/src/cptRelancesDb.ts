@@ -19,7 +19,8 @@ import {
   compterContratsSansEncaissementCpt,
   compterEncaissementsSansContratCpt,
   contratsSansEncaissementWhere,
-  dateAgeContratCpt,
+  declarationDuContratLuCpt,
+  SELECTION_DECLARATIONS_CONTRAT_CPT,
   encaissementsSansContratWhere,
 } from "./cptSuiviHebdoDb";
 
@@ -97,7 +98,7 @@ export async function reserverRelancesCpt(db: RelancesDbCpt, maintenant: Date): 
         tx.cptContrat.findMany({
           where: contratsSansEncaissementWhere(FILTRES_SUIVI_VIDES_CPT, maintenant, seuils.relanceJours),
           orderBy: [{ datePaiementDeclaree: { sort: "asc", nulls: "last" } }, { creeAt: "asc" }, { numPolice: "asc" }],
-          select: { id: true, numPolice: true, datePaiementDeclaree: true, creeAt: true },
+          select: { ...SELECTION_DECLARATIONS_CONTRAT_CPT, id: true, numPolice: true },
         }),
       ]);
 
@@ -109,7 +110,7 @@ export async function reserverRelancesCpt(db: RelancesDbCpt, maintenant: Date): 
       }
       for (const c of contrats) {
         references.set(`CONTRAT|${c.id}`, c.numPolice);
-        lignes.push({ objet: "CONTRAT", id: c.id, age: ageEnJoursCpt(dateAgeContratCpt(c), maintenant) });
+        lignes.push({ objet: "CONTRAT", id: c.id, age: ageEnJoursCpt(declarationDuContratLuCpt(c).date, maintenant) });
       }
 
       const dejaReserves = new Set<string>();

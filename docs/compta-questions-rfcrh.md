@@ -62,6 +62,7 @@
 | **Q27** | **Créance trop-versé irrécouvrable** : si le partenaire ne rend jamais la somme et qu'on ne lui doit plus rien, peut-on abandonner la créance (perte) ? Qui le décide, avec quelle pièce, et quelle écriture comptable ? **Non traité** : la créance reste ouverte. Faut-il aussi pouvoir annuler une réimputation saisie par erreur, ou lier après coup un virement déjà classé « pas une prime » ? Enfin, une seule personne règle aujourd'hui les partenaires : qui réimpute les créances nées de ses propres règlements ? | Rémunération |
 | **Q45** | **Réponse provisoire (GC-CORR, C-80)** : un remboursement de trop-versé est daté du jour où il est lié à la créance, et la date de valeur du virement est affichée à côté. Faut-il plutôt le dater du virement, au risque de modifier un relevé déjà envoyé au partenaire ? | Rémunération |
 | **Q46** | **Réponse provisoire (GC-CORR, C-81)** : à la liaison d'un virement à un trop-versé, l'application avertit si le payeur ne ressemble pas au partenaire, sans bloquer. Faut-il bloquer, ou exiger un motif écrit ? Le virement d'un tiers (société mère, dirigeant) est-il admis ? | Rémunération |
+| **Q47** | **Réponse provisoire (GC-CORR, C-82)** : la référence de paiement écrite sur la ligne d'un acte (tranche, avenant, renouvellement) sert désormais au contrôle « référence déjà utilisée » et à la liste « déclaré payé sans encaissement ». Doit-elle aussi servir au rapprochement automatique des encaissements (référence exacte) ? Aujourd'hui non. | Actes, rattachement |
 
 ### Chèques et espèces (GC-4f)
 

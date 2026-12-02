@@ -266,3 +266,35 @@ export function libelleAgeCpt(age: number): string {
   if (age <= 0) return "aujourd'hui";
   return `${age} jour${age > 1 ? "s" : ""}`;
 }
+
+/** Un paiement déclaré et non prouvé : celui du contrat à sa création, ou celui de la ligne d'un acte (C-82). */
+export interface DeclarationNonProuveeCpt {
+  datePaiementDeclaree: Date | null;
+  referencePaiementDeclaree: string | null;
+}
+
+export interface ContratNonProuveCpt extends DeclarationNonProuveeCpt {
+  creeAt: Date;
+  /** Le contrat est déclaré payé à sa création et aucune de ses échéances ne porte de rattachement vivant. */
+  declarationContrat: boolean;
+  /** Actes déclarés payés dont une échéance ajoutée reste sans rattachement vivant. */
+  actes: readonly DeclarationNonProuveeCpt[];
+}
+
+/**
+ * Date d'âge et référence d'un contrat « déclaré payé sans encaissement » : la plus ancienne des déclarations non prouvées. Même règle
+ * que pour une affaire nouvelle (date de paiement déclarée, à défaut date d'import). Un acte sans date ni référence enregistrées (acte
+ * antérieur à C-82, ou ligne qui n'en portait pas) garde la lecture d'avant : celle du contrat.
+ */
+export function declarationAProuverCpt(c: ContratNonProuveCpt): { date: Date; dateParDefaut: boolean; reference: string | null } {
+  const duContrat = { date: c.datePaiementDeclaree ?? c.creeAt, dateParDefaut: c.datePaiementDeclaree === null, reference: c.referencePaiementDeclaree };
+  const candidats = [
+    ...(c.declarationContrat ? [duContrat] : []),
+    ...c.actes.map((a) =>
+      a.datePaiementDeclaree === null && a.referencePaiementDeclaree === null
+        ? duContrat
+        : { date: a.datePaiementDeclaree ?? duContrat.date, dateParDefaut: a.datePaiementDeclaree === null && duContrat.dateParDefaut, reference: a.referencePaiementDeclaree },
+    ),
+  ];
+  return candidats.reduce((plusAncien, x) => (x.date < plusAncien.date ? x : plusAncien), candidats[0] ?? duContrat);
+}

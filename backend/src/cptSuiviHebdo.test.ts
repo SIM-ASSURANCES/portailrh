@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  declarationAProuverCpt,
   ageEnJoursCpt,
   clePalierCpt,
   debutAnneeCpt,
@@ -188,5 +189,30 @@ describe("écart technique / réel (GC-6c)", () => {
   it("aucune donnée : écart nul ; réel supérieur au technique : écart négatif", () => {
     expect(ecartTechniqueReelCpt({ depuis: "2026-01-01", nbContrats: 0, technique: null, reel: null }).ecart).toBe("0.00");
     expect(ecartTechniqueReelCpt({ depuis: "2026-01-01", nbContrats: 1, technique: "100", reel: "130" }).ecart).toBe("-30.00");
+  });
+});
+
+describe("C-82 — date et référence d'un contrat « déclaré payé sans encaissement » quand un acte les porte", () => {
+  const d = (t: string) => new Date(`${t}T00:00:00.000Z`);
+  const contrat = { datePaiementDeclaree: d("2026-01-10"), referencePaiementDeclaree: "REF-CONTRAT", creeAt: d("2026-01-15") };
+
+  it("contrat seul non prouvé : ses propres date et référence (inchangé)", () => {
+    expect(declarationAProuverCpt({ ...contrat, declarationContrat: true, actes: [] })).toEqual({ date: d("2026-01-10"), dateParDefaut: false, reference: "REF-CONTRAT" });
+    expect(declarationAProuverCpt({ ...contrat, datePaiementDeclaree: null, declarationContrat: true, actes: [] })).toEqual({ date: d("2026-01-15"), dateParDefaut: true, reference: "REF-CONTRAT" });
+  });
+
+  it("acte seul non prouvé (le contrat l'est) : la date et la référence de la ligne de l'acte", () => {
+    const r = declarationAProuverCpt({ ...contrat, declarationContrat: false, actes: [{ datePaiementDeclaree: d("2026-06-02"), referencePaiementDeclaree: "REF-ACTE" }] });
+    expect(r).toEqual({ date: d("2026-06-02"), dateParDefaut: false, reference: "REF-ACTE" });
+  });
+
+  it("les deux : la plus ancienne déclaration non prouvée", () => {
+    const actes = [{ datePaiementDeclaree: d("2026-06-02"), referencePaiementDeclaree: "REF-ACTE" }];
+    expect(declarationAProuverCpt({ ...contrat, declarationContrat: true, actes }).reference).toBe("REF-CONTRAT");
+    expect(declarationAProuverCpt({ ...contrat, datePaiementDeclaree: d("2026-07-01"), declarationContrat: true, actes }).reference).toBe("REF-ACTE");
+  });
+
+  it("acte sans date ni référence enregistrées : lecture d'avant (celle du contrat)", () => {
+    expect(declarationAProuverCpt({ ...contrat, declarationContrat: false, actes: [{ datePaiementDeclaree: null, referencePaiementDeclaree: null }] })).toEqual({ date: d("2026-01-10"), dateParDefaut: false, reference: "REF-CONTRAT" });
   });
 });

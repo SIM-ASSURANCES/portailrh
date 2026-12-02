@@ -68,6 +68,9 @@ export interface ParametresActeCpt {
   saisie: SaisieActeCpt;
   /** La ligne du bordereau déclarait un paiement. */
   declarePaye?: boolean;
+  /** Référence et date de paiement déclarées sur la ligne (C-82), gardées en ajout seul avec l'acte. */
+  referencePaiement?: string | null;
+  datePaiement?: string | null;
   importId: string;
   userId: string;
   ip?: string | null;
@@ -100,6 +103,8 @@ export async function appliquerActeCpt(tx: Prisma.TransactionClient, p: Parametr
       primeTtc: texteDepuisCentimes(plan.acte.primeTtc),
       acteOrigineId: plan.acte.acteOrigineId,
       declarePaye: p.declarePaye ?? false,
+      referencePaiementDeclaree: p.referencePaiement ?? null,
+      datePaiementDeclaree: p.datePaiement ? date(p.datePaiement) : null,
       importId: p.importId,
       creeParId: p.userId,
     },
@@ -213,7 +218,16 @@ export async function mettreActeEnAttenteCpt(tx: Prisma.TransactionClient, p: Pa
   const essai = planifierActeCpt(await chargerContratActes(tx, p.contratId), p.saisie);
   if (!essai.ok) return essai;
   const attente = await tx.cptActeAttente.create({
-    data: { contratId: p.contratId, type: p.saisie.type, dateEffet: date(p.saisie.date), saisie: versJson(p.saisie), importId: p.importId, creeParId: p.userId },
+    data: {
+      contratId: p.contratId,
+      type: p.saisie.type,
+      dateEffet: date(p.saisie.date),
+      saisie: versJson(p.saisie),
+      referencePaiementDeclaree: p.referencePaiement ?? null,
+      datePaiementDeclaree: p.datePaiement ? date(p.datePaiement) : null,
+      importId: p.importId,
+      creeParId: p.userId,
+    },
     select: { id: true },
   });
   return {
@@ -256,7 +270,17 @@ export async function appliquerActesEchusCpt(tx: Prisma.TransactionClient, p: { 
     if (reserve.count !== 1) continue;
     await tx.$queryRaw`SELECT "id" FROM "CptEcheance" WHERE "contratId" = ${a.contratId} AND "etat" = 'OUVERTE' ORDER BY "id" FOR UPDATE`;
     const saisie = saisieDepuisAttenteCpt(a.saisie);
-    const r = await appliquerActeCpt(tx, { contratId: a.contratId, numPolice, saisie, importId: a.importId, userId: a.creeParId, ip: p.ip });
+    // `declarePaye` n'est pas gardé en attente : un retrait ou une annulation n'ajoute aucune prime à déclarer payée.
+    const r = await appliquerActeCpt(tx, {
+      contratId: a.contratId,
+      numPolice,
+      saisie,
+      referencePaiement: a.referencePaiementDeclaree,
+      datePaiement: a.datePaiementDeclaree ? jour(a.datePaiementDeclaree) : null,
+      importId: a.importId,
+      userId: a.creeParId,
+      ip: p.ip,
+    });
     const detail = { numPolice, typeActe: saisie.type, dateEffet: saisie.date };
     const anomalie = (type: string, message: string, acteId?: string) =>
       tx.cptAnomalie.create({ data: { type, objetEntite: "CONTRAT", objetId: a.contratId, importId: a.importId, detail: { ...detail, ...(acteId ? { acteId } : {}), message } } });

@@ -25,6 +25,7 @@ import {
   comparerAvecImportPrecedent,
   controlerLotProduction,
   indexerProduitsProduction,
+  indexerReferencesUtiliseesCpt,
   ligneImportable,
   ligneProductionDepuisValeurs,
   normaliserLibelleProduction,
@@ -164,14 +165,20 @@ export async function appliquerImportProductionCpt(tx: CptImportProductionDb, p:
   const partenaireParNom = new Map(partenairesBase.map((x) => [normaliserLibelleProduction(x.nom), x]));
 
   const references = [...new Set(lignes.flatMap((l) => (l.referencePaiement ? [l.referencePaiement] : [])))];
-  const referencesUtilisees = new Map<string, string[]>();
+  const dejaDeclarees: { numPolice: string; reference: string | null }[] = [];
   for (const lot of parLots(references)) {
-    const trouves = await tx.cptContrat.findMany({ where: { referencePaiementDeclaree: { in: lot } }, select: { numPolice: true, referencePaiementDeclaree: true } });
-    for (const t of trouves) {
-      if (!t.referencePaiementDeclaree) continue;
-      referencesUtilisees.set(t.referencePaiementDeclaree, [...(referencesUtilisees.get(t.referencePaiementDeclaree) ?? []), t.numPolice]);
-    }
+    const ou = { referencePaiementDeclaree: { in: lot } };
+    const champs = { referencePaiementDeclaree: true, contrat: { select: { numPolice: true } } } as const;
+    const [contrats, actes, attentes] = await Promise.all([
+      tx.cptContrat.findMany({ where: ou, select: { numPolice: true, referencePaiementDeclaree: true } }),
+      // C-82 : les références déclarées sur les lignes d'actes, appliqués ou encore en attente, comptent comme celles des contrats.
+      tx.cptActe.findMany({ where: ou, select: champs }),
+      tx.cptActeAttente.findMany({ where: { ...ou, traiteAt: null }, select: champs }),
+    ]);
+    for (const c of contrats) dejaDeclarees.push({ numPolice: c.numPolice, reference: c.referencePaiementDeclaree });
+    for (const a of [...actes, ...attentes]) dejaDeclarees.push({ numPolice: a.contrat.numPolice, reference: a.referencePaiementDeclaree });
   }
+  const referencesUtilisees = indexerReferencesUtiliseesCpt(dejaDeclarees);
   const periodeCloturee = await tx.cptPeriode.findFirst({ where: { statut: "CLOTUREE" }, orderBy: { mois: "desc" }, select: { mois: true } });
 
   const controle = controlerLotProduction(lignes, {
@@ -394,6 +401,8 @@ export async function appliquerImportProductionCpt(tx: CptImportProductionDb, p:
             fractionnement: ligne.fractionnement,
           },
           declarePaye: (ligne.montantPaye !== null && ligne.montantPaye > CHIFFRE_ZERO) || ligne.datePaiement !== null || ligne.modePaiement !== null,
+          referencePaiement: ligne.referencePaiement,
+          datePaiement: ligne.datePaiement !== null && dateValideEcheancier(ligne.datePaiement) ? ligne.datePaiement : null,
           importId,
           userId: p.userId,
           ip: p.ip,
