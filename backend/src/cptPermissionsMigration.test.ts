@@ -26,7 +26,8 @@ const codeLecture = sqlLecture.replace(/^--.*$/gm, "");
 const LECTURE = "cpt.consulter_remuneration";
 const ANNULATION = "cpt.annuler_rattachement";
 const sqlAnnulation = readFileSync(path.join(RACINE, "prisma/migrations/20261213100000_compta_annulation_rattachement/migration.sql"), "utf8");
-const APRES_GC1C = [LECTURE, ANNULATION];
+const ANOMALIE = "cpt.traiter_anomalie";
+const APRES_GC1C = [LECTURE, ANNULATION, ANOMALIE];
 const PERMISSIONS_GC1C = CPT_PERMISSIONS.filter((p) => !APRES_GC1C.includes(p.key));
 const DG_GC1C = CPT_PERMISSIONS_DG.filter((k) => !APRES_GC1C.includes(k));
 const q = (s: string) => `'${s.replace(/'/g, "''")}'`;
@@ -167,3 +168,18 @@ describe("Gestion Compta — annulation d'un rattachement validé (migration 202
     expect(suites.match(/DELETE FROM/g)).toHaveLength(1);
   });
 });
+
+describe("Gestion Compta — traiter une anomalie détectée (migration 20261215090000, GC-10)", () => {
+  const code = readFileSync(path.join(RACINE, "prisma/migrations/20261215090000_compta_anomalies/migration.sql"), "utf8").replace(/^--.*$/gm, "");
+
+  it("crée la permission avec le libellé du code et la donne par permission sœur (clôturer un mois), jamais par nom de rôle", () => {
+    const p = CPT_PERMISSIONS.find((x) => x.key === ANOMALIE)!;
+    expect(code).toContain(`${q(p.key)}, ${q(p.label)}`);
+    expect(code).toContain(`(${q(ANOMALIE)}, 'cpt.cloturer_periode')`);
+    expect(code).not.toContain('"Role" ');
+    const parSoeur = CPT_ROLES_DEPART.filter((r) => r.permissions.includes("cpt.cloturer_periode")).map((r) => r.name);
+    expect(CPT_ROLES_DEPART.filter((r) => r.permissions.includes(ANOMALIE)).map((r) => r.name)).toEqual(parSoeur);
+    expect(CPT_PERMISSIONS_DG).not.toContain(ANOMALIE);
+  });
+});
+

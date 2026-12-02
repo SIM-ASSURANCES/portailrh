@@ -21,6 +21,7 @@ import {
   referenceCaisseCpt,
   refusImpayeCpt,
   refusValidationChequeCpt,
+  refusValidationEspecesCpt,
   refusRapprochementRemiseCpt,
   refusRemiseCpt,
   TYPE_SOURCE_CAISSE_CPT,
@@ -496,7 +497,15 @@ export interface PaireRattachementCpt {
 
 export const cleRattachementCpt = (p: PaireRattachementCpt) => `${p.encaissementId}|${p.echeanceId}`;
 
+/** Un chèque ou un reçu d'espèces : l'argent n'est prouvé qu'une fois sa remise retrouvée sur un relevé (C-60, C-98). */
+const PIECE_DE_CAISSE_CPT = {
+  OR: [{ cheque: { isNot: null } }, { typeSource: TYPE_SOURCE_CAISSE_CPT.ESPECES, compte: { type: "CAISSE" } }],
+} satisfies Prisma.CptEncaissementWhereInput;
+
 const SELECTION_CHEQUE_DE_L_ENCAISSEMENT = {
+  referenceReleve: true,
+  montant: true,
+  dateValeur: true,
   cheque: { select: { numero: true, montant: true, dateReception: true } },
   remiseLigne: {
     select: {
@@ -505,16 +514,30 @@ const SELECTION_CHEQUE_DE_L_ENCAISSEMENT = {
   },
 } satisfies Prisma.CptEncaissementSelect;
 
-/** Encaissements par chèque dont la validation est interdite (remise non retrouvée sur un relevé) → raison. */
+/** Ce qu'il faut savoir d'une pièce de caisse : le chèque, sinon le reçu d'espèces porté par l'encaissement. */
+function pieceDeCaisse(e: { referenceReleve: string; montant: { toFixed(n: number): string }; dateValeur: Date; cheque: { numero: string; montant: { toFixed(n: number): string }; dateReception: Date } | null }) {
+  return e.cheque
+    ? { genre: "CHEQUE" as const, numero: e.cheque.numero, montant: centimes(e.cheque.montant), dateReception: iso(e.cheque.dateReception) }
+    : { genre: "ESPECES" as const, numero: e.referenceReleve.replace(/^ESP-/, ""), montant: centimes(e.montant), dateReception: iso(e.dateValeur) };
+}
+
+/** Remise sans ligne de relevé depuis `delaiJours` jours ou plus (seuil inclus, comme `etatRemiseCpt`) : le seul filtre de ce fait. */
+export function remisesNonRetrouveesWhere(maintenant: Date, delaiJours: number): Prisma.CptRemiseWhereInput {
+  const limite = new Date(jour(iso(maintenant)).getTime() - delaiJours * 86_400_000);
+  return { sortie: { transfertSortant: { is: null } }, date: { lte: limite } };
+}
+
+/** Encaissements par chèque ou en espèces dont la validation est interdite (remise ou dépôt non retrouvé sur un relevé) → raison. */
 export async function refusValidationChequesCpt(db: CptGardeRattachementDb, encaissementIds: readonly string[]): Promise<Map<string, string>> {
   const lus = await db.cptEncaissement.findMany({
-    where: { id: { in: [...new Set(encaissementIds)] }, cheque: { isNot: null } },
+    where: { id: { in: [...new Set(encaissementIds)] }, ...PIECE_DE_CAISSE_CPT },
     select: { id: true, ...SELECTION_CHEQUE_DE_L_ENCAISSEMENT },
   });
   const refus = new Map<string, string>();
   for (const e of lus) {
     const remise = e.remiseLigne?.remise;
-    const r = refusValidationChequeCpt({ surBordereau: !!remise, remiseRetrouvee: !!remise?.sortie.transfertSortant });
+    const situation = { surBordereau: !!remise, remiseRetrouvee: !!remise?.sortie.transfertSortant };
+    const r = e.cheque ? refusValidationChequeCpt(situation) : refusValidationEspecesCpt(situation);
     if (r) refus.set(e.id, r);
   }
   return refus;
@@ -566,13 +589,13 @@ export async function refusLignesCouvertesCpt(
   const echeanceIds = [...new Set([...memeDu.values()].flatMap((s) => [...s]))];
 
   const vivants = await db.cptRattachement.findMany({
-    where: { ...RATTACHEMENT_VIVANT_CPT, echeanceId: { in: echeanceIds }, encaissement: { cheque: { isNot: null } } },
+    where: { ...RATTACHEMENT_VIVANT_CPT, echeanceId: { in: echeanceIds }, encaissement: PIECE_DE_CAISSE_CPT },
     select: { echeanceId: true, encaissement: { select: SELECTION_CHEQUE_DE_L_ENCAISSEMENT } },
   });
   const couvertures: { echeanceId: string; encaissement: (typeof vivants)[number]["encaissement"] }[] = [...vivants];
   if (enPlus.length > 0) {
     const nouveaux = await db.cptEncaissement.findMany({
-      where: { id: { in: [...new Set(enPlus.map((p) => p.encaissementId))] }, cheque: { isNot: null } },
+      where: { id: { in: [...new Set(enPlus.map((p) => p.encaissementId))] }, ...PIECE_DE_CAISSE_CPT },
       select: { id: true, ...SELECTION_CHEQUE_DE_L_ENCAISSEMENT },
     });
     const parId = new Map(nouveaux.map((e) => [e.id, e]));
@@ -586,16 +609,16 @@ export async function refusLignesCouvertesCpt(
     const l = ligneParId.get(paire.encaissementId)!;
     const ligne = { compteId: l.compteId, compteType: l.compte.type, typeFlux: l.typeFlux, dateValeur: iso(l.dateValeur), montant: centimes(l.montant) };
     for (const c of couvertures) {
-      const cheque = c.encaissement.cheque;
       const remise = c.encaissement.remiseLigne?.remise;
-      if (!memeDu.get(paire.echeanceId)!.has(c.echeanceId) || !cheque || remise?.sortie.transfertSortant) continue;
+      if (!memeDu.get(paire.echeanceId)!.has(c.echeanceId) || remise?.sortie.transfertSortant) continue;
+      const piece = pieceDeCaisse(c.encaissement);
       const concerne = estLigneBancaireDuChequeCpt(ligne, {
-        dateReception: iso(cheque.dateReception),
-        montant: centimes(cheque.montant),
+        dateReception: piece.dateReception,
+        montant: piece.montant,
         remise: remise ? { compteBanqueId: remise.compteBanqueId, date: iso(remise.date), total: centimes(remise.total) } : null,
       });
       if (concerne) {
-        refus.set(cleRattachementCpt(paire), messageLigneCouverteCpt(cheque.numero, !!remise));
+        refus.set(cleRattachementCpt(paire), messageLigneCouverteCpt(piece.numero, !!remise, piece.genre));
         break;
       }
     }
@@ -645,12 +668,11 @@ export async function chargerRemisesCpt(
   } satisfies Prisma.CptRemiseInclude;
   const ouvertes = { sortie: { transfertSortant: { is: null } } } satisfies Prisma.CptRemiseWhereInput;
   const fermees = { sortie: { transfertSortant: { isNot: null } } } satisfies Prisma.CptRemiseWhereInput;
-  const limiteDate = new Date(jour(aujourdhui).getTime() - p.delaiJours * 86_400_000);
   const [lignesOuvertes, lignesFermees, nbOuvertes, nbNonRetrouvees, nbRetrouvees] = await Promise.all([
     db.cptRemise.findMany({ where: ouvertes, include, orderBy: [{ date: "asc" }, { creeAt: "asc" }], take: LIGNES_CAISSE_MAX_CPT }),
     db.cptRemise.findMany({ where: fermees, include, orderBy: [{ date: "desc" }, { creeAt: "desc" }], take: 20 }),
     db.cptRemise.count({ where: ouvertes }),
-    db.cptRemise.count({ where: { ...ouvertes, date: { lte: limiteDate } } }),
+    db.cptRemise.count({ where: remisesNonRetrouveesWhere(p.maintenant ?? new Date(), p.delaiJours) }),
     db.cptRemise.count({ where: fermees }),
   ]);
 

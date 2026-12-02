@@ -148,6 +148,8 @@ export * from "./cptTropVerse";
 export * from "./cptTropVerseDb";
 export * from "./cptAnnulationRattachement";
 export * from "./cptAnnulationRattachementDb";
+export * from "./cptDetection";
+export * from "./cptDetectionDb";
 export * from "./cptRattachementActif";
 export * from "./cptEcartRemuneration";
 export * from "./cptEcartRemunerationDb";

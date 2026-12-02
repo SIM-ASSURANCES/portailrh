@@ -200,6 +200,7 @@ model User {
   cptCompensationsValidees     CptCompensation[]             @relation("CptCompensationValideePar")
   cptAnnulationsRemuneration   CptAnnulationRemuneration[]   @relation("CptAnnulationRemunerationCreePar")
   cptAnnulationsRattachement   CptAnnulationRattachement[]   @relation("CptAnnulationRattachementCreePar")
+  cptTraitementsAnomalie       CptTraitementAnomalie[]       @relation("CptTraitementAnomalieTraitePar")
   cptTropVersesCrees           CptTropVerse[]                @relation("CptTropVerseCreePar")
   cptAlertesTraitees          CptAlerteControle[]        @relation("CptAlerteControleTraiteePar")
   cptRecuperationsTropVerse    CptRecuperationTropVerse[]    @relation("CptRecuperationTropVerseCreePar")
@@ -3858,4 +3859,20 @@ model CptAnnulationRattachement {
   creeParId            String
   creePar              User            @relation("CptAnnulationRattachementCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
   creeAt               DateTime        @default(now())
+}
+
+/// Anomalie DÉTECTÉE (calculée à l'affichage) marquée traitée (GC-10 10a) : ajout seul, unique par (type, clé du fait). La photo du fait
+/// au moment du traitement reste consultable même quand il n'est plus détecté.
+model CptTraitementAnomalie {
+  id           String   @id @default(cuid())
+  type         String
+  cle          String
+  fait         Json
+  motif        String
+  traiteeParId String
+  traiteePar   User     @relation("CptTraitementAnomalieTraitePar", fields: [traiteeParId], references: [id], onDelete: Restrict)
+  traiteeAt    DateTime @default(now())
+
+  @@unique([type, cle])
+  @@index([type, traiteeAt])
 }

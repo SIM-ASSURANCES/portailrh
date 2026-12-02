@@ -81,4 +81,5 @@ export * from "./cptCorrespondancesOdoo";
 export { MODES_PAIEMENT_PARTENAIRE_CPT, LIBELLE_MODE_PAIEMENT_PARTENAIRE_CPT } from "./cptReglementPartenaire";
 export { CASE_AUCUN_VERSEMENT_CPT, CASE_VERSEMENT_EFFECTUE_CPT, type TypeOperationRemunerationCpt } from "./cptAnnulationRemuneration";
 export * from "./cptRelances";
+export { MOTIF_ANOMALIE_MIN_CPT, PERMISSION_TRAITER_ANOMALIE_CPT, PREFIXE_TYPE_IMPORT_CPT, TYPE_ECART_ANOMALIE_CPT } from "./cptDetection";
 export * from "./reinitialisationEtapes";

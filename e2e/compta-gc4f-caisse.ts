@@ -259,11 +259,25 @@ async function main() {
   exiger(await prisma.$transaction((tx) => rapprocherRemiseCpt(tx, { remiseId: remiseDbl.id, encaissementId: ligneDbl.id, userId: comptable.id })));
   const v4 = messageDe(await valider(idsCh));
   verifier("remise retrouvée : le chèque se valide, la prime est comptée une fois", v4 === "validé" && Number((await prisma.cptEcheance.findUniqueOrThrow({ where: { id: double.id } })).montantRegle) === 71000, v4);
-  // Espèces : inchangé, validables sans dépôt retrouvé.
-  const esp = exiger(await saisir("ESPECES", "R-99", "71 000", "2026-04-18"));
+  // Espèces (C-98) : la règle des chèques. Confirmées dès le reçu, validées seulement une fois le dépôt retrouvé sur le relevé.
+  const esp = exiger(await saisir("ESPECES", "R-99", "71 000", "2026-04-10"));
   const echEsp = await contratAvec("POL-ESP", 71_000);
-  const v5 = messageDe(await valider(exiger(await identifierSur(esp.encaissementId, echEsp.id)).ids));
-  verifier("espèces : validation inchangée (aucun dépôt exigé)", v5 === "validé", v5);
+  const idsEsp = exiger(await identifierSur(esp.encaissementId, echEsp.id)).ids;
+  const v5 = messageDe(await valider(idsEsp));
+  verifier("espèces non déposées : confirmées mais non validables", v5.includes("pas encore sur un bordereau de dépôt"), v5);
+  await refuseSql("base : validation directe d'espèces non déposées refusée", sqlValider(idsEsp[0]), "CPT_ESPECES_NON_RETROUVEES");
+  const depotEsp = exiger(await remettre("ESPECES", [esp.encaissementId], "2026-04-10"));
+  const v6 = messageDe(await valider(idsEsp));
+  verifier("espèces déposées, dépôt non retrouvé : toujours non validables", v6.includes("dépôt de ces espèces n'est pas encore retrouvé"), v6);
+  // La ligne de banque hors de la fenêtre de 3 jours : elle peut être ce dépôt, elle ne se rattache pas à la même échéance.
+  await importer("RELEVE_BANQUE", bni.id, ENTETE_BANQUE, ["2026-04-16,BNI-ESP-9,DEPOT ESPECES,,71000"], comptable.id);
+  const ligneEsp9 = await prisma.cptEncaissement.findFirstOrThrow({ where: { referenceReleve: "BNI-ESP-9" } });
+  const idEsp9 = await identifierSur(ligneEsp9.id, echEsp.id);
+  verifier("ligne de banque du dépôt : refusée sur l'échéance que le reçu couvre", !idEsp9.ok && idEsp9.message.includes("reçu n° R-99"), idEsp9.ok ? "acceptée" : idEsp9.message);
+  const remiseEsp = await prisma.cptRemise.findFirstOrThrow({ where: { lignes: { some: { encaissementId: esp.encaissementId } } } });
+  exiger(await prisma.$transaction((tx) => rapprocherRemiseCpt(tx, { remiseId: remiseEsp.id, encaissementId: ligneEsp9.id, userId: comptable.id })));
+  const v7 = messageDe(await valider(idsEsp));
+  verifier("dépôt retrouvé : les espèces se valident, la prime comptée une fois", v7 === "validé" && Number((await prisma.cptEcheance.findUniqueOrThrow({ where: { id: echEsp.id } })).montantRegle) === 71000, `${v7} ${depotEsp.ok}`);
 
   // ---------- 4 ter. Annulation d'un rattachement validé (C-83) ; chèque impayé déjà validé (C-84) ----------
   const direction = await mk("compta-gc4f-dir@simassurances.test", "Direction");

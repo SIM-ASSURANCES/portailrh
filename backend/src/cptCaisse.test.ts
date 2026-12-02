@@ -20,6 +20,10 @@ import {
   type LigneBanqueCandidateCpt,
   type PieceARemettreCpt,
   type SituationChequeCpt,
+  MESSAGE_ESPECES_NON_DEPOSEES_CPT,
+  MESSAGE_ESPECES_NON_RETROUVEES_CPT,
+  messageLigneCouverteCpt,
+  refusValidationEspecesCpt,
 } from "./cptCaisse";
 import { declarerChequeImpayeCpt, saisirPieceCaisseCpt, type CptCaisseTx } from "./cptCaisseDb";
 import { controleMensuelReleves } from "./cptControleReleves";
@@ -282,3 +286,19 @@ describe("chèque impayé", () => {
     expect(ecritures).toEqual([]);
   });
 });
+
+describe("GC-10 (C-98) : les espèces suivent la règle des chèques", () => {
+  it("un reçu ne se valide qu'une fois son dépôt retrouvé", () => {
+    expect(refusValidationEspecesCpt({ surBordereau: false, remiseRetrouvee: false })).toBe(MESSAGE_ESPECES_NON_DEPOSEES_CPT);
+    expect(refusValidationEspecesCpt({ surBordereau: true, remiseRetrouvee: false })).toBe(MESSAGE_ESPECES_NON_RETROUVEES_CPT);
+    expect(refusValidationEspecesCpt({ surBordereau: true, remiseRetrouvee: true })).toBeNull();
+  });
+
+  it("la ligne couverte nomme le reçu d'espèces", () => {
+    const m = messageLigneCouverteCpt("R-99", false, "ESPECES");
+    expect(m).toContain("reçu n° R-99");
+    expect(m).toContain("saisissez le dépôt des espèces");
+    expect(messageLigneCouverteCpt("950", true)).toContain("chèque n° 950");
+  });
+});
+

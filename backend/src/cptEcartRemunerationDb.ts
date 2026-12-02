@@ -118,13 +118,13 @@ export interface ListeEcartsRemunerationCpt {
 }
 
 /** Les alertes d'écart (écran de contrôle). Montre des montants de rémunération : lecture C-36 exigée par l'écran. */
-export async function listerEcartsRemunerationCpt(db: Pick<PrismaClient, "cptAlerteControle" | "cptParametre">): Promise<ListeEcartsRemunerationCpt> {
+export async function listerEcartsRemunerationCpt(db: Pick<PrismaClient, "cptAlerteControle" | "cptParametre">, limite = TAILLE_LISTE_ECARTS_CPT): Promise<ListeEcartsRemunerationCpt> {
   const where = { objet: "ECART_REMUNERATION" } as const;
   const inclusion = { traiteePar: { select: { fullName: true } } } as const;
   const [parametres, ouvertes, traitees, nbTraitees] = await Promise.all([
     chargerParametresCpt(db),
     db.cptAlerteControle.findMany({ where: { ...where, traiteeAt: null }, orderBy: [{ creeAt: "desc" }, { objetId: "asc" }], include: inclusion }),
-    db.cptAlerteControle.findMany({ where: { ...where, traiteeAt: { not: null } }, orderBy: [{ traiteeAt: "desc" }, { objetId: "asc" }], take: TAILLE_LISTE_ECARTS_CPT, include: inclusion }),
+    db.cptAlerteControle.findMany({ where: { ...where, traiteeAt: { not: null } }, orderBy: [{ traiteeAt: "desc" }, { objetId: "asc" }], take: limite, include: inclusion }),
     db.cptAlerteControle.count({ where: { ...where, traiteeAt: { not: null } } }),
   ]);
   const ligne = (a: (typeof ouvertes)[number]): LigneEcartRemunerationCpt => ({
@@ -141,9 +141,9 @@ export async function listerEcartsRemunerationCpt(db: Pick<PrismaClient, "cptAle
   });
   const { aTraiter, sousTolerance } = repartirEcartsSelonToleranceCpt(enCentimes, BigInt(Math.round(toleranceFcfa * 100)));
   return {
-    aTraiter: aTraiter.slice(0, TAILLE_LISTE_ECARTS_CPT).map((x) => x.l),
+    aTraiter: aTraiter.slice(0, limite).map((x) => x.l),
     nbATraiter: aTraiter.length,
-    sousTolerance: sousTolerance.slice(0, TAILLE_LISTE_ECARTS_CPT).map((x) => x.l),
+    sousTolerance: sousTolerance.slice(0, limite).map((x) => x.l),
     nbSousTolerance: sousTolerance.length,
     traitees: traitees.map(ligne),
     nbTraitees,

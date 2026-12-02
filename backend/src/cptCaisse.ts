@@ -213,10 +213,21 @@ export const MESSAGE_CHEQUE_NON_REMIS_CPT =
 export const MESSAGE_CHEQUE_NON_RETROUVE_CPT =
   "La remise de ce chèque n'est pas encore retrouvée sur un relevé bancaire importé : importez le relevé ou rapprochez la remise depuis « Encaissements », puis validez.";
 
-/** Raison qui interdit de VALIDER un rattachement d'un encaissement par chèque, ou `null`. Les espèces ne sont pas concernées. */
+export const MESSAGE_ESPECES_NON_DEPOSEES_CPT =
+  "Ces espèces ne sont pas encore sur un bordereau de dépôt : elles se valident une fois le dépôt retrouvé sur un relevé bancaire importé (la confirmation, elle, reste possible).";
+export const MESSAGE_ESPECES_NON_RETROUVEES_CPT =
+  "Le dépôt de ces espèces n'est pas encore retrouvé sur un relevé bancaire importé : importez le relevé ou rapprochez le dépôt depuis « Encaissements », puis validez.";
+
+/** Raison qui interdit de VALIDER un rattachement d'un encaissement par chèque, ou `null`. */
 export function refusValidationChequeCpt(cheque: { surBordereau: boolean; remiseRetrouvee: boolean }): string | null {
   if (cheque.remiseRetrouvee) return null;
   return cheque.surBordereau ? MESSAGE_CHEQUE_NON_RETROUVE_CPT : MESSAGE_CHEQUE_NON_REMIS_CPT;
+}
+
+/** La même règle pour un reçu d'espèces (C-98, réponse provisoire à Q38) : le relevé fait foi. */
+export function refusValidationEspecesCpt(recu: { surBordereau: boolean; remiseRetrouvee: boolean }): string | null {
+  if (recu.remiseRetrouvee) return null;
+  return recu.surBordereau ? MESSAGE_ESPECES_NON_RETROUVEES_CPT : MESSAGE_ESPECES_NON_DEPOSEES_CPT;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -306,9 +317,16 @@ export function estLigneBancaireDuChequeCpt(
   return ligne.montant === r.total || ligne.montant === cheque.montant;
 }
 
-export function messageLigneCouverteCpt(numeroCheque: string, surBordereau: boolean): string {
-  const geste = surBordereau ? "rapprochez la remise depuis « Encaissements »" : "saisissez la remise du chèque depuis « Encaissements »";
-  return `Cette ligne de banque peut être le crédit du chèque n° ${numeroCheque}, déjà rattaché à cette échéance : la prime serait comptée deux fois. Si c'est le même argent, rejetez ce rattachement et ${geste} ; sinon rejetez d'abord le rattachement du chèque.`;
+export function messageLigneCouverteCpt(numero: string, surBordereau: boolean, genre: GenreCaisseCpt = "CHEQUE"): string {
+  const cheque = genre === "CHEQUE";
+  const quoi = cheque ? `du chèque n° ${numero}` : `du dépôt des espèces, reçu n° ${numero}`;
+  const geste = surBordereau
+    ? "rapprochez la remise depuis « Encaissements »"
+    : cheque
+      ? "saisissez la remise du chèque depuis « Encaissements »"
+      : "saisissez le dépôt des espèces depuis « Encaissements »";
+  const sienne = cheque ? "le rattachement du chèque" : "le rattachement des espèces";
+  return `Cette ligne de banque peut être le crédit ${quoi}, déjà rattaché à cette échéance : la prime serait comptée deux fois. Si c'est le même argent, rejetez ce rattachement et ${geste} ; sinon rejetez d'abord ${sienne}.`;
 }
 
 export interface LigneBanqueCandidateCpt {

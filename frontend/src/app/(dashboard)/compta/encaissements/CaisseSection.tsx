@@ -54,12 +54,13 @@ export async function CaisseSection({ peutSaisir, peutImpaye }: { peutSaisir: bo
   const nbOuvertes = remises.nbEnAttente + remises.nbNonRetrouvees;
 
   return (
-    <section className="space-y-4" data-caisse>
+    <section id="caisse" className="scroll-mt-24 space-y-4" data-caisse>
       <div>
         <h2 className="text-base font-bold text-foreground">Chèques et espèces</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Un chèque ou un reçu d&apos;espèces crée tout de suite un encaissement à rattacher. La remise en banque ne crée pas de seconde prime : la ligne du relevé de la banque est
-          reconnue comme un virement interne (même montant, 3 jours au plus), sinon elle se rapproche à la main ici.
+          reconnue comme un virement interne (même montant, 3 jours au plus), sinon elle se rapproche à la main ici. Un chèque comme un reçu d&apos;espèces ne se valide qu&apos;une
+          fois sa remise retrouvée sur un relevé.
         </p>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">

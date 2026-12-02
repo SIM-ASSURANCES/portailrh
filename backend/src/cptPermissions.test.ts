@@ -23,11 +23,11 @@ describe("Gestion Compta — module et permissions (conception §4)", () => {
     expect(CPT_MODULE_LABEL).toBe("Gestion Compta");
   });
 
-  it("20 permissions de module + la mise en service = 21, toutes uniques et préfixées `cpt.`", () => {
+  it("21 permissions de module + la mise en service = 22, toutes uniques et préfixées `cpt.`", () => {
     const toutes = [...CPT_PERMISSIONS.map((p) => p.key as string), CPT_PERMISSION_MISE_EN_SERVICE.key];
-    expect(CPT_PERMISSIONS).toHaveLength(20);
-    expect(toutes).toHaveLength(21);
-    expect(new Set(toutes).size).toBe(21);
+    expect(CPT_PERMISSIONS).toHaveLength(21);
+    expect(toutes).toHaveLength(22);
+    expect(new Set(toutes).size).toBe(22);
     for (const k of toutes) expect(k, k).toMatch(/^cpt\.[a-z_]+$/);
   });
 
@@ -124,7 +124,7 @@ describe("Gestion Compta — décisions non délégables (indépendance du modul
     const connues = new Set<string>(CPT_PERMISSIONS.map((p) => p.key));
     for (const k of CPT_PERMISSIONS_DECISION) expect(connues.has(k), k).toBe(true);
     expect(CPT_PERMISSIONS_DECISION as readonly string[]).not.toContain("cpt.confirmer_rattachement");
-    expect(CPT_PERMISSIONS_DECISION).toHaveLength(9);
+    expect(CPT_PERMISSIONS_DECISION).toHaveLength(10);
   });
 
   it("`compta` ne figure dans AUCUNE liste de modules délégables : ses permissions ne sont délégables à personne", () => {

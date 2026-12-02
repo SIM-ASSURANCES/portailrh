@@ -278,12 +278,19 @@ verifier(
 );
 await rf.locator('[data-rattachements-valider] input[name="motif"]').fill("Rejet possible");
 verifier("6 bis. le rejet reste possible", !(await rf.locator("[data-rattachements-bouton-rejeter]").isDisabled()));
-// Rejeu réel : un rattachement d'espèces est validé par l'écran (inchangé), sa requête est rejouée sur celui du chèque.
+// Espèces (C-98) : la même règle. Le dépôt d'ESP-R-88 n'est pas encore sur un relevé : « Valider » grisé ; une fois le relevé importé, validé.
 await contratEtRattachement("ter", 45000, (await un(`SELECT id FROM "CptEncaissement" WHERE "referenceReleve" = 'ESP-R-88'`)).id);
+await recharger(rf, '[data-rattachement-id="ra-ter"]');
+const ligneTer = rf.locator('[data-rattachements-table="valider"] [data-rattachement-id="ra-ter"]');
+await ligneTer.locator('input[type="checkbox"]').check();
+verifier("6 bis. espèces non retrouvées : « Valider » grisé avec la raison", (await rf.locator("[data-rattachements-bouton-valider]").isDisabled()) && (await ligneTer.locator("[data-rattachement-blocage]").innerText()).includes("dépôt"));
+await recharger(p, "[data-form-remise]");
+const bilanEsp = await importerBni("bni-esp.csv", [`${AUJOURDHUI},BNI-ESP-88,DEPOT ESPECES,,45000`]);
+verifier("6 bis. relevé du dépôt importé et reconnu", bilanEsp.includes("1 virement(s) interne(s) reconnu(s)"), bilanEsp);
 await recharger(rf, '[data-rattachement-id="ra-ter"]');
 await rf.locator('[data-rattachement-id="ra-ter"] input[type="checkbox"]').check();
 const reqValider = await declencherAction(rf, () => rf.locator("[data-rattachements-bouton-valider]").click());
-verifier("6 bis. espèces : validation inchangée", await attendreQue(async () => (await un(`SELECT statut FROM "CptRattachement" WHERE id = 'ra-ter'`)).statut === "VALIDE"));
+verifier("6 bis. espèces : validées une fois le dépôt retrouvé", await attendreQue(async () => (await un(`SELECT statut FROM "CptRattachement" WHERE id = 'ra-ter'`)).statut === "VALIDE"));
 const repValider = await rejouer(RFCRH, reqValider, () => [["ra-bis"]]);
 verifier("6 bis. validation du chèque forcée par rejeu : refusée par le serveur", repValider.includes("bordereau") && (await un(`SELECT statut FROM "CptRattachement" WHERE id = 'ra-bis'`)).statut === "CONFIRME", repValider.slice(-200));
 

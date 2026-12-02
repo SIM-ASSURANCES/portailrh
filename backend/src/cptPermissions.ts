@@ -40,6 +40,7 @@ export const CPT_PERMISSIONS = [
   { key: "cpt.preparer_ecritures", label: "Gestion Compta : préparer les exports Odoo et la liste des éléments non comptabilisés" },
   { key: "cpt.relancer", label: "Gestion Compta : relancer et suivre les promesses de paiement" },
   { key: "cpt.cloturer_periode", label: "Gestion Compta : clôturer un mois" },
+  { key: "cpt.traiter_anomalie", label: "Gestion Compta : traiter une anomalie détectée" },
   { key: "cpt.trancher_litige", label: "Gestion Compta : trancher un litige (direction générale)" },
 ] as const;
 
@@ -85,6 +86,7 @@ export const CPT_PERMISSIONS_DECISION: readonly CptPermissionKey[] = [
   "cpt.regler_partenaire",
   "cpt.compenser",
   "cpt.cloturer_periode",
+  "cpt.traiter_anomalie",
   "cpt.trancher_litige",
 ];
 
@@ -95,7 +97,7 @@ export const CPT_PERMISSIONS_DECISION: readonly CptPermissionKey[] = [
  */
 export const CPT_PERMISSIONS_DEPOT_PIECE_JOINTE: readonly CptPermissionKey[] = CPT_PERMISSIONS.map((p) => p.key).filter(
   // `cpt.annuler_rattachement` (C-83) n'attache aucune pièce : elle n'ouvre pas le dépôt à la Direction.
-  (k) => k !== "cpt.consulter" && k !== "cpt.consulter_remuneration" && k !== "cpt.annuler_rattachement"
+  (k) => k !== "cpt.consulter" && k !== "cpt.consulter_remuneration" && k !== "cpt.annuler_rattachement" && k !== "cpt.traiter_anomalie"
 );
 
 export interface CptRoleDepart {
@@ -152,6 +154,7 @@ export const CPT_ROLES_DEPART: readonly CptRoleDepart[] = [
       "cpt.preparer_ecritures",
       "cpt.relancer",
       "cpt.cloturer_periode",
+      "cpt.traiter_anomalie",
     ],
     compteTest: { fullName: "Compta RFCRH Test", email: "compta-rfcrh@simassurances.test" },
   },

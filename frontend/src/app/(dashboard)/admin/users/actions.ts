@@ -881,6 +881,7 @@ export async function supprimerUtilisateurAction(
     cptCompensationsFaites,
     cptAnnulationsRemunerationFaites,
     cptAnnulationsRattachementFaites,
+    cptTraitementsAnomalieFaits,
     cptCreancesTropVerseCreees,
     cptRecuperationsTropVerseFaites,
     cptAlertesEcartTraitees,
@@ -985,6 +986,7 @@ export async function supprimerUtilisateurAction(
     prisma.cptCompensation.count({ where: { valideeParId: userId } }),
     prisma.cptAnnulationRemuneration.count({ where: { creeParId: userId } }),
     prisma.cptAnnulationRattachement.count({ where: { creeParId: userId } }),
+    prisma.cptTraitementAnomalie.count({ where: { traiteeParId: userId } }),
     prisma.cptTropVerse.count({ where: { creeParId: userId } }),
     prisma.cptRecuperationTropVerse.count({ where: { creeParId: userId } }),
     prisma.cptAlerteControle.count({ where: { traiteeParId: userId } }),
@@ -1088,6 +1090,7 @@ export async function supprimerUtilisateurAction(
   if (cptCompensationsFaites > 0) blocages.push(`validé ${cptCompensationsFaites} compensation(s) de Gestion Compta`);
   if (cptAnnulationsRemunerationFaites > 0) blocages.push(`annulé ${cptAnnulationsRemunerationFaites} règlement(s) ou compensation(s) de Gestion Compta`);
   if (cptAnnulationsRattachementFaites > 0) blocages.push(`annulé ${cptAnnulationsRattachementFaites} rattachement(s) de Gestion Compta`);
+  if (cptTraitementsAnomalieFaits > 0) blocages.push(`traité ${cptTraitementsAnomalieFaits} anomalie(s) de Gestion Compta`);
   if (cptCreancesTropVerseCreees > 0) blocages.push(`créé ${cptCreancesTropVerseCreees} créance(s) trop-versé de Gestion Compta`);
   if (cptAlertesEcartTraitees > 0) blocages.push(`traité ${cptAlertesEcartTraitees} alerte(s) d'écart de Gestion Compta`);
   if (cptRecuperationsTropVerseFaites > 0) blocages.push(`enregistré ${cptRecuperationsTropVerseFaites} récupération(s) de trop-versé de Gestion Compta`);

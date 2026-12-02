@@ -219,6 +219,9 @@ export interface LigneTaxeARegulariserCpt {
   encaissement: string;
   annuleLe: string;
   motif: string;
+  rattachementId: string;
+  compteId: string;
+  partenaireId: string | null;
 }
 
 /** « Taxe à régulariser » (C-83) : lignes de taxe nées d'un rattachement annulé depuis. Elles restent comptées telles quelles. */
@@ -234,14 +237,18 @@ export async function listerTaxeARegulariserCpt(db: Pick<PrismaClient, "cptLigne
       declaration: { select: { reference: true } },
       rattachement: {
         select: {
-          encaissement: { select: { reference: true } },
-          echeance: { select: { contrat: { select: { numPolice: true } } } },
+          id: true,
+          encaissement: { select: { reference: true, compteId: true } },
+          echeance: { select: { contrat: { select: { numPolice: true, partenaireApporteurId: true } } } },
           annulation: { select: { date: true, motif: true } },
         },
       },
     },
   });
   return lignes.map((l) => ({
+    rattachementId: l.rattachement!.id,
+    compteId: l.rattachement!.encaissement.compteId,
+    partenaireId: l.rattachement!.echeance.contrat.partenaireApporteurId,
     id: l.id,
     origine: l.origine,
     mois: jour(l.moisDeclaration),
