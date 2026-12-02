@@ -16,6 +16,7 @@ import {
   rejeterRattachementsCpt,
   validerRattachementsCpt,
 } from "../backend/src/cptRattachement";
+import { annulerRattachementCpt } from "../backend/src/cptAnnulationRattachementDb";
 
 const resultats: string[] = [];
 const verifier = (nom: string, ok: boolean, detail = "") => resultats.push(`${ok ? "OK " : "KO "} ${nom}${detail ? ` — ${detail}` : ""}`);
@@ -233,10 +234,42 @@ async function main() {
   verifier("deux validations simultanées du même rattachement : une seule passe", reussis2 === 1, `${reussis2} réussie(s)`);
   verifier("une seule ligne d'audit de validation pour ce rattachement", (await prisma.cptAudit.count({ where: { entite: "CptRattachement", entiteId: r9.id, action: "validation" } })) === 1);
 
+  // ---------- 7. GC-10 (C-86 modifié) : un couple annulé repasse par tout le circuit ----------
+  const direction = await mk("compta-gc5c-dir@simassurances.test", "Direction");
+  const annulation = await prisma.$transaction((tx) => annulerRattachementCpt(tx, { rattachementId: r9.id, userId: direction.id, motif: "Validation annulée par erreur de saisie" }), { timeout: 60_000 });
+  verifier("annulation du rattachement validé", annulation.ok, JSON.stringify(annulation, (_, v) => (typeof v === "bigint" ? String(v) : v)));
+  const couple = { encaissementId: e9.id, echeanceId: k6.echs[0].id };
+  await prisma.$transaction((tx) => lancerRapprochementCpt(tx, { userId: technique.id }), { timeout: 60_000 });
+  verifier("le moteur ne repropose pas de lui-même le couple annulé", (await prisma.cptRattachement.count({ where: couple })) === 1);
+  const identifier = () =>
+    prisma.$transaction(
+      (tx) => identifierManuellementCpt(tx, { userId: commercial.id, encaissementId: e9.id, parts: [{ echeanceId: k6.echs[0].id, montant: fcfa(2500) }], justification: "Le client confirme ce paiement", recuReference: "RECU-9" }),
+      { timeout: 60_000 },
+    );
+  const deux = await Promise.allSettled([identifier(), identifier()]);
+  verifier("deux nouveaux rattachements simultanés du même couple : un seul passe", deux.filter((x) => x.status === "fulfilled" && x.value.ok).length === 1 && (await prisma.cptRattachement.count({ where: couple })) === 2, JSON.stringify(deux, (_, v) => (typeof v === "bigint" ? String(v) : v)));
+  const nouveau = await prisma.cptRattachement.findFirstOrThrow({ where: { ...couple, annulation: { is: null } } });
+  verifier("nouveau rattachement : confirmé avec son reçu, à valider, mention de l'annulation", nouveau.statut === "CONFIRME" && nouveau.recuReference === "RECU-9" && nouveau.justification.includes("a été annulé le"), nouveau.justification);
+  verifier("avant la validation : rien n'est payé (RG-01)", (await prisma.cptEcheance.findUniqueOrThrow({ where: { id: k6.echs[0].id } })).montantRegle.toString() === "0");
+  const v9 = await valider([nouveau.id], rfcrh.id);
+  const k6e = await prisma.cptEcheance.findUniqueOrThrow({ where: { id: k6.echs[0].id } });
+  verifier("validé par le RFCRH : échéance payée une seule fois", v9.ok && v9.resultats[0].ok && k6e.montantRegle.toString() === "2500" && k6e.etat === "SOLDEE", JSON.stringify(v9));
+  const tous = await prisma.cptRattachement.findMany({ where: couple, include: { annulation: true } });
+  verifier("l'ancien rattachement reste annulé, jamais réactivé ; un seul compte", tous.length === 2 && tous.filter((r) => r.statut === "VALIDE" && !r.annulation).length === 1 && tous.some((r) => r.id === r9.id && r.annulation !== null));
+
+  // Sans verrou applicatif : la base seule départage deux créations simultanées du même couple.
+  const k7 = await contrat("POL-K7", clients.issa.id, { echeances: [2500] });
+  const e10 = await encaissement("T_CONCUR000010", 2500, "2026-03-22");
+  const directes = await Promise.allSettled([1, 2].map(() => prisma.$transaction(async (tx) => {
+    await tx.cptRattachement.create({ data: { encaissementId: e10.id, echeanceId: k7.echs[0].id, montant: 2500, methode: "REFERENCE_EXACTE", niveauPreuve: "PREUVE", justification: "création directe" } });
+    await tx.$executeRaw`SELECT pg_sleep(0.3)`;
+  })));
+  verifier("base : deux créations directes simultanées du même couple, une seule passe", directes.filter((x) => x.status === "fulfilled").length === 1 && (await prisma.cptRattachement.count({ where: { encaissementId: e10.id } })) === 1, directes.map((x) => x.status).join(","));
+
   // ---------- Audit ----------
   const audits = await prisma.cptAudit.groupBy({ by: ["action"], where: { entite: "CptRattachement" }, _count: true });
   const nb = (a: string) => audits.find((x) => x.action === a)?._count ?? 0;
-  verifier("audit : rapprochements, confirmations, validations, rejet et identification tracés", nb("rapprochement") === 2 && nb("confirmation") >= 3 && nb("validation") >= 5 && nb("rejet") === 1 && nb("identification_manuelle") === 1, JSON.stringify(audits));
+  verifier("audit : rapprochements, confirmations, validations, rejet et identification tracés", nb("rapprochement") === 3 && nb("confirmation") >= 3 && nb("validation") >= 5 && nb("rejet") === 1 && nb("identification_manuelle") === 2, JSON.stringify(audits));
 
   console.log(resultats.join("\n"));
   if (resultats.some((r) => r.startsWith("KO"))) process.exit(1);

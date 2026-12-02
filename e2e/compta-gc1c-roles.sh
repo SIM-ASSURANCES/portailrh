@@ -63,6 +63,14 @@ verifier "Finance (sans permission sœur) ne reçoit rien" "0" "SELECT count(*) 
 verifier "aucun autre rôle existant n'est touché" "$AVANT" "SELECT count(*) FROM \"RolePermission\" rp JOIN \"Role\" r ON r.id = rp.\"roleId\" WHERE r.name NOT LIKE 'Compta – %' AND r.id NOT IN ('r-dg','r-autre')"
 verifier "rejeu : toujours 30 attributions Compta" "30" "SELECT count(*) FROM \"RolePermission\" rp JOIN \"Role\" r ON r.id = rp.\"roleId\" WHERE r.name LIKE 'Compta – %'"
 verifier "rejeu : toujours 21 permissions cpt et 5 rôles" "21/5" "SELECT (SELECT count(*) FROM \"Permission\" WHERE key LIKE 'cpt.%') || '/' || (SELECT count(*) FROM \"Role\" WHERE name LIKE 'Compta – %')"
+# GC-10 (C-84 modifié) : la migration des suites de GC-CORR retire l'annulation des rattachements au DG seul (permission sœur).
+psql_cpt -c "INSERT INTO \"RolePermission\" (\"roleId\", \"permissionId\") SELECT r, p.id FROM unnest(ARRAY['r-dg','r-fin']) r, \"Permission\" p WHERE p.key = 'cpt.annuler_rattachement' ON CONFLICT DO NOTHING" >/dev/null
+SUITES="backend/prisma/migrations/20261214090000_compta_suites_corr/migration.sql"
+psql_cpt < "$SUITES" >/dev/null
+psql_cpt < "$SUITES" >/dev/null
+verifier "GC-10 : le DG perd l'annulation d'un rattachement (rejeu compris)" "0" "SELECT count(*) FROM \"RolePermission\" rp JOIN \"Permission\" p ON p.id = rp.\"permissionId\" WHERE rp.\"roleId\" = 'r-dg' AND p.key = 'cpt.annuler_rattachement'"
+verifier "GC-10 : un rôle sans la permission sœur du DG la garde" "1" "SELECT count(*) FROM \"RolePermission\" rp JOIN \"Permission\" p ON p.id = rp.\"permissionId\" WHERE rp.\"roleId\" = 'r-fin' AND p.key = 'cpt.annuler_rattachement'"
+verifier "GC-10 : la Direction l'a toujours" "1" "SELECT count(*) FROM \"RolePermission\" rp JOIN \"Role\" r ON r.id = rp.\"roleId\" JOIN \"Permission\" p ON p.id = rp.\"permissionId\" WHERE r.name = 'Compta – Direction' AND p.key = 'cpt.annuler_rattachement'"
 psql_cpt -c "DELETE FROM \"RolePermission\" WHERE \"roleId\" IN ('r-dg','r-autre','r-fin')" >/dev/null
 psql_cpt -c "DELETE FROM \"Role\" WHERE id IN ('r-dg','r-autre','r-fin')" >/dev/null
 
@@ -70,7 +78,7 @@ echo "== 4. Seed =="
 (cd backend && npx tsx prisma/seed.ts >/dev/null 2>&1) || { echo "KO : le seed a échoué"; exit 1; }
 verifier "seed : 5 comptes de test Compta" "5" "SELECT count(*) FROM \"User\" WHERE email LIKE 'compta-%@simassurances.test'"
 verifier "seed : chaque compte a son rôle de départ" "5" "SELECT count(*) FROM \"User\" u JOIN \"Role\" r ON r.id = u.\"roleId\" WHERE u.email LIKE 'compta-%@simassurances.test' AND r.name LIKE 'Compta – %'"
-verifier "seed : le rôle DG porte ses 5 permissions de superviseur" "cpt.annuler_rattachement,cpt.consulter,cpt.consulter_remuneration,cpt.mettre_en_service,cpt.trancher_litige" "SELECT string_agg(p.key, ',' ORDER BY p.key) FROM \"RolePermission\" rp JOIN \"Role\" r ON r.id = rp.\"roleId\" JOIN \"Permission\" p ON p.id = rp.\"permissionId\" WHERE r.name = 'DG' AND p.key LIKE 'cpt.%'"
+verifier "seed : le rôle DG porte ses 4 permissions de superviseur, sans l'annulation (C-84)" "cpt.consulter,cpt.consulter_remuneration,cpt.mettre_en_service,cpt.trancher_litige" "SELECT string_agg(p.key, ',' ORDER BY p.key) FROM \"RolePermission\" rp JOIN \"Role\" r ON r.id = rp.\"roleId\" JOIN \"Permission\" p ON p.id = rp.\"permissionId\" WHERE r.name = 'DG' AND p.key LIKE 'cpt.%'"
 verifier "seed : aucun autre rôle non Compta ne porte de permission cpt" "0" "SELECT count(*) FROM \"RolePermission\" rp JOIN \"Role\" r ON r.id = rp.\"roleId\" JOIN \"Permission\" p ON p.id = rp.\"permissionId\" WHERE p.key LIKE 'cpt.%' AND r.name NOT LIKE 'Compta – %' AND r.name <> 'DG'"
 verifier "seed : 30 attributions pour les rôles Compta" "30" "SELECT count(*) FROM \"RolePermission\" rp JOIN \"Role\" r ON r.id = rp.\"roleId\" WHERE r.name LIKE 'Compta – %'"
 verifier "seed : 14 paramètres par défaut (12 du socle, la tolérance d'écart C-39, le délai des remises C-65)" "14" 'SELECT count(*) FROM "CptParametre"'

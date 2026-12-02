@@ -1,16 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  etatEcheanceRecalculeeCpt,
-  lireMotifAnnulationRattachementCpt,
-  MESSAGE_ANNULATION_CONFIRMEUR_CPT,
-  MESSAGE_ANNULATION_NON_VALIDE_CPT,
-  MESSAGE_ANNULATION_VALIDEUR_CPT,
-  MESSAGE_DEJA_ANNULE_CPT,
-  raisonBlocageAnnulationRattachementCpt,
-  regleApresDateCpt,
-  resumeTaxeRattachementCpt,
-} from "./cptAnnulationRattachement";
+import { etatEcheanceRecalculeeCpt, lireMotifAnnulationRattachementCpt, MESSAGE_ANNULATION_CONFIRMEUR_CPT, MESSAGE_ANNULATION_NON_VALIDE_CPT, MESSAGE_ANNULATION_VALIDEUR_CPT, MESSAGE_DEJA_ANNULE_CPT, raisonBlocageAnnulationRattachementCpt, regleApresDateCpt, resumeTaxeRattachementCpt, mentionCoupleAnnuleCpt, taxeARegulariserDuMoisCpt } from "./cptAnnulationRattachement";
 import { syntheseContratCreanceCpt } from "./cptCreances";
 import { resteARattacherCpt } from "./cptRapprochement";
 import { contratALaDateCpt, lignesContratCpt, soldesParNatureCpt, type ContratRemunerationCpt, type ConventionRemunerationCpt, type LigneEnregistreeCpt } from "./cptRemuneration";
@@ -91,3 +81,20 @@ describe("effets sur la taxe", () => {
     expect(resumeTaxeRattachementCpt([])).toEqual({ montant: ZERO, lignes: 0, declarees: 0 });
   });
 });
+
+describe("GC-10 : couple annulé rattachable de nouveau, taxe à régulariser d'un mois", () => {
+  it("la mention porte la dernière annulation, rien sans annulation", () => {
+    expect(mentionCoupleAnnuleCpt([])).toBe("");
+    expect(mentionCoupleAnnuleCpt(["2026-05-02", "2026-04-20"])).toContain("annulé le 02/05/2026");
+  });
+
+  it("un mois prend ses lignes et les plus anciennes pas encore déclarées, jamais les suivantes ni les anciennes déjà déclarées", () => {
+    const l = (mois: string, montant: number, declaration: string | null) => ({ mois, montant: BigInt(montant), declaration });
+    const lignes = [l("2026-03-01", 100, "CPD-2026-01"), l("2026-03-01", 200, null), l("2026-04-01", 400, "CPD-2026-02"), l("2026-04-01", -50, null), l("2026-05-01", 800, null)];
+    const r = taxeARegulariserDuMoisCpt(lignes, "2026-04-01");
+    expect(r.lignes.map((x) => x.montant)).toEqual([BigInt(200), BigInt(400), BigInt(-50)]);
+    expect(r.montant).toBe(BigInt(550));
+    expect(taxeARegulariserDuMoisCpt(lignes, "2026-02-01").lignes).toEqual([]);
+  });
+});
+

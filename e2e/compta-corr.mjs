@@ -248,13 +248,21 @@ await recharger(dir, "[data-rattachements-annules]");
 verifier("3. listé « annulé » avec le motif et la taxe à régulariser", (await dir.locator("[data-rattachements-annules] [data-annulation]").innerText()).includes("Mauvais contrat") && (await dir.locator("[data-rattachements-annules] [data-taxe-a-regulariser]").count()) === 1);
 await allerA(dir, `${B}/compta/tca`, "h1");
 verifier("3. écran Taxe : ligne « à régulariser »", (await dir.locator("[data-ligne-a-regulariser]").count()) === 1);
+// GC-10 (C-97) : la déclaration du mois concerné avertit, avec le montant et le lien vers les lignes, sans bloquer.
+const ligneTaxeA = await un(`SELECT to_char("moisDeclaration", 'YYYY-MM') AS mois, montant::float AS montant FROM "CptLigneTaxe" WHERE "rattachementId" = $1`, [raA]);
+await allerA(dir, `${B}/compta/tca?mois=${ligneTaxeA.mois}`, "[data-declaration]");
+const avert = dir.locator("[data-declaration] [data-avertissement-taxe-a-regulariser]");
+verifier("3. déclaration du mois : avertissement avec le montant en jeu", (await avert.count()) === 1 && propre(await avert.innerText()).includes(propre(ligneTaxeA.montant.toLocaleString("fr-FR"))), await avert.innerText().catch(() => "absent"));
+verifier("3. avertissement : lien vers les lignes", (await avert.locator("[data-lien-lignes-a-regulariser]").getAttribute("href")) === "#taxe-a-regulariser" && (await dir.locator("#taxe-a-regulariser [data-ligne-a-regulariser]").count()) === 1);
+await allerA(dir, `${B}/compta/tca?mois=2025-01`, "[data-declaration]");
+verifier("3. un mois non concerné : aucun avertissement", (await dir.locator("[data-avertissement-taxe-a-regulariser]").count()) === 0);
 await allerA(dir, `${B}/compta/clients/cl-corr`, "h1");
 verifier("3. fiche client : le paiement annulé est listé à part", (await dir.locator("[data-paiements-annules]").count()) === 1);
 
 // Rejeux directs sur le second rattachement validé.
 const surD = (a) => ["raD", ...a.slice(1)];
 const avantRejeux = await empreinte();
-for (const [email, nom] of [[RFCRH, "RFCRH (validateur, sans permission)"], [COMMERCIAL, "Commercial (sans permission)"], [COMPTABLE, "Comptable"], [PRODUCTION, "Production"]]) {
+for (const [email, nom] of [[RFCRH, "RFCRH (validateur, sans permission)"], [COMMERCIAL, "Commercial (sans permission)"], [COMPTABLE, "Comptable"], [PRODUCTION, "Production"], ["dg@simassurances.test", "DG (permission retirée, C-96)"]]) {
   verifier(`3. annulation rejouée par ${nom} : refusée`, (await rejouer(email, reqAnnuler, surD)).includes(NON_AUTORISE));
 }
 const donner = (email) => db.query(`INSERT INTO "RolePermission" ("roleId", "permissionId") SELECT u."roleId", p.id FROM "User" u, "Permission" p WHERE u.email = $1 AND p.key = 'cpt.annuler_rattachement'`, [email]);

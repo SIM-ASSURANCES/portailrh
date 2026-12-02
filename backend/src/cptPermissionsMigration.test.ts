@@ -61,7 +61,7 @@ describe("Gestion Compta — migration synchronisée avec cptPermissions.ts", ()
   });
 
   it("le DG superviseur reçoit consulter, trancher_litige et mise en service — par permission sœur, jamais par nom de rôle", () => {
-    expect([...CPT_PERMISSIONS_DG].sort()).toEqual(["cpt.annuler_rattachement", "cpt.consulter", "cpt.consulter_remuneration", "cpt.mettre_en_service", "cpt.trancher_litige"]);
+    expect([...CPT_PERMISSIONS_DG].sort()).toEqual(["cpt.consulter", "cpt.consulter_remuneration", "cpt.mettre_en_service", "cpt.trancher_litige"]);
     expect(CPT_PERMISSION_SOEUR_DG).toBe("systeme.reinitialiser");
     for (const k of DG_GC1C) expect(sql, k).toContain(`(${q(k)}, ${q(CPT_PERMISSION_SOEUR_DG)})`);
     const couplesDG = [...code.matchAll(/\('(cpt\.[a-z_]+)', 'systeme\.reinitialiser'\)/g)];
@@ -156,6 +156,14 @@ describe("Gestion Compta — annulation d'un rattachement validé (migration 202
     expect(code).not.toMatch(/"Role"/);
     const parSoeur = CPT_ROLES_DEPART.filter((r) => r.permissions.includes("cpt.trancher_litige")).map((r) => r.name);
     expect(CPT_ROLES_DEPART.filter((r) => r.permissions.includes(ANNULATION)).map((r) => r.name)).toEqual(parSoeur);
-    expect(CPT_PERMISSIONS_DG).toContain(ANNULATION);
+  });
+
+  it("GC-10 : la migration des suites de GC-CORR la retire au DG seul (permission sœur systeme.reinitialiser), sans nommer de rôle", () => {
+    const suites = readFileSync(path.join(RACINE, "prisma/migrations/20261214090000_compta_suites_corr/migration.sql"), "utf8").replace(/^--.*$/gm, "");
+    expect(CPT_PERMISSIONS_DG).not.toContain(ANNULATION);
+    expect(suites).toContain(`p."key" = ${q(ANNULATION)}`);
+    expect(suites).toContain(`sp."key" = ${q(CPT_PERMISSION_SOEUR_DG)}`);
+    expect(suites).not.toContain('"Role" ');
+    expect(suites.match(/DELETE FROM/g)).toHaveLength(1);
   });
 });

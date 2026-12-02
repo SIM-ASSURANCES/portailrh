@@ -35,8 +35,8 @@ import {
   type ParametresRapprochementCpt,
   type StatutRattachementCpt,
 } from "./cptRapprochement";
-import { MESSAGE_COUPLE_ANNULE_CPT } from "./cptAnnulationRattachement";
-import { RATTACHEMENT_VALIDE_CPT } from "./cptRattachementActif";
+import { mentionCoupleAnnuleCpt } from "./cptAnnulationRattachement";
+import { RATTACHEMENT_VALIDE_CPT, RATTACHEMENT_VIVANT_CPT } from "./cptRattachementActif";
 
 export type CptRattachementDb = Prisma.TransactionClient;
 
@@ -70,15 +70,20 @@ export async function verrouillerRattachementsCpt(db: CptRattachementDb, encaiss
   if (echs.length > 0) await db.$queryRaw`SELECT "id" FROM "CptEcheance" WHERE "id" = ANY(${echs}::text[]) ORDER BY "id" FOR UPDATE`;
 }
 
-/** Couples (encaissement, échéance) portant un rattachement annulé, parmi ceux demandés (clés `cleRattachementCpt`). */
-async function couplesAnnulesCpt(db: CptRattachementDb, couples: readonly { encaissementId: string; echeanceId: string }[]): Promise<Set<string>> {
-  if (couples.length === 0) return new Set();
+/** Annulations déjà connues des couples demandés : clé `cleRattachementCpt` → jours d'annulation. */
+async function annulationsDesCouplesCpt(db: CptRattachementDb, couples: readonly { encaissementId: string; echeanceId: string }[]): Promise<Map<string, string[]>> {
+  const resultat = new Map<string, string[]>();
+  if (couples.length === 0) return resultat;
   const annules = await db.cptRattachement.findMany({
     where: { encaissementId: { in: [...new Set(couples.map((c) => c.encaissementId))] }, annulation: { isNot: null } },
-    select: { encaissementId: true, echeanceId: true },
+    select: { encaissementId: true, echeanceId: true, annulation: { select: { date: true } } },
   });
   const demandes = new Set(couples.map((c) => cleRattachementCpt(c)));
-  return new Set(annules.map((a) => cleRattachementCpt(a)).filter((cle) => demandes.has(cle)));
+  for (const a of annules) {
+    const cle = cleRattachementCpt(a);
+    if (demandes.has(cle)) resultat.set(cle, [...(resultat.get(cle) ?? []), jour(a.annulation!.date)]);
+  }
+  return resultat;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -168,8 +173,9 @@ export async function lancerRapprochementCpt(
   // proposition du chèque naît dans ce passage). Un groupe se retire en entier.
   const couvertes = await refusLignesCouvertesCpt(db, resultat.propositions, resultat.propositions);
   const groupesEcartes = new Set(resultat.propositions.filter((x) => x.groupe && couvertes.has(cleRattachementCpt(x))).map((x) => x.groupe));
-  // C-83 : un couple annulé reste pris (garde d'unicité en base) ; le moteur ne le repropose pas, un groupe se retire en entier.
-  const pris = await couplesAnnulesCpt(db, resultat.propositions);
+  // C-86 : le moteur ne repropose pas de lui-même un couple annulé (un niveau « preuve » irait droit à la validation) ; une personne peut
+  // le rattacher de nouveau (identification ou suggestion). Un groupe se retire en entier.
+  const pris = await annulationsDesCouplesCpt(db, resultat.propositions);
   for (const x of resultat.propositions) if (x.groupe && pris.has(cleRattachementCpt(x))) groupesEcartes.add(x.groupe);
   const retenues = resultat.propositions.filter((x) => !couvertes.has(cleRattachementCpt(x)) && !pris.has(cleRattachementCpt(x)) && !(x.groupe && groupesEcartes.has(x.groupe)));
   const retires = new Set(resultat.propositions.map((x) => x.encaissementId));
@@ -571,11 +577,9 @@ export async function identifierManuellementCpt(
     if (!e || e.etat !== "OUVERTE") return { ok: false, message: "Une des échéances choisies n'est plus ouverte." };
     if (part.montant > centimes(e.montantDu) - centimes(e.montantRegle)) return { ok: false, message: "Une part dépasse ce qu'il reste dû sur son échéance." };
   }
-  if ((await couplesAnnulesCpt(db, p.parts.map((x) => ({ encaissementId: p.encaissementId, echeanceId: x.echeanceId })))).size > 0) {
-    return { ok: false, message: MESSAGE_COUPLE_ANNULE_CPT };
-  }
+  // Seuls les rattachements qui comptent encore bloquent le couple : un annulé n'est jamais réactivé, un nouveau repart du début (C-86).
   const existant = await db.cptRattachement.count({
-    where: { encaissementId: p.encaissementId, echeanceId: { in: p.parts.map((x) => x.echeanceId) }, statut: { in: ["PROPOSE", "CONFIRME", "VALIDE"] } },
+    where: { ...RATTACHEMENT_VIVANT_CPT, encaissementId: p.encaissementId, echeanceId: { in: p.parts.map((x) => x.echeanceId) } },
   });
   if (existant > 0) return { ok: false, message: "Un rattachement existe déjà entre cet encaissement et une de ces échéances : rejetez-le d'abord." };
 
@@ -584,9 +588,11 @@ export async function identifierManuellementCpt(
   if (couverte) return { ok: false, message: couverte };
 
   const maintenant = p.maintenant ?? new Date();
+  const dejaAnnules = await annulationsDesCouplesCpt(db, p.parts.map((x) => ({ encaissementId: p.encaissementId, echeanceId: x.echeanceId })));
   const groupe = p.parts.length > 1 ? `M-${randomUUID()}` : null;
   const ids: string[] = [];
   for (const part of p.parts) {
+    const justificationPart = justification + mentionCoupleAnnuleCpt(dejaAnnules.get(cleRattachementCpt({ encaissementId: p.encaissementId, echeanceId: part.echeanceId })) ?? []);
     const cree = await db.cptRattachement.create({
       data: {
         encaissementId: p.encaissementId,
@@ -596,7 +602,7 @@ export async function identifierManuellementCpt(
         niveauPreuve: "A_CONFIRMER",
         statut: "CONFIRME",
         groupe,
-        justification,
+        justification: justificationPart,
         proposeParId: p.userId,
         confirmeParId: p.userId,
         confirmeAt: maintenant,
@@ -606,7 +612,7 @@ export async function identifierManuellementCpt(
       select: { id: true },
     });
     ids.push(cree.id);
-    await ecrireAudit(db, { entite: "CptRattachement", entiteId: cree.id, action: "identification_manuelle", apres: { montant: texteDepuisCentimes(part.montant), recuReference }, motif: justification, userId: p.userId, ip: p.ip });
+    await ecrireAudit(db, { entite: "CptRattachement", entiteId: cree.id, action: "identification_manuelle", apres: { montant: texteDepuisCentimes(part.montant), recuReference }, motif: justificationPart, userId: p.userId, ip: p.ip });
   }
   return { ok: true, ids };
 }
@@ -696,7 +702,7 @@ async function lireEncaissementSansProposition(db: CptRattachementDb, id: string
 /**
  * Toutes les suggestions d'un encaissement, les « même nom » d'abord, et les raisons des échéances écartées par la garde des chèques. La base ne renvoie que les échéances EN COURS dont le reste est égal
  * au montant à la tolérance près (jamais l'historique ni tout le portefeuille) ; une seule par contrat, la plus ancienne qui correspond ;
- * le classement est celui du moteur pur (`aideRattachementCpt`). Un couple déjà rattaché (vivant ou validé) n'est pas reproposé.
+ * le classement est celui du moteur pur (`aideRattachementCpt`). Un couple déjà rattaché (vivant ou validé, non annulé) n'est pas reproposé.
  * C-67 (GC-4f) : une ligne de banque qui peut être le crédit d'un chèque non retrouvé n'est jamais suggérée sur l'échéance que ce chèque
  * couvre ; l'échéance en cours suivante du même contrat peut l'être.
  */
@@ -722,7 +728,8 @@ async function calculerSuggestions(
       AND e."montantDu" - e."montantRegle" BETWEEN ${mini}::numeric AND ${maxi}::numeric
       AND (SELECT count(*) FROM "CptEcheance" a WHERE a."contratId" = e."contratId" AND a."etat" = 'OUVERTE' AND (a."datePrevue", a."rang") < (e."datePrevue", e."rang")) < ${ECHEANCES_EN_COURS_PAR_CONTRAT_CPT}
       AND NOT EXISTS (SELECT 1 FROM "CptRattachement" r
-                      WHERE r."echeanceId" = e."id" AND r."encaissementId" = ${encaissementId} AND r."statut" IN ('PROPOSE', 'CONFIRME', 'VALIDE'))
+                      WHERE r."echeanceId" = e."id" AND r."encaissementId" = ${encaissementId} AND r."statut" IN ('PROPOSE', 'CONFIRME', 'VALIDE')
+                        AND NOT EXISTS (SELECT 1 FROM "CptAnnulationRattachement" an WHERE an."rattachementId" = r."id"))
     ORDER BY e."contratId", e."datePrevue", e."rang"`;
   const couvertes = await refusLignesCouvertesCpt(db, lignes.map((l) => ({ encaissementId, echeanceId: l.echeanceId })));
   // Lignes triées par contrat puis date prévue : la première restante de chaque contrat est la plus ancienne qui correspond.
@@ -773,7 +780,10 @@ export async function choisirSuggestionRattachementCpt(
   if (!choisie) return { ok: false, message: MESSAGE_SUGGESTION_PERIMEE_CPT };
 
   const montant = enc.montant < choisie.reste ? enc.montant : choisie.reste;
-  const justification = justificationSuggestionCpt({ ...choisie, montantEncaissement: enc.montant, payeur: enc.payeur });
+  const couple = { encaissementId: p.encaissementId, echeanceId: p.echeanceId };
+  const justification =
+    justificationSuggestionCpt({ ...choisie, montantEncaissement: enc.montant, payeur: enc.payeur }) +
+    mentionCoupleAnnuleCpt((await annulationsDesCouplesCpt(db, [couple])).get(cleRattachementCpt(couple)) ?? []);
   const cree = await db.cptRattachement.create({
     data: {
       encaissementId: p.encaissementId,

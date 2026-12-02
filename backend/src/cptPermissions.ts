@@ -60,13 +60,15 @@ export type CptPermissionKey = (typeof CPT_PERMISSIONS)[number]["key"];
  * service, il ne saisit rien. Le rôle DG existant (celui qui porte la permission sœur ci-dessous, jamais repéré par son nom)
  * reçoit donc ces quatre permissions, par la migration et par le seed. Les rôles « Compta – Direction » restent disponibles pour
  * un superviseur qui n'est pas le DG.
+ *
+ * `cpt.annuler_rattachement` n'en fait PLUS partie (GC-10, C-84 modifié : le DG ne saisit rien) ; la migration 20261214090000 la
+ * retire d'une base déjà migrée. On peut la lui redonner dans /admin/roles.
  */
 export const CPT_PERMISSION_SOEUR_DG = "systeme.reinitialiser";
 export const CPT_PERMISSIONS_DG: readonly string[] = [
   "cpt.consulter",
   "cpt.consulter_remuneration",
   "cpt.trancher_litige",
-  "cpt.annuler_rattachement",
   CPT_PERMISSION_MISE_EN_SERVICE.key,
 ];
 

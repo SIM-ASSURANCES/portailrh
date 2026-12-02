@@ -19,7 +19,7 @@ import { chargerControleMensuelReleves } from "../backend/src/cptControleReleves
 import { confirmerRattachementsCpt, identifierManuellementCpt, lancerRapprochementCpt, rejeterRattachementsCpt, validerRattachementsCpt } from "../backend/src/cptRattachement";
 import { formatReleveProposeCpt, lireReleveCpt, type TypeReleveCpt } from "../backend/src/cptReleve";
 import { annulerRattachementCpt, listerRattachementsValidesCpt, listerTaxeARegulariserCpt } from "../backend/src/cptAnnulationRattachementDb";
-import { MESSAGE_ANNULATION_CONFIRMEUR_CPT, MESSAGE_ANNULATION_VALIDEUR_CPT, MESSAGE_COUPLE_ANNULE_CPT, MESSAGE_DEJA_ANNULE_CPT } from "../backend/src/cptAnnulationRattachement";
+import { MESSAGE_ANNULATION_CONFIRMEUR_CPT, MESSAGE_ANNULATION_VALIDEUR_CPT, MESSAGE_DEJA_ANNULE_CPT } from "../backend/src/cptAnnulationRattachement";
 import { chargerReleveRemunerationCpt } from "../backend/src/cptReleveRemunerationDb";
 import { chargerRemunerationPartenaireCpt } from "../backend/src/cptRemunerationDb";
 import { enregistrerReglementPartenaireCpt } from "../backend/src/cptReglementPartenaireDb";
@@ -328,7 +328,10 @@ async function main() {
   await prisma.$transaction((tx) => lancerRapprochementCpt(tx, { userId: comptable.id }), { timeout: 60_000 });
   verifier("le moteur ne repropose pas le couple annulé", (await prisma.cptRattachement.count({ where: { encaissementId: c1.encaissementId, echeanceId: echeance.id } })) === 2);
   const meme = await identifier();
-  verifier("identification du même couple : refusée avec la raison", !meme.ok && meme.message === MESSAGE_COUPLE_ANNULE_CPT, meme.ok ? "acceptée" : meme.message);
+  const nouvelle = meme.ok ? await prisma.cptRattachement.findUniqueOrThrow({ where: { id: meme.ids[0] } }) : null;
+  verifier("identification du même couple de nouveau possible (C-86 modifié), avec la mention de l'annulation", nouvelle?.statut === "CONFIRME" && nouvelle.justification.includes("a été annulé le 02/05/2026"), meme.ok ? (nouvelle?.justification ?? "") : meme.message);
+  // Rejetée ici pour que la suite du scénario (impayé) porte sur l'état d'avant ; le circuit complet est rejoué par compta-gc5c.
+  if (meme.ok) await prisma.$transaction((tx) => rejeterRattachementsCpt(tx, meme.ids, { userId: rfcrh.id, motif: "Chèque impayé : rattachement non repris" }));
 
   const impayeApres = await impayer(chq1.id, "2026-04-20");
   const l1b = await enc(c1.encaissementId);

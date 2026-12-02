@@ -5,7 +5,7 @@ import { AvertissementTaxe, OngletsTaxe } from "@/components/compta/Avertissemen
 import { formaterDateCpt, formaterDateHeureCpt, formaterMontantCpt } from "@/components/compta/libellesProduction";
 import { Badge, Button, Input, PageHeader, StatCard } from "@/components/ui";
 import { getSession, hasPermission } from "@/lib/auth";
-import { chargerCalculMoisCpt, chargerParametresCpt, dateLimiteTcaCpt, listerTauxManquantsCpt, listerTaxeARegulariserCpt, prisma } from "backend";
+import { chargerCalculMoisCpt, chargerParametresCpt, dateLimiteTcaCpt, listerTauxManquantsCpt, listerTaxeARegulariserCpt, prisma, taxeARegulariserDuMoisCpt } from "backend";
 
 import { AvanceForm, DeclarerMoisBouton, PaiementForm, RattraperBouton } from "./TaxeActions";
 
@@ -45,6 +45,7 @@ export default async function TaxePage({ searchParams }: { searchParams: Promise
     listerTaxeARegulariserCpt(prisma),
   ]);
   const totalARegulariser = aRegulariser.reduce((s, l) => s + l.montant, BigInt(0));
+  const duMois = taxeARegulariserDuMoisCpt(aRegulariser, mois);
   const c = etat.calcul;
   const dateLimite = dateLimiteTcaCpt(mois, parametres["tca.jour_limite_paiement"]);
   const declaration = etat.declaration ? await prisma.cptDeclarationTca.findUnique({ where: { id: etat.declaration.id } }) : null;
@@ -82,6 +83,20 @@ export default async function TaxePage({ searchParams }: { searchParams: Promise
 
       <section className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-elevated" data-declaration>
         <h2 className="text-base font-bold text-foreground">Déclaration du mois</h2>
+        {duMois.lignes.length > 0 && (
+          <div role="alert" className="space-y-1 rounded-lg border border-danger/40 bg-danger-bg px-4 py-3 text-sm text-foreground" data-avertissement-taxe-a-regulariser>
+            <p className="font-bold text-danger">
+              Attention : {montant(duMois.montant)} FCFA de taxe à régulariser {declaration ? "dans cette déclaration" : "entrent dans ce mois"} ({duMois.lignes.length} ligne{duMois.lignes.length > 1 ? "s" : ""}).
+            </p>
+            <p>
+              Ces lignes viennent de rattachements annulés depuis. Si le même argent est rattaché ailleurs, la taxe peut être payée deux fois. La déclaration reste possible
+              (échéance légale) ; la clôture du mois les signalera. {" "}
+              <a href="#taxe-a-regulariser" className="font-semibold text-primary underline" data-lien-lignes-a-regulariser>
+                Voir les lignes
+              </a>
+            </p>
+          </div>
+        )}
         {declaration ? (
           <div className="space-y-3 text-sm" data-declaration-existante>
             <p>
@@ -111,7 +126,7 @@ export default async function TaxePage({ searchParams }: { searchParams: Promise
       </section>
 
       {aRegulariser.length > 0 && (
-        <section className="space-y-3 rounded-xl border border-warning/40 bg-warning-bg p-4" data-taxe-a-regulariser>
+        <section id="taxe-a-regulariser" className="scroll-mt-24 space-y-3 rounded-xl border border-warning/40 bg-warning-bg p-4" data-taxe-a-regulariser>
           <h2 className="text-base font-bold text-warning">
             Taxe à régulariser : {montant(totalARegulariser)} FCFA ({aRegulariser.length} ligne{aRegulariser.length > 1 ? "s" : ""})
           </h2>

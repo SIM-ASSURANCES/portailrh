@@ -13,9 +13,15 @@ export const MESSAGE_DEJA_ANNULE_CPT = "Ce rattachement est déjà annulé.";
 export const MESSAGE_ANNULATION_NON_VALIDE_CPT = "Seul un rattachement validé s'annule : une proposition se rejette.";
 export const MESSAGE_ANNULATION_VALIDEUR_CPT = "Vous avez validé ce rattachement : une autre personne doit l'annuler.";
 export const MESSAGE_ANNULATION_CONFIRMEUR_CPT = "Vous avez confirmé ce rattachement : une autre personne doit l'annuler.";
-/** Le couple (encaissement, échéance) reste pris par le rattachement annulé : la garde d'unicité en base n'est pas levée (C-83). */
-export const MESSAGE_COUPLE_ANNULE_CPT =
-  "Un rattachement annulé existe déjà entre cet encaissement et cette échéance : ce couple ne peut pas être rattaché de nouveau.";
+/**
+ * Un couple annulé peut être rattaché de nouveau (C-86 modifié), par une personne : la mention suit la justification, pour que celui qui
+ * confirme et celui qui valide sachent qu'une annulation a déjà eu lieu. `dates` : jours AAAA-MM-JJ des annulations du couple.
+ */
+export function mentionCoupleAnnuleCpt(dates: readonly string[]): string {
+  const dernier = [...dates].sort().at(-1);
+  if (!dernier) return "";
+  return ` — Nouveau rattachement d'un couple dont un rattachement validé a été annulé le ${dernier.split("-").reverse().join("/")}.`;
+}
 
 export function lireMotifAnnulationRattachementCpt(texte: unknown): { ok: true; motif: string } | { ok: false; message: string } {
   const motif = typeof texte === "string" ? texte.replace(/\s+/g, " ").trim() : "";
@@ -68,4 +74,17 @@ export function etatEcheanceRecalculeeCpt(etat: "OUVERTE" | "SOLDEE" | "ANNULEE"
  */
 export function resumeTaxeRattachementCpt(lignes: readonly { montant: bigint; declarationId: string | null }[]): { montant: bigint; lignes: number; declarees: number } {
   return { montant: lignes.reduce((s, l) => s + l.montant, BigInt(0)), lignes: lignes.length, declarees: lignes.filter((l) => l.declarationId !== null).length };
+}
+
+/**
+ * La taxe « à régulariser » qui touche la déclaration d'un mois (AAAA-MM-01) : les lignes du mois lui-même, déclarées ou non, et les
+ * lignes plus anciennes pas encore déclarées (la déclaration du mois les emporterait). Avertissement seulement : rien n'est calculé,
+ * déduit ni modifié.
+ */
+export function taxeARegulariserDuMoisCpt<T extends { mois: string; montant: bigint; declaration: string | null }>(
+  lignes: readonly T[],
+  mois: string,
+): { lignes: T[]; montant: bigint } {
+  const concernees = lignes.filter((l) => l.mois === mois || (l.mois < mois && l.declaration === null));
+  return { lignes: concernees, montant: concernees.reduce((s, l) => s + l.montant, BigInt(0)) };
 }

@@ -129,7 +129,7 @@ Direction générale.
 - Accès à la console d'administration (« Administrateur », fixé à la création) : **non**
 - Peut être bénéficiaire d'une délégation : **non**
 - Peut recevoir un feedback (FeedbackApp) : **oui**
-- Nombre de permissions à cocher : **21**
+- Nombre de permissions à cocher : **20**
 
 **Trésorerie** (7)
 
@@ -152,12 +152,11 @@ Direction générale.
 - [ ] `conges.soumettre` — Demander un congé et consulter les siens.
 - [ ] `conges.consulter_tous` — Consulter les congés de tous les employés et les exporter.
 
-**Gestion Compta** (4)
+**Gestion Compta** (3)
 
 - [ ] `cpt.consulter` — Gestion Compta : consulter les référentiels (sauf les conventions), contrats, encaissements et rattachements, et exporter.
 - [ ] `cpt.consulter_remuneration` — Gestion Compta : voir la rémunération des partenaires (rubrique « Partenaires », relevés et leurs exports, onglet Conventions). Aucune permission d'écriture ne l'implique.
 - [ ] `cpt.trancher_litige` — Gestion Compta : trancher un litige, rôle de supervision de la direction (écran pas encore livré).
-- [ ] `cpt.annuler_rattachement` — Gestion Compta : annuler un rattachement validé (motif écrit), jamais celui qu'on a validé ou confirmé.
 
 **Feedback** (2)
 
@@ -390,7 +389,7 @@ Un responsable de service est désigné dans **Admin > Services** (champ respons
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Collaborateur | 2 | 2 | 1 | 0 | 0 | 0 | 0 | 5 |
 | Finance | 22 | 0 | 1 | 0 | 0 | 0 | 0 | 23 |
-| DG | 7 | 3 | 2 | 0 | 4 | 2 | 3 | 21 |
+| DG | 7 | 3 | 2 | 0 | 3 | 2 | 3 | 20 |
 | Admin | 0 | 1 | 0 | 0 | 0 | 1 | 0 | 2 |
 | RH | 0 | 8 | 4 | 0 | 0 | 2 | 0 | 14 |
 | Assistant Finance | 5 | 0 | 1 | 0 | 0 | 0 | 0 | 6 |
@@ -491,7 +490,7 @@ Vérifié le 2026-10-22 sur deux bases jetables : (1) toutes les migrations seul
 | `cpt.identifier_encaissement` | Gestion Compta | Gestion Compta : identifier un encaissement (produit, client, partenaire, contrat) | Gestion Compta : lancer le rapprochement et identifier à la main un encaissement sans proposition (avec `cpt.confirmer_rattachement`). | Compta – Commercial, Compta – RFCRH |
 | `cpt.confirmer_rattachement` | Gestion Compta | Gestion Compta : confirmer un rattachement avec le reçu (étape 1) | Gestion Compta : confirmer un rattachement proposé avec la référence du reçu (étape 1). Ne valide jamais. | Compta – Commercial |
 | `cpt.valider_rattachement` | Gestion Compta | Gestion Compta : valider ou rejeter un rattachement (étape 2) | Gestion Compta : valider ou rejeter un rattachement (étape 2), seule action qui rend une prime payée. Jamais le compte qui a confirmé. | Compta – RFCRH |
-| `cpt.annuler_rattachement` | Gestion Compta | Gestion Compta : annuler un rattachement validé | Gestion Compta : annuler un rattachement validé (motif écrit), jamais celui qu'on a validé ou confirmé. | DG, Compta – Direction |
+| `cpt.annuler_rattachement` | Gestion Compta | Gestion Compta : annuler un rattachement validé | Gestion Compta : annuler un rattachement validé (motif écrit), jamais celui qu'on a validé ou confirmé. | Compta – Direction |
 | `cpt.classer_pas_une_prime` | Gestion Compta | Gestion Compta : classer un encaissement « pas une prime » (motif écrit) | Gestion Compta : classer tout ou partie d'un encaissement « pas une prime » avec un motif écrit. | Compta – RFCRH |
 | `cpt.declarer_tca` | Gestion Compta | Gestion Compta : déclarer la taxe du mois | Gestion Compta : déclarer la taxe sur les contrats d'assurance du mois. | Compta – RFCRH |
 | `cpt.payer_tca` | Gestion Compta | Gestion Compta : enregistrer le paiement de la taxe et sa quittance | Gestion Compta : enregistrer le paiement de la taxe et sa quittance. | Compta – RFCRH |
