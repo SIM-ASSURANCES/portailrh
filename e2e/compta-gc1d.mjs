@@ -55,7 +55,7 @@ const RUBRIQUES = {
     "Paramètres",
   ],
   comptable: ["Référentiels", "Production", "Encaissements", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Comptabilité (Odoo)"],
-  direction: ["Référentiels", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Partenaires", "Litiges"],
+  direction: ["Référentiels", "Rattachements", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Partenaires", "Litiges"],
 };
 const AUTORISES = [
   ["Compta – Production", "compta-production@simassurances.test", RUBRIQUES.production],
@@ -63,7 +63,7 @@ const AUTORISES = [
   ["Compta – RFCRH", "compta-rfcrh@simassurances.test", RUBRIQUES.rfcrh],
   ["Compta – Comptable", "compta-comptable@simassurances.test", RUBRIQUES.comptable],
   ["Compta – Direction", "compta-direction@simassurances.test", RUBRIQUES.direction],
-  ["DG (superviseur)", "dg@simassurances.test", ["Référentiels", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Partenaires", "Litiges"]],
+  ["DG (superviseur)", "dg@simassurances.test", ["Référentiels", "Rattachements", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Partenaires", "Litiges"]],
 ];
 const encaissements = (await db.query(`SELECT email FROM "User" WHERE email LIKE 'enc-%' ORDER BY email LIMIT 1`)).rows[0]?.email;
 const REFUSES = [

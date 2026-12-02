@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 
 import { formaterDateCpt, formaterMontantCpt } from "@/components/compta/libellesProduction";
-import { montantCentimesCpt } from "@/components/compta/libellesRemuneration";
-import { PageHeader, StatCard } from "@/components/ui";
+import { dateIsoAfficheeCpt, montantCentimesCpt } from "@/components/compta/libellesRemuneration";
+import { Button, Input, PageHeader, StatCard } from "@/components/ui";
 import { getSession, hasPermission } from "@/lib/auth";
 import { peutVoirRemunerationCpt } from "@/lib/compta/droitsRemuneration";
 import {
@@ -11,14 +11,20 @@ import {
   controlePayeurTropVerseCpt,
   LIBELLE_METHODE_RATTACHEMENT_CPT,
   LIBELLE_NIVEAU_PREUVE_CPT,
+  listerRattachementsValidesCpt,
+  PERMISSION_ANNULATION_RATTACHEMENT_CPT,
+  raisonBlocageAnnulationRattachementCpt,
+  RATTACHEMENTS_VALIDES_AFFICHES_CPT,
   prisma,
   refusLignesCouvertesCpt,
   refusValidationChequesCpt,
   type Prisma,
+  type RattachementValideCpt,
 } from "backend";
 
 import { EncaissementsSansProposition } from "./EncaissementsSansProposition";
 import { LancerRapprochementBouton } from "./LancerRapprochementBouton";
+import { RattachementsValides, type RattachementValideLigne } from "./RattachementsValides";
 import { TableRattachements, type LigneRattachementCpt } from "./TableRattachements";
 
 const LIGNES_MAX = 100;
@@ -38,7 +44,7 @@ const SANS_PROPOSITION: Prisma.CptEncaissementWhereInput = {
  * valide ou rejette (étape 2). Seul un rattachement VALIDÉ rend la prime payée. Lecture : `cpt.consulter` (layout, revérifiée ici) ;
  * chaque action est reverifiée côté serveur par sa propre permission, les boutons masqués ne sont qu'un confort.
  */
-export default async function RattachementsPage() {
+export default async function RattachementsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await getSession();
   if (!session || !hasPermission(session, "cpt.consulter")) redirect("/?error=acces_refuse_compta");
 
@@ -47,6 +53,9 @@ export default async function RattachementsPage() {
   const peutIdentifier = hasPermission(session, "cpt.identifier_encaissement") && peutConfirmer;
   const peutClasser = hasPermission(session, "cpt.classer_pas_une_prime");
   const peutLancer = hasPermission(session, "cpt.identifier_encaissement") || peutValider || hasPermission(session, "cpt.importer_releves");
+  const peutAnnuler = hasPermission(session, PERMISSION_ANNULATION_RATTACHEMENT_CPT);
+  const recherche = await searchParams;
+  const q = typeof recherche.q === "string" ? recherche.q.slice(0, 60) : "";
 
   const inclusion = {
     encaissement: { select: { reference: true, dateValeur: true, payeur: true } },
@@ -70,6 +79,26 @@ export default async function RattachementsPage() {
 
   // Les créances trop-versé sont une information de rémunération (C-36) : proposées seulement à qui la voit.
   const creances = peutClasser && peutVoirRemunerationCpt(session) ? await chargerTropVersesCpt(prisma, { seulementOuvertes: true }) : [];
+
+  // C-83 : rattachements validés (annulables) et annulés, les plus récents ; recherche par police ou référence.
+  const [valides, annules] = await Promise.all([listerRattachementsValidesCpt(prisma, { annules: false, q }), listerRattachementsValidesCpt(prisma, { annules: true, q })]);
+  const enCarte = (r: RattachementValideCpt): RattachementValideLigne => ({
+    id: r.id,
+    encaissement: r.encaissement,
+    dateValeur: dateIsoAfficheeCpt(r.dateValeur),
+    payeur: r.payeur ?? "payeur non indiqué",
+    police: r.police,
+    client: r.client,
+    rang: r.rang,
+    montant: `${montantCentimesCpt(r.montant)} FCFA`,
+    valide: `le ${dateIsoAfficheeCpt(r.valideLe)}${r.validePar ? ` par ${r.validePar}` : ""}`,
+    confirmePar: r.confirmePar,
+    cheque: r.cheque,
+    annulation: r.annulation ? `Annulé le ${dateIsoAfficheeCpt(r.annulation.date)} par ${r.annulation.auteur}` : null,
+    motifAnnulation: r.annulation?.motif ?? null,
+    taxe: r.taxe.lignes > 0 ? `${montantCentimesCpt(r.taxe.montant)} FCFA (${r.taxe.declarees > 0 ? "déjà déclarée" : "pas encore déclarée"})` : null,
+    blocage: raisonBlocageAnnulationRattachementCpt({ statut: "VALIDE", annule: r.annulation !== null, valideParId: r.valideParId, confirmeParId: r.confirmeParId }, session.user.id),
+  });
 
   // GC-4f : mêmes gardes que les actions serveur, pour griser le bouton avec la raison.
   const [chequesNonRetrouves, lignesCouvertes] = await Promise.all([
@@ -122,6 +151,29 @@ export default async function RattachementsPage() {
         <p className="text-sm text-muted-foreground">Preuves directes et propositions confirmées. Le compte qui a confirmé ne peut pas valider.</p>
         <TableRattachements mode="valider" rows={aValider.map(enLigne)} peutAgir={peutValider} />
         {nbAValider > LIGNES_MAX && <p className="text-xs text-muted-foreground">Les {LIGNES_MAX} plus anciens sont affichés.</p>}
+      </section>
+
+      <section className="space-y-3" data-rattachements-valides>
+        <h2 className="text-base font-bold text-foreground">Rattachements validés</h2>
+        <p className="text-sm text-muted-foreground">
+          Une validation erronée s&apos;annule sans rien effacer (motif écrit) : l&apos;échéance redevient due. Jamais par la personne qui a validé ou confirmé.
+        </p>
+        <form method="get" className="flex flex-wrap items-end gap-2">
+          <div className="min-w-0 flex-1">
+            <Input name="q" label="Police ou référence d'encaissement" defaultValue={q} maxLength={60} />
+          </div>
+          <Button type="submit" variant="secondary">
+            Chercher
+          </Button>
+        </form>
+        <RattachementsValides rows={valides.lignes.map(enCarte)} peutAnnuler={peutAnnuler} vide="Aucun rattachement validé." />
+        {valides.total > RATTACHEMENTS_VALIDES_AFFICHES_CPT && <p className="text-xs text-muted-foreground">Les {RATTACHEMENTS_VALIDES_AFFICHES_CPT} plus récents sur {valides.total} : précisez la recherche.</p>}
+        {annules.total > 0 && (
+          <div className="space-y-2" data-rattachements-annules>
+            <h3 className="text-sm font-bold text-foreground">Annulés ({annules.total})</h3>
+            <RattachementsValides rows={annules.lignes.map(enCarte)} peutAnnuler={false} vide="" />
+          </div>
+        )}
       </section>
 
       <section className="space-y-3" data-rattachements-sans-proposition>

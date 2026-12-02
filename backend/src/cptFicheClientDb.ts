@@ -69,6 +69,8 @@ export interface FicheClientCpt {
   paiements: PaiementFicheCpt[];
   /** Rattachements proposés ou confirmés, pas encore validés par le RFCRH : jamais comptés comme payés. */
   paiementsEnAttente: PaiementFicheCpt[];
+  /** Rattachements annulés (C-83), montrés à part avec leur motif : ils ne comptent nulle part. */
+  paiementsAnnules: (PaiementFicheCpt & { annuleLe: Date; motifAnnulation: string })[];
   /** Part « pas une prime » des encaissements dont une partie est rattachée à ce client (RG-03 : motif écrit). */
   sommesPasUnePrime: SommePasUnePrimeCpt[];
   totaux: { primeEmise: string; encaisseProuve: string; resteDu: string; resteEnRetard: string; declarePayeNonProuve: string; nbEcheancesEnRetard: number; tranche: SyntheseContratCreanceCpt["tranche"]; joursAnciennete: number | null; depuisLe: string | null };
@@ -147,10 +149,12 @@ export async function chargerFicheClientCpt(db: FicheClientDbCpt, clientId: stri
   const rattachements = echeanceIds.length
     ? await db.cptRattachement.findMany({
         where: { echeanceId: { in: echeanceIds }, statut: { in: ["VALIDE", "PROPOSE", "CONFIRME"] } },
+        // Les rattachements annulés (C-83) sont lus pour être montrés à part : ils ne comptent nulle part.
         orderBy: [{ encaissement: { dateValeur: "desc" } }, { creeAt: "desc" }],
         include: {
           encaissement: { select: { reference: true, referenceReleve: true, dateValeur: true, montantPasUnePrime: true, motifPasUnePrime: true, compte: { select: { libelle: true, type: true } } } },
           echeance: { select: { rang: true, contrat: { select: { numPolice: true } } } },
+          annulation: { select: { date: true, motif: true } },
         },
       })
     : [];
@@ -166,7 +170,8 @@ export async function chargerFicheClientCpt(db: FicheClientDbCpt, clientId: stri
     rangEcheance: r.echeance.rang,
     statut: r.statut,
   });
-  const paiements = rattachements.filter((r) => r.statut === "VALIDE").map(versPaiement);
+  const paiements = rattachements.filter((r) => r.statut === "VALIDE" && !r.annulation).map(versPaiement);
+  const paiementsAnnules = rattachements.filter((r) => r.annulation).map((r) => ({ ...versPaiement(r), annuleLe: r.annulation!.date, motifAnnulation: r.annulation!.motif }));
   const paiementsEnAttente = rattachements.filter((r) => r.statut !== "VALIDE").map(versPaiement);
 
   // « Pas une prime » : une ligne par encaissement (jamais par rattachement), pour ceux dont une part est rattachée à ce client.
@@ -207,6 +212,7 @@ export async function chargerFicheClientCpt(db: FicheClientDbCpt, clientId: stri
     contrats,
     paiements,
     paiementsEnAttente,
+    paiementsAnnules,
     sommesPasUnePrime,
     totaux: {
       primeEmise: texteDepuisCentimes(primeEmise),

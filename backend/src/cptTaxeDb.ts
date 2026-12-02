@@ -27,6 +27,7 @@ import {
   tauxApplicableCpt,
   type AvanceTaxeCpt,
 } from "./cptTaxe";
+import { RATTACHEMENT_VALIDE_CPT } from "./cptRattachementActif";
 
 // Aucun import d'`enc*` ou de `treso*` (règle d'indépendance du module).
 
@@ -92,7 +93,7 @@ export async function appliquerTaxeRattachementsCpt(db: CptTaxeDb, rattachementI
   const [dernierMois, referentiel] = await Promise.all([dernierMoisDeclareCpt(db), chargerTauxTcaCpt(db)]);
 
   const rattachements = await db.cptRattachement.findMany({
-    where: { id: { in: [...new Set(rattachementIds)] }, statut: "VALIDE" },
+    where: { ...RATTACHEMENT_VALIDE_CPT, id: { in: [...new Set(rattachementIds)] } },
     orderBy: [{ valideAt: "asc" }, { id: "asc" }],
     select: {
       id: true,
@@ -203,7 +204,7 @@ export async function appliquerTaxeRattachementsCpt(db: CptTaxeDb, rattachementI
 /** Rattachements VALIDÉS sans ligne de taxe (taux manquant à leur validation) : à rejouer une fois le taux saisi. */
 export async function rattraperTaxesManquantesCpt(db: CptTaxeDb, p: ParametresTaxeCpt, limite = 500): Promise<BilanTaxeRattachementCpt> {
   const ids = await db.cptRattachement.findMany({
-    where: { statut: "VALIDE", lignesTaxe: { none: { origine: "RATTACHEMENT" } } },
+    where: { ...RATTACHEMENT_VALIDE_CPT, lignesTaxe: { none: { origine: "RATTACHEMENT" } } },
     orderBy: [{ valideAt: "asc" }, { id: "asc" }],
     take: limite,
     select: { id: true },
@@ -233,7 +234,11 @@ export async function taxerEncaissementCpt(
   if (await db.cptLigneTaxe.findFirst({ where: { encaissementId: enc.id, origine: "AVANCE" }, select: { id: true } })) {
     return { ok: false, message: "La taxe de cet encaissement a déjà été calculée." };
   }
-  const valide = await db.cptRattachement.aggregate({ where: { encaissementId: enc.id, statut: "VALIDE" }, _sum: { montant: true } });
+  // C-83 : la taxe d'un rattachement annulé reste « à régulariser » sur cet argent : on ne la calcule pas une seconde fois par une avance.
+  if (await db.cptLigneTaxe.findFirst({ where: { encaissementId: enc.id, rattachement: { annulation: { isNot: null } } }, select: { id: true } })) {
+    return { ok: false, message: "La taxe d'un rattachement annulé de cet encaissement reste à régulariser : aucune avance n'est calculée." };
+  }
+  const valide = await db.cptRattachement.aggregate({ where: { ...RATTACHEMENT_VALIDE_CPT, encaissementId: enc.id }, _sum: { montant: true } });
   const base = baseAvanceCpt(centimes(enc.montant), centimes(enc.montantPasUnePrime)) - centimes(valide._sum.montant);
 
   let branche: BrancheCpt;
@@ -300,7 +305,7 @@ const dateMois = (mois: string) => new Date(`${mois}T00:00:00.000Z`);
 /** Rattachements VALIDÉS dont la taxe manque faute de taux (aucune ligne RATTACHEMENT), valorisés au plus tard le mois indiqué. */
 export function rattachementsSansTauxWhere(moisMax?: string): Prisma.CptRattachementWhereInput {
   return {
-    statut: "VALIDE",
+    ...RATTACHEMENT_VALIDE_CPT,
     lignesTaxe: { none: { origine: "RATTACHEMENT" } },
     ...(moisMax ? { encaissement: { dateValeur: { lt: dateMois(moisSuivantCpt(moisMax)) } } } : {}),
   };

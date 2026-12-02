@@ -4,7 +4,7 @@ import { AvertissementTaxe, OngletsTaxe } from "@/components/compta/Avertissemen
 import { formaterDateCpt, formaterDateHeureCpt, formaterMontantCpt } from "@/components/compta/libellesProduction";
 import { Badge, Button, Input, PageHeader, StatCard } from "@/components/ui";
 import { getSession, hasPermission } from "@/lib/auth";
-import { chargerCalculMoisCpt, chargerParametresCpt, dateLimiteTcaCpt, listerTauxManquantsCpt, prisma } from "backend";
+import { chargerCalculMoisCpt, chargerParametresCpt, dateLimiteTcaCpt, listerTauxManquantsCpt, listerTaxeARegulariserCpt, prisma } from "backend";
 
 import { AvanceForm, DeclarerMoisBouton, PaiementForm, RattraperBouton } from "./TaxeActions";
 
@@ -36,12 +36,14 @@ export default async function TaxePage({ searchParams }: { searchParams: Promise
   const maintenant = new Date();
   const mois = moisDemande((await searchParams).mois, maintenant);
   const aujourdhui = maintenant.toISOString().slice(0, 10);
-  const [etat, parametres, manquants, declarations] = await Promise.all([
+  const [etat, parametres, manquants, declarations, aRegulariser] = await Promise.all([
     chargerCalculMoisCpt(prisma, mois, maintenant),
     chargerParametresCpt(prisma),
     listerTauxManquantsCpt(prisma, 50),
     prisma.cptDeclarationTca.findMany({ orderBy: { mois: "desc" }, take: 12 }),
+    listerTaxeARegulariserCpt(prisma),
   ]);
+  const totalARegulariser = aRegulariser.reduce((s, l) => s + l.montant, BigInt(0));
   const c = etat.calcul;
   const dateLimite = dateLimiteTcaCpt(mois, parametres["tca.jour_limite_paiement"]);
   const declaration = etat.declaration ? await prisma.cptDeclarationTca.findUnique({ where: { id: etat.declaration.id } }) : null;
@@ -106,6 +108,30 @@ export default async function TaxePage({ searchParams }: { searchParams: Promise
           </p>
         )}
       </section>
+
+      {aRegulariser.length > 0 && (
+        <section className="space-y-3 rounded-xl border border-warning/40 bg-warning-bg p-4" data-taxe-a-regulariser>
+          <h2 className="text-base font-bold text-warning">
+            Taxe à régulariser : {montant(totalARegulariser)} FCFA ({aRegulariser.length} ligne{aRegulariser.length > 1 ? "s" : ""})
+          </h2>
+          <p className="text-sm text-foreground">
+            Lignes nées de rattachements annulés depuis. Aucune n&apos;est modifiée ni supprimée : celles qui ne sont pas encore déclarées restent comptées dans leur mois. Un
+            nouveau rattachement du même argent porte sa propre taxe. La correction attend une décision.
+          </p>
+          <ul className="divide-y divide-border text-sm">
+            {aRegulariser.map((l) => (
+              <li key={l.id} className="break-words py-2" data-ligne-a-regulariser={l.police}>
+                <span className="tabular-nums">
+                  Mois {l.mois.slice(0, 7)} · {l.police} · {l.encaissement} · <strong>{montant(l.montant)} FCFA</strong> · {l.declaration ? `déclarée (${l.declaration})` : "pas encore déclarée"}
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  Annulé le {l.annuleLe.split("-").reverse().join("/")} — {l.motif}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="space-y-3" data-taux-manquants>
         <div className="flex flex-wrap items-center justify-between gap-2">

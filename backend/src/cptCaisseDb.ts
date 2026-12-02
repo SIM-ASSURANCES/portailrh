@@ -38,6 +38,7 @@ import {
 } from "./cptCaisse";
 import { enCentimesEcheancier, texteDepuisCentimes } from "./cptEcheancier";
 import { cleSequenceAnnuelle, prochainNumero } from "./cptSequence";
+import { RATTACHEMENT_VIVANT_CPT } from "./cptRattachementActif";
 
 export type CptCaisseTx = Prisma.TransactionClient;
 
@@ -310,7 +311,7 @@ export async function enregistrerRemiseCpt(
       montantPasUnePrime: 0,
       resteARattacher: totalTexte,
       dateValeur: bornes,
-      rattachements: { none: { statut: { in: ["PROPOSE", "CONFIRME", "VALIDE"] } } },
+      rattachements: { none: RATTACHEMENT_VIVANT_CPT },
       lignesTaxe: { none: {} },
     },
     select: { id: true, compteId: true, dateValeur: true, montant: true },
@@ -350,7 +351,7 @@ const SELECTION_LIGNE_BANQUE = {
   montant: true,
   resteARattacher: true,
   montantPasUnePrime: true,
-  _count: { select: { rattachements: { where: { statut: { in: ["PROPOSE", "CONFIRME", "VALIDE"] } } }, lignesTaxe: { where: { origine: "AVANCE" } } } },
+  _count: { select: { rattachements: { where: RATTACHEMENT_VIVANT_CPT }, lignesTaxe: { where: { origine: "AVANCE" } } } },
 } satisfies Prisma.CptEncaissementSelect;
 
 type LigneBanqueLue = Prisma.CptEncaissementGetPayload<{ select: typeof SELECTION_LIGNE_BANQUE }>;
@@ -418,7 +419,7 @@ const SELECTION_CHEQUE = {
       montantPasUnePrime: true,
       motifPasUnePrime: true,
       resteARattacher: true,
-      rattachements: { where: { statut: { in: ["PROPOSE", "CONFIRME", "VALIDE"] } }, select: { statut: true } },
+      rattachements: { where: RATTACHEMENT_VIVANT_CPT, select: { statut: true } },
       lignesTaxe: { where: { origine: "AVANCE" }, select: { id: true } },
     },
   },
@@ -565,7 +566,7 @@ export async function refusLignesCouvertesCpt(
   const echeanceIds = [...new Set([...memeDu.values()].flatMap((s) => [...s]))];
 
   const vivants = await db.cptRattachement.findMany({
-    where: { echeanceId: { in: echeanceIds }, statut: { in: ["PROPOSE", "CONFIRME", "VALIDE"] }, encaissement: { cheque: { isNot: null } } },
+    where: { ...RATTACHEMENT_VIVANT_CPT, echeanceId: { in: echeanceIds }, encaissement: { cheque: { isNot: null } } },
     select: { echeanceId: true, encaissement: { select: SELECTION_CHEQUE_DE_L_ENCAISSEMENT } },
   });
   const couvertures: { echeanceId: string; encaissement: (typeof vivants)[number]["encaissement"] }[] = [...vivants];

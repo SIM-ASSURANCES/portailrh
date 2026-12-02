@@ -14,6 +14,7 @@ import { revalidatePath } from "next/cache";
 
 import { dateIsoAfficheeCpt, montantCentimesCpt } from "@/components/compta/libellesRemuneration";
 import {
+  annulerRattachementCpt,
   chargerSuggestionsRattachementCpt,
   choisirSuggestionRattachementCpt,
   classerPasUnePrimeCpt,
@@ -24,6 +25,7 @@ import {
   identifierManuellementCpt,
   lancerRapprochementCpt,
   MESSAGE_DEJA_MODIFIE_CPT,
+  PERMISSION_ANNULATION_RATTACHEMENT_CPT,
   prisma,
   rejeterRattachementsCpt,
   validerRattachementsCpt,
@@ -264,4 +266,27 @@ export async function classerPasUnePrimeCptAction(encaissementId: string, montan
   if (!r.ok) return { status: "error", message: r.message };
   rafraichir();
   return { status: "success", message: tropVerseId ? "Montant classé « pas une prime » et enregistré comme remboursement du trop-versé." : "Montant classé « pas une prime »." };
+}
+
+/**
+ * Annule un rattachement validé (C-83), motif obligatoire : `cpt.annuler_rattachement` (et la consultation). Le validateur et le
+ * confirmateur sont écartés par la couche base et par la base.
+ */
+export async function annulerRattachementCptAction(rattachementId: string, motif: string, pieceOdoo?: string): Promise<ResultatRattachementCpt> {
+  const session = await getSession();
+  if (!session || !hasPermission(session, "cpt.consulter") || !hasPermission(session, PERMISSION_ANNULATION_RATTACHEMENT_CPT)) return NON_AUTORISE;
+  if (typeof rattachementId !== "string" || typeof motif !== "string" || (pieceOdoo !== undefined && typeof pieceOdoo !== "string")) return { status: "error", message: "Demande invalide." };
+  const ip = getTrustedClientIp(await headers());
+  let r: Awaited<ReturnType<typeof annulerRattachementCpt>>;
+  try {
+    r = await prisma.$transaction((tx) => annulerRattachementCpt(tx, { userId: session.user.id, ip, rattachementId, motif, pieceOdoo }), { timeout: DELAI_TRANSACTION_MS, maxWait: 10_000 });
+  } catch (e) {
+    console.error("[Gestion Compta] annulation d'un rattachement", e);
+    return { status: "error", message: "L'annulation n'a pas pu être enregistrée. Rien n'a été écrit." };
+  }
+  if (!r.ok) return { status: "error", message: r.message };
+  rafraichir();
+  const taxe = r.lignesTaxe > 0 ? ` ${r.lignesTaxe} ligne(s) de taxe à régulariser.` : "";
+  const resiliee = r.resiliee ? " Le contrat est résilié : l'échéance non échue redevient due, à examiner." : "";
+  return { status: "success", message: `Validation annulée : l'échéance redevient due et le montant revient à rattacher.${taxe}${resiliee}` };
 }

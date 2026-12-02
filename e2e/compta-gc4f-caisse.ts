@@ -6,6 +6,8 @@
 //  3. ordre inverse (relevé avant la remise) ; une prime de caisse n'est jamais « consommée » par un débit bancaire ; une remise ne
 //     s'apparie qu'au relevé de SA banque ; rapprochement à la main ; deux remises simultanées du même chèque ;
 //  4. chèque impayé : non rattaché neutralisé, rattaché et validé refusé sans rien changer ;
+//  4 ter. annulation d'un rattachement validé (C-83 à C-86) : impayé après annulation seulement, échéance due, taxe, rémunération,
+//         relevé passé identique, concurrence, gardes SQL, moteur ;
 //  5. gardes de la base : saisie, statut, remise jamais modifiés ; après la mise en service, rien ne se supprime.
 import { createHash } from "node:crypto";
 
@@ -16,6 +18,12 @@ import { appliquerImportReleveCpt } from "../backend/src/cptImportReleve";
 import { chargerControleMensuelReleves } from "../backend/src/cptControleRelevesDb";
 import { confirmerRattachementsCpt, identifierManuellementCpt, lancerRapprochementCpt, rejeterRattachementsCpt, validerRattachementsCpt } from "../backend/src/cptRattachement";
 import { formatReleveProposeCpt, lireReleveCpt, type TypeReleveCpt } from "../backend/src/cptReleve";
+import { annulerRattachementCpt, listerRattachementsValidesCpt, listerTaxeARegulariserCpt } from "../backend/src/cptAnnulationRattachementDb";
+import { MESSAGE_ANNULATION_CONFIRMEUR_CPT, MESSAGE_ANNULATION_VALIDEUR_CPT, MESSAGE_COUPLE_ANNULE_CPT, MESSAGE_DEJA_ANNULE_CPT } from "../backend/src/cptAnnulationRattachement";
+import { chargerReleveRemunerationCpt } from "../backend/src/cptReleveRemunerationDb";
+import { chargerRemunerationPartenaireCpt } from "../backend/src/cptRemunerationDb";
+import { enregistrerReglementPartenaireCpt } from "../backend/src/cptReglementPartenaireDb";
+import { declarerMoisTcaCpt, rattraperTaxesManquantesCpt, taxerEncaissementCpt } from "../backend/src/cptTaxeDb";
 
 const resultats: string[] = [];
 const verifier = (nom: string, ok: boolean, detail = "") => resultats.push(`${ok ? "OK " : "KO "} ${nom}${detail ? ` — ${detail}` : ""}`);
@@ -183,7 +191,7 @@ async function main() {
   const contrat = await prisma.cptContrat.create({
     data: { numPolice: "POL-CHQ-1", produitId: produit.id, natureContrat: "INDIVIDUEL", clientId: client.id, dateEffet: new Date("2026-01-01"), dateEcheance: new Date("2026-12-31"), primeNetteHt: 100000, primeTtc: 100000, creeParId: comptable.id },
   });
-  const echeance = await prisma.cptEcheance.create({ data: { contratId: contrat.id, rang: 1, periodeDebut: new Date("2026-01-01"), periodeFin: new Date("2026-12-31"), datePrevue: new Date("2026-04-01"), primeTtc: 100000, primeHt: 100000, montantDu: 100000 } });
+  const echeance = await prisma.cptEcheance.create({ data: { contratId: contrat.id, rang: 1, periodeDebut: new Date("2026-01-01"), periodeFin: new Date("2026-12-31"), datePrevue: new Date("2026-04-01"), primeTtc: 100000, primeHt: 93000, taxe: 7000, montantDu: 100000 } });
   const identifier = () =>
     prisma.$transaction((tx) => identifierManuellementCpt(tx, { encaissementId: c1.encaissementId, parts: [{ echeanceId: echeance.id, montant: fcfa(100000) }], justification: "Chèque du client pour sa police", recuReference: "RECU-1", userId: commercial.id }));
   const id1 = exiger(await identifier());
@@ -192,7 +200,7 @@ async function main() {
   await prisma.$transaction((tx) => rejeterRattachementsCpt(tx, id1.ids, { userId: rfcrh.id, motif: "Erreur de police à corriger" }));
   const id2 = exiger(await identifier());
   await prisma.$transaction((tx) => confirmerRattachementsCpt(tx, id2.ids, { userId: commercial.id, recuReference: "RECU-1" }));
-  const valide = await prisma.$transaction((tx) => validerRattachementsCpt(tx, id2.ids, { userId: rfcrh.id }));
+  const valide = await prisma.$transaction((tx) => validerRattachementsCpt(tx, id2.ids, { userId: rfcrh.id, maintenant: MAINTENANT }));
   verifier("le chèque suit le circuit normal : rattachement validé, échéance soldée", valide.ok && valide.resultats.every((x) => x.ok) && (await prisma.cptEcheance.findUniqueOrThrow({ where: { id: echeance.id } })).etat === "SOLDEE", JSON.stringify(valide));
   const photoAvant = JSON.stringify([await enc(c1.encaissementId), await prisma.cptCheque.findUnique({ where: { id: chq1.id } }), await prisma.cptRattachement.findMany({ where: { encaissementId: c1.encaissementId }, orderBy: { id: "asc" } })]);
   const refus = await impayer(chq1.id);
@@ -206,14 +214,14 @@ async function main() {
     const ct = await prisma.cptContrat.create({
       data: { numPolice: police, produitId: produit.id, natureContrat: "INDIVIDUEL", clientId: client.id, dateEffet: new Date("2026-01-01"), dateEcheance: new Date("2026-12-31"), primeNetteHt: montant, primeTtc: montant, creeParId: comptable.id },
     });
-    return prisma.cptEcheance.create({ data: { contratId: ct.id, rang: 1, periodeDebut: new Date("2026-01-01"), periodeFin: new Date("2026-12-31"), datePrevue: new Date("2026-04-01"), primeTtc: montant, primeHt: montant, montantDu: montant } });
+    return prisma.cptEcheance.create({ data: { contratId: ct.id, rang: 1, periodeDebut: new Date("2026-01-01"), periodeFin: new Date("2026-12-31"), datePrevue: new Date("2026-04-01"), primeTtc: montant, primeHt: montant * 0.93, taxe: montant * 0.07, montantDu: montant } });
   };
   // L'échéance peut recevoir les DEUX montants : le plafond « montant dû » ne protège donc pas à lui seul.
   const double = await contratAvec("POL-DOUBLE", 142_000);
   const ch = exiger(await saisir("CHEQUE", "950", "71 000", "2026-04-17", { referenceClient: "POL-DOUBLE" }));
   const identifierSur = (encaissementId: string, echeanceId: string) =>
     prisma.$transaction((tx) => identifierManuellementCpt(tx, { encaissementId, parts: [{ echeanceId, montant: fcfa(71000) }], justification: "Paiement du client pour sa police", recuReference: "RECU-950", userId: commercial.id }));
-  const valider = (ids: string[]) => prisma.$transaction((tx) => validerRattachementsCpt(tx, ids, { userId: rfcrh.id }));
+  const valider = (ids: string[]) => prisma.$transaction((tx) => validerRattachementsCpt(tx, ids, { userId: rfcrh.id, maintenant: MAINTENANT }));
   const messageDe = (r: Awaited<ReturnType<typeof valider>>) => (r.ok ? (r.resultats[0].ok ? "validé" : r.resultats[0].message!) : r.message);
   const idCh = await identifierSur(ch.encaissementId, double.id);
   verifier("chèque reçu non remis : l'étape 1 est possible dès la réception", idCh.ok, idCh.ok ? "" : idCh.message);
@@ -257,12 +265,92 @@ async function main() {
   const v5 = messageDe(await valider(exiger(await identifierSur(esp.encaissementId, echEsp.id)).ids));
   verifier("espèces : validation inchangée (aucun dépôt exigé)", v5 === "validé", v5);
 
+  // ---------- 4 ter. Annulation d'un rattachement validé (C-83) ; chèque impayé déjà validé (C-84) ----------
+  const direction = await mk("compta-gc4f-dir@simassurances.test", "Direction");
+  const le = (j: string) => new Date(`${j}T10:00:00.000Z`);
+  const courtier = await prisma.cptPartenaire.create({ data: { nom: "Courtier Annulation", estApporteur: true } });
+  await prisma.cptConvention.create({
+    data: { partenaireId: courtier.id, produitCode: "P1", nature: "HONORAIRES", taux: "0.1", base: "TTC", faitGenerateur: "ENCAISSEMENT", modeReglement: "AU_PRORATA", dateEffet: new Date("2025-01-01"), creeParId: rfcrh.id },
+  });
+  await prisma.cptTauxTca.create({ data: { branche: "ACCIDENTS", taux: "0.0725", dateEffet: new Date("2025-01-01"), creeParId: rfcrh.id } });
+  await prisma.$transaction((tx) => rattraperTaxesManquantesCpt(tx, { userId: rfcrh.id, maintenant: MAINTENANT }));
+  const du = (await chargerRemunerationPartenaireCpt(prisma, courtier.id, "2026-04-20"))!.soldes.HONORAIRES.payable;
+  const reglement = await prisma.$transaction((tx) =>
+    enregistrerReglementPartenaireCpt(tx, { partenaireId: courtier.id, nature: "HONORAIRES", montant: (du / BigInt(100)).toString(), date: "2026-04-19", mode: "VIREMENT", referenceReglement: "VIR-HON-1" }, { userId: rfcrh.id, maintenant: MAINTENANT }),
+  );
+  verifier("honoraires versés sur la prime payée par le chèque", reglement.ok, JSON.stringify(reglement));
+  const releveMars = async () =>
+    JSON.stringify(await chargerReleveRemunerationCpt(prisma, courtier.id, "HONORAIRES", "2026-05-20", { du: "2026-04-01", au: "2026-04-30" }), (_, v) => (typeof v === "bigint" ? String(v) : v instanceof Map ? [...v] : v));
+  const releveAvant = await releveMars();
+  const soldeHonoraires = async () => (await chargerRemunerationPartenaireCpt(prisma, courtier.id, "2026-04-20"))!.soldes.HONORAIRES;
+  const soldeAvant = await soldeHonoraires();
+
+  const rattChq1 = await prisma.cptRattachement.findFirstOrThrow({ where: { encaissementId: c1.encaissementId, statut: "VALIDE" } });
+  const lignesDe = (rattachementId: string) => prisma.cptLigneTaxe.findMany({ where: { rattachementId }, orderBy: { id: "asc" } });
+  const taxeAvant = JSON.stringify(await lignesDe(rattChq1.id));
+  const annuler = (rattachementId: string, userId: string, motif = "Chèque revenu impayé après validation") =>
+    prisma.$transaction((tx) => annulerRattachementCpt(tx, { rattachementId, userId, motif, maintenant: le("2026-05-02") }), { timeout: 60_000 });
+  const parValideur = await annuler(rattChq1.id, rfcrh.id);
+  verifier("annulation par le validateur : refusée", !parValideur.ok && parValideur.message === MESSAGE_ANNULATION_VALIDEUR_CPT, JSON.stringify(parValideur));
+  const parConfirmeur = await annuler(rattChq1.id, commercial.id);
+  verifier("annulation par le confirmateur : refusée", !parConfirmeur.ok && parConfirmeur.message === MESSAGE_ANNULATION_CONFIRMEUR_CPT, JSON.stringify(parConfirmeur));
+  const courte = await annuler(rattChq1.id, direction.id, "trop");
+  verifier("motif trop court : refusé", !courte.ok && courte.message.includes("10 caractères"));
+  const insertionSql = (id: string, rattachement: string, userId: string) =>
+    `INSERT INTO "CptAnnulationRattachement" (id, "rattachementId", date, motif, "creeParId") VALUES ('${id}', '${rattachement}', DATE '2026-04-20', 'Insertion directe de test', '${userId}')`;
+  await refuseSql("base : annulation par le validateur refusée en SQL direct", insertionSql("sql-1", rattChq1.id, rfcrh.id), "CPT_ANNULATION_RATTACHEMENT_AUTEUR");
+  await refuseSql("base : annulation sans recalcul refusée en SQL direct (contrôle différé)", insertionSql("sql-2", rattChq1.id, direction.id), "CPT_ANNULATION_RATTACHEMENT_ECHEANCE");
+  verifier("rien n'a été écrit par les tentatives", (await prisma.cptAnnulationRattachement.count()) === 0);
+
+  const comptes = async () => JSON.stringify([await prisma.cptEncaissement.count(), await prisma.cptTransfertInterne.count(), await prisma.cptLigneTaxe.count()]);
+  const comptesAvant = await comptes();
+  const deux2 = await Promise.allSettled([annuler(rattChq1.id, direction.id), annuler(rattChq1.id, direction.id)]);
+  const reussies = deux2.filter((x) => x.status === "fulfilled" && x.value.ok).length;
+  const dejaDit = deux2.filter((x) => x.status === "fulfilled" && !x.value.ok && x.value.message === MESSAGE_DEJA_ANNULE_CPT).length;
+  verifier("deux annulations simultanées : une seule passe, l'autre reçoit « déjà annulé »", reussies === 1 && dejaDit === 1 && (await prisma.cptAnnulationRattachement.count()) === 1, JSON.stringify(deux2, (_, v) => (typeof v === "bigint" ? String(v) : v)));
+
+  const echApres = await prisma.cptEcheance.findUniqueOrThrow({ where: { id: echeance.id } });
+  const encApres = await enc(c1.encaissementId);
+  const rattApres = await prisma.cptRattachement.findUniqueOrThrow({ where: { id: rattChq1.id } });
+  verifier("échéance de nouveau due depuis sa date prévue, montant revenu à rattacher, rattachement intact", echApres.etat === "OUVERTE" && Number(echApres.montantRegle) === 0 && echApres.datePrevue.toISOString().startsWith("2026-04-01") && encApres.statut === "A_RATTACHER" && encApres.resteARattacher.toString() === "100000" && JSON.stringify(rattApres) === JSON.stringify(rattChq1));
+  const liste = await listerRattachementsValidesCpt(prisma, { annules: true });
+  verifier("liste des annulés : motif, auteur, taxe signalée", liste.total === 1 && liste.lignes[0].annulation?.auteur === "Direction" && liste.lignes[0].taxe.lignes > 0, JSON.stringify(liste.lignes[0], (_, v) => (typeof v === "bigint" ? String(v) : v)));
+  verifier("taxe : lignes inchangées, signalées « à régulariser » (pas encore déclarées)", JSON.stringify(await lignesDe(rattChq1.id)) === taxeAvant && (await listerTaxeARegulariserCpt(prisma)).every((l) => l.declaration === null && l.montant === fcfa(7000)) && (await listerTaxeARegulariserCpt(prisma)).length === 1 && liste.lignes[0].taxe.montant === fcfa(7000));
+  const avance = await prisma.$transaction((tx) => taxerEncaissementCpt(tx, { encaissementId: c1.encaissementId, produitCode: "P1" }, { userId: rfcrh.id }));
+  verifier("aucune avance de taxe sur cet argent (elle serait comptée deux fois)", !avance.ok && avance.message.includes("à régulariser"), JSON.stringify(avance));
+  const rattrapage = await prisma.$transaction((tx) => rattraperTaxesManquantesCpt(tx, { userId: rfcrh.id }));
+  verifier("le rattrapage des taxes ignore le rattachement annulé", rattrapage.lignesCreees === 0, JSON.stringify(rattrapage));
+  const soldeApres = await soldeHonoraires();
+  verifier("honoraires : le payable baisse, le versé au-delà devient une avance", soldeApres.payable === soldeAvant.payable - fcfa(10000) && soldeApres.paye === soldeAvant.paye && soldeApres.avance === soldeAvant.avance + fcfa(10000), JSON.stringify([soldeAvant, soldeApres], (_, v) => (typeof v === "bigint" ? String(v) : v)));
+  verifier("relevé partenaire d'avril (passé) identique avant et après l'annulation", (await releveMars()) === releveAvant, `${releveAvant.length}`);
+  verifier("l'annulation ne crée ni encaissement, ni virement, ni ligne de taxe", (await comptes()) === comptesAvant, comptesAvant);
+
+  await prisma.$transaction((tx) => lancerRapprochementCpt(tx, { userId: comptable.id }), { timeout: 60_000 });
+  verifier("le moteur ne repropose pas le couple annulé", (await prisma.cptRattachement.count({ where: { encaissementId: c1.encaissementId, echeanceId: echeance.id } })) === 2);
+  const meme = await identifier();
+  verifier("identification du même couple : refusée avec la raison", !meme.ok && meme.message === MESSAGE_COUPLE_ANNULE_CPT, meme.ok ? "acceptée" : meme.message);
+
+  const impayeApres = await impayer(chq1.id, "2026-04-20");
+  const l1b = await enc(c1.encaissementId);
+  verifier("après annulation : le chèque se marque impayé (geste séparé), montant « pas une prime »", impayeApres.ok && l1b.statut === "SOLDE" && l1b.montantPasUnePrime.toString() === "100000" && (await prisma.cptCheque.count({ where: { id: chq1.id, statut: "IMPAYE" } })) === 1, impayeApres.ok ? "" : impayeApres.message);
+
+  // La même ligne de taxe se déclare avec le mois ; une taxe DÉJÀ déclarée ne change pas quand son rattachement est annulé.
+  const declaration = await prisma.$transaction((tx) => declarerMoisTcaCpt(tx, { mois: "2026-04-01" }, { userId: rfcrh.id, maintenant: le("2026-05-05") }));
+  verifier("avril se déclare", declaration.ok, JSON.stringify(declaration));
+  const rattCh = await prisma.cptRattachement.findUniqueOrThrow({ where: { id: idsCh[0] } });
+  const declarees = JSON.stringify(await lignesDe(rattCh.id));
+  const aAnnuler = await prisma.$transaction((tx) => annulerRattachementCpt(tx, { rattachementId: rattCh.id, userId: direction.id, motif: "Mauvaise échéance choisie à la saisie", maintenant: le("2026-05-10") }), { timeout: 60_000 });
+  verifier("annulation après déclaration : acceptée, lignes déclarées strictement identiques et signalées", aAnnuler.ok && aAnnuler.lignesTaxe > 0 && aAnnuler.taxeARegulariser === fcfa(4970) && JSON.stringify(await lignesDe(rattCh.id)) === declarees && (await listerTaxeARegulariserCpt(prisma)).some((l) => l.declaration !== null), JSON.stringify(aAnnuler, (_, v) => (typeof v === "bigint" ? String(v) : v)));
+
+  await refuseSql("annulation : jamais modifiée en SQL direct", `UPDATE "CptAnnulationRattachement" SET motif = 'Motif réécrit après coup'`, "CPT_IMMUABLE");
+  await refuseSql("annulation : jamais supprimée en SQL direct (même avant la mise en service)", `DELETE FROM "CptAnnulationRattachement"`, "CPT_IMMUABLE");
+
   // ---------- 5. Gardes de la base ----------
   await refuseSql("chèque : le montant ne change pas (avant même la mise en service)", `UPDATE "CptCheque" SET "montant" = 1 WHERE "id" = '${chq1.id}'`, "CPT_IMMUABLE");
   await refuseSql("chèque : le statut ne recule pas", `UPDATE "CptCheque" SET "statut" = 'RECU' WHERE "id" = '${chq1.id}'`, "CPT_IMMUABLE");
   await refuseSql("chèque : la date de remise ne se réécrit pas", `UPDATE "CptCheque" SET "dateRemiseBanque" = DATE '2026-04-19' WHERE "id" = '${chq1.id}'`, "CPT_IMMUABLE");
   await refuseSql("chèque : le motif d'un impayé ne se réécrit pas", `UPDATE "CptCheque" SET "motifImpaye" = 'Un tout autre motif' WHERE "id" = '${chq2.id}'`, "CPT_IMMUABLE");
-  await refuseSql("chèque : impayé sans motif refusé", `UPDATE "CptCheque" SET "statut" = 'IMPAYE' WHERE "id" = '${chq1.id}'`, "CptCheque_impaye_check");
+  await refuseSql("chèque : impayé sans motif refusé", `UPDATE "CptCheque" SET "statut" = 'IMPAYE' WHERE "id" = '${ch.chequeId}'`, "CptCheque_impaye_check");
   await refuseSql("encaissement d'un chèque : montant immuable", `UPDATE "CptEncaissement" SET "montant" = 1 WHERE "id" = '${c1.encaissementId}'`, "CPT_IMMUABLE");
   await refuseSql("remise : jamais modifiée", `UPDATE "CptRemise" SET "total" = 1 WHERE "id" = '${remiseTardive.id}'`, "CPT_IMMUABLE");
   await refuseSql("remise : une ligne ajoutée après coup casse le total, refusée", `INSERT INTO "CptRemiseLigne" ("id","remiseId","encaissementId") VALUES ('intrus','${remiseTardive.id}','${nonRemis.encaissementId}')`, "CPT_REMISE");
@@ -272,6 +360,7 @@ async function main() {
   await refuseSql("après mise en service : une ligne de remise ne se supprime pas", `DELETE FROM "CptRemiseLigne" WHERE "remiseId" = '${remiseTardive.id}'`, "CPT_IMMUABLE");
   await refuseSql("après mise en service : une remise ne se supprime pas", `DELETE FROM "CptRemise" WHERE "id" = '${remiseTardive.id}'`, "CPT_IMMUABLE");
   await refuseSql("après mise en service : TRUNCATE des remises interdit", `TRUNCATE "CptRemise" CASCADE`, "CPT_IMMUABLE");
+  await refuseSql("après mise en service : TRUNCATE des annulations de rattachements interdit", `TRUNCATE "CptAnnulationRattachement" CASCADE`, "CPT_IMMUABLE");
 
   console.log(resultats.join("\n"));
   const ko = resultats.filter((x) => x.startsWith("KO")).length;

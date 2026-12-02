@@ -24,8 +24,11 @@ const code = sql.replace(/^--.*$/gm, "");
 const sqlLecture = readFileSync(path.join(RACINE, "prisma/migrations/20261129090000_compta_consulter_remuneration/migration.sql"), "utf8");
 const codeLecture = sqlLecture.replace(/^--.*$/gm, "");
 const LECTURE = "cpt.consulter_remuneration";
-const PERMISSIONS_GC1C = CPT_PERMISSIONS.filter((p) => p.key !== LECTURE);
-const DG_GC1C = CPT_PERMISSIONS_DG.filter((k) => k !== LECTURE);
+const ANNULATION = "cpt.annuler_rattachement";
+const sqlAnnulation = readFileSync(path.join(RACINE, "prisma/migrations/20261213100000_compta_annulation_rattachement/migration.sql"), "utf8");
+const APRES_GC1C = [LECTURE, ANNULATION];
+const PERMISSIONS_GC1C = CPT_PERMISSIONS.filter((p) => !APRES_GC1C.includes(p.key));
+const DG_GC1C = CPT_PERMISSIONS_DG.filter((k) => !APRES_GC1C.includes(k));
 const q = (s: string) => `'${s.replace(/'/g, "''")}'`;
 
 describe("Gestion Compta — migration synchronisée avec cptPermissions.ts", () => {
@@ -51,14 +54,14 @@ describe("Gestion Compta — migration synchronisée avec cptPermissions.ts", ()
   });
 
   it("chaque couple (rôle, permission) figure dans la migration, exactement", () => {
-    const attendus = CPT_ROLES_DEPART.flatMap((r) => r.permissions.filter((k) => k !== LECTURE).map((k) => `(${q(r.name)}, ${q(k)})`));
+    const attendus = CPT_ROLES_DEPART.flatMap((r) => r.permissions.filter((k) => !APRES_GC1C.includes(k)).map((k) => `(${q(r.name)}, ${q(k)})`));
     for (const couple of attendus) expect(sql, `couple absent : ${couple}`).toContain(couple);
     const dansLaMigration = [...code.matchAll(/\('(Compta – [^']+)', '(cpt\.[a-z_]+)'\)/g)];
     expect(dansLaMigration).toHaveLength(attendus.length);
   });
 
   it("le DG superviseur reçoit consulter, trancher_litige et mise en service — par permission sœur, jamais par nom de rôle", () => {
-    expect([...CPT_PERMISSIONS_DG].sort()).toEqual(["cpt.consulter", "cpt.consulter_remuneration", "cpt.mettre_en_service", "cpt.trancher_litige"]);
+    expect([...CPT_PERMISSIONS_DG].sort()).toEqual(["cpt.annuler_rattachement", "cpt.consulter", "cpt.consulter_remuneration", "cpt.mettre_en_service", "cpt.trancher_litige"]);
     expect(CPT_PERMISSION_SOEUR_DG).toBe("systeme.reinitialiser");
     for (const k of DG_GC1C) expect(sql, k).toContain(`(${q(k)}, ${q(CPT_PERMISSION_SOEUR_DG)})`);
     const couplesDG = [...code.matchAll(/\('(cpt\.[a-z_]+)', 'systeme\.reinitialiser'\)/g)];
@@ -137,5 +140,22 @@ describe("Gestion Compta — lecture de la rémunération (migration 20261129090
   it("est rejouable et ne modifie ni ne supprime rien", () => {
     expect(codeLecture).not.toMatch(/\b(UPDATE|DELETE|CREATE)\b/);
     expect(codeLecture.match(/ON CONFLICT/g)).toHaveLength(codeLecture.match(/^INSERT INTO/gm)!.length);
+  });
+});
+
+describe("Gestion Compta — annulation d'un rattachement validé (migration 20261213100000, C-83)", () => {
+  const code = sqlAnnulation.replace(/^--.*$/gm, "");
+  it("crée la permission avec le libellé du code, dans le module compta", () => {
+    const p = CPT_PERMISSIONS.find((x) => x.key === ANNULATION)!;
+    expect(code).toContain(`${q(p.key)}, ${q(p.label)}`);
+    expect(code).toContain(`WHERE m."key" = 'compta'`);
+  });
+
+  it("la donne par permission sœur (trancher un litige), jamais par nom de rôle ; les rôles du seed concordent", () => {
+    expect(code).toContain(`(${q(ANNULATION)}, 'cpt.trancher_litige')`);
+    expect(code).not.toMatch(/"Role"/);
+    const parSoeur = CPT_ROLES_DEPART.filter((r) => r.permissions.includes("cpt.trancher_litige")).map((r) => r.name);
+    expect(CPT_ROLES_DEPART.filter((r) => r.permissions.includes(ANNULATION)).map((r) => r.name)).toEqual(parSoeur);
+    expect(CPT_PERMISSIONS_DG).toContain(ANNULATION);
   });
 });

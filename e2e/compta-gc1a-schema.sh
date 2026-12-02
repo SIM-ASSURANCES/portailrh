@@ -249,7 +249,10 @@ echo "== 23. Chèques et espèces (GC-4f), sur une base FRAÎCHE =="
 psql_cpt -d postgres -c 'CREATE DATABASE compta_caisse' >/dev/null
 (DATABASE_URL="postgresql://postgres:pw@localhost:${PORT}/compta_caisse?schema=public" bash -c 'cd backend && npx prisma migrate deploy --config prisma7.config.ts 2>&1 | grep -E "compta_cheques_especes|successfully applied|rror"')
 (DATABASE_URL="postgresql://postgres:pw@localhost:${PORT}/compta_caisse?schema=public" bash -c 'cd backend && npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code --config prisma7.config.ts >/dev/null 2>&1; code=$?; if [ $code -eq 0 ]; then echo "OK  migrate diff vide (schéma et migrations alignés)"; else echo "KO  migrate diff non vide (code $code)"; exit 1; fi')
-DATABASE_URL="postgresql://postgres:pw@localhost:${PORT}/compta_caisse?schema=public" npx tsx e2e/compta-gc4f-caisse.ts | tail -80
+DATABASE_URL="postgresql://postgres:pw@localhost:${PORT}/compta_caisse?schema=public" npx tsx e2e/compta-gc4f-caisse.ts | tail -120
+# C-83 : rejeu direct du SQL de la migration des annulations sur la base déjà migrée.
+docker exec -i "$NOM" psql -U postgres -d compta_caisse -v ON_ERROR_STOP=1 -q < backend/prisma/migrations/20261213100000_compta_annulation_rattachement/migration.sql >/dev/null 2>&1 && echo "OK  SQL de la migration des annulations de rattachement rejoué sans erreur" || { echo "KO : rejeu de la migration des annulations"; exit 1; }
+(DATABASE_URL="postgresql://postgres:pw@localhost:${PORT}/compta_caisse?schema=public" bash -c 'cd backend && npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code --config prisma7.config.ts >/dev/null 2>&1') && echo "OK  migrate diff vide après le rejeu des annulations" || { echo "KO : écart après rejeu des annulations"; exit 1; }
 
 echo "== 24. Actes sur un contrat existant (GC-3d), sur une base FRAÎCHE =="
 psql_cpt -d postgres -c 'CREATE DATABASE compta_act' >/dev/null
@@ -263,7 +266,7 @@ docker exec -i "$NOM" psql -U postgres -d compta_act -v ON_ERROR_STOP=1 -q < bac
 # Ordre de fusion : GC-4f (20261211090000) est déjà appliquée quand arrive celle de GC-3d (20261210090000, horodatage antérieur).
 psql_cpt -d postgres -c 'CREATE DATABASE compta_ordre' >/dev/null
 SANS="backend/prisma/.migrations_sans_actes"; CONF="backend/prisma7.sans-actes.config.ts"
-rm -rf "$SANS" "$CONF"; cp -r backend/prisma/migrations "$SANS"; rm -rf "$SANS/20261210090000_compta_actes" "$SANS/20261210100000_compta_actes_attente" "$SANS/20261213090000_compta_corrections" # la dernière dépend des actes
+rm -rf "$SANS" "$CONF"; cp -r backend/prisma/migrations "$SANS"; rm -rf "$SANS/20261210090000_compta_actes" "$SANS/20261210100000_compta_actes_attente" "$SANS/20261213090000_compta_corrections" "$SANS/20261213100000_compta_annulation_rattachement" # les dernières dépendent des actes
 sed 's|path: "prisma/migrations"|path: "prisma/.migrations_sans_actes"|' backend/prisma7.config.ts > "$CONF"
 ORDRE="postgresql://postgres:pw@localhost:${PORT}/compta_ordre?schema=public"
 (DATABASE_URL="$ORDRE" bash -c 'cd backend && npx prisma migrate deploy --config prisma7.sans-actes.config.ts 2>&1 | grep -E "successfully applied|rror"')

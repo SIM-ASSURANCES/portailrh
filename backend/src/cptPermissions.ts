@@ -29,6 +29,7 @@ export const CPT_PERMISSIONS = [
   { key: "cpt.identifier_encaissement", label: "Gestion Compta : identifier un encaissement (produit, client, partenaire, contrat)" },
   { key: "cpt.confirmer_rattachement", label: "Gestion Compta : confirmer un rattachement avec le reçu (étape 1)" },
   { key: "cpt.valider_rattachement", label: "Gestion Compta : valider ou rejeter un rattachement (étape 2)" },
+  { key: "cpt.annuler_rattachement", label: "Gestion Compta : annuler un rattachement validé" },
   { key: "cpt.classer_pas_une_prime", label: "Gestion Compta : classer un encaissement « pas une prime » (motif écrit)" },
   { key: "cpt.declarer_tca", label: "Gestion Compta : déclarer la taxe du mois" },
   { key: "cpt.payer_tca", label: "Gestion Compta : enregistrer le paiement de la taxe et sa quittance" },
@@ -65,6 +66,7 @@ export const CPT_PERMISSIONS_DG: readonly string[] = [
   "cpt.consulter",
   "cpt.consulter_remuneration",
   "cpt.trancher_litige",
+  "cpt.annuler_rattachement",
   CPT_PERMISSION_MISE_EN_SERVICE.key,
 ];
 
@@ -74,6 +76,7 @@ export const CPT_PERMISSIONS_DG: readonly string[] = [
  */
 export const CPT_PERMISSIONS_DECISION: readonly CptPermissionKey[] = [
   "cpt.valider_rattachement",
+  "cpt.annuler_rattachement",
   "cpt.classer_pas_une_prime",
   "cpt.declarer_tca",
   "cpt.payer_tca",
@@ -89,7 +92,8 @@ export const CPT_PERMISSIONS_DECISION: readonly CptPermissionKey[] = [
  * qui crée la `CptPieceJointe`, avec sa propre permission.
  */
 export const CPT_PERMISSIONS_DEPOT_PIECE_JOINTE: readonly CptPermissionKey[] = CPT_PERMISSIONS.map((p) => p.key).filter(
-  (k) => k !== "cpt.consulter" && k !== "cpt.consulter_remuneration"
+  // `cpt.annuler_rattachement` (C-83) n'attache aucune pièce : elle n'ouvre pas le dépôt à la Direction.
+  (k) => k !== "cpt.consulter" && k !== "cpt.consulter_remuneration" && k !== "cpt.annuler_rattachement"
 );
 
 export interface CptRoleDepart {
@@ -158,7 +162,8 @@ export const CPT_ROLES_DEPART: readonly CptRoleDepart[] = [
   {
     name: "Compta – Direction",
     description: "Direction générale : consulte tous les tableaux de bord, tranche les litiges, ne saisit rien",
-    permissions: ["cpt.consulter", "cpt.consulter_remuneration", "cpt.trancher_litige"],
+    // `cpt.annuler_rattachement` (C-83) : la Direction annule une validation du RFCRH, comme pour les règlements (C-38).
+    permissions: ["cpt.consulter", "cpt.consulter_remuneration", "cpt.trancher_litige", "cpt.annuler_rattachement"],
     compteTest: { fullName: "Compta Direction Test", email: "compta-direction@simassurances.test" },
   },
 ];

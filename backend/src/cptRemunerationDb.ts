@@ -18,6 +18,7 @@ import {
   type LigneRemunerationCalculeeCpt,
   type SoldeNatureCpt,
 } from "./cptRemuneration";
+import { regleApresDateCpt, type ValidationDateeCpt } from "./cptAnnulationRattachement";
 
 // Aucun import d'`enc*` ou de `treso*` (règle d'indépendance du module).
 
@@ -298,15 +299,23 @@ export async function listerPartenairesRemuneresCpt(db: RemunerationDbCpt): Prom
   });
 }
 
-/** Encaissé de chaque échéance validé APRÈS le jour demandé (`montantRegle` ne porte que des rattachements validés, RG-01). */
+/**
+ * Écart de l'encaissé de chaque échéance entre aujourd'hui et le jour demandé (`regleApresDateCpt`) : validations postérieures à retirer,
+ * annulations postérieures (C-83) à remettre, pour que le relevé d'une période passée ne change pas.
+ */
 async function chargerRegleApres(db: Pick<PrismaClient, "cptRattachement">, echeanceIds: readonly string[], au: string): Promise<Map<string, bigint>> {
   if (echeanceIds.length === 0) return new Map();
-  const groupes = await db.cptRattachement.groupBy({
-    by: ["echeanceId"],
-    where: { echeanceId: { in: [...echeanceIds] }, statut: "VALIDE", valideAt: { gte: lendemain(au) } },
-    _sum: { montant: true },
+  const lus = await db.cptRattachement.findMany({
+    where: { echeanceId: { in: [...echeanceIds] }, statut: "VALIDE", OR: [{ valideAt: { gte: lendemain(au) } }, { annulation: { date: { gt: new Date(`${au}T00:00:00.000Z`) } } }] },
+    select: { echeanceId: true, montant: true, valideAt: true, annulation: { select: { date: true } } },
   });
-  return new Map(groupes.map((g) => [g.echeanceId, centimesSignesRemunerationCpt(g._sum.montant)]));
+  const parEcheance = new Map<string, ValidationDateeCpt[]>();
+  for (const r of lus) {
+    const liste = parEcheance.get(r.echeanceId) ?? [];
+    liste.push({ montant: centimesSignesRemunerationCpt(r.montant), valideLe: r.valideAt!.toISOString().slice(0, 10), annuleLe: r.annulation ? r.annulation.date.toISOString().slice(0, 10) : null });
+    parEcheance.set(r.echeanceId, liste);
+  }
+  return new Map([...parEcheance].map(([id, liste]) => [id, regleApresDateCpt(liste, au)]));
 }
 
 /**

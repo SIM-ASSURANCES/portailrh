@@ -40,7 +40,7 @@ export const RUBRIQUES_COMPTA: readonly RubriqueCompta[] = [
     cle: "rattachements",
     label: "Rattachements",
     icon: "check-circle",
-    permissions: ["cpt.confirmer_rattachement", "cpt.valider_rattachement"],
+    permissions: ["cpt.confirmer_rattachement", "cpt.valider_rattachement", "cpt.annuler_rattachement"],
     href: "/compta/rattachements",
     lot: "GC-5",
   },

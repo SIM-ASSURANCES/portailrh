@@ -94,6 +94,7 @@ export const DESCRIPTIONS: Readonly<Record<string, string>> = {
   "cpt.identifier_encaissement": "Gestion Compta : lancer le rapprochement et identifier à la main un encaissement sans proposition (avec `cpt.confirmer_rattachement`).",
   "cpt.confirmer_rattachement": "Gestion Compta : confirmer un rattachement proposé avec la référence du reçu (étape 1). Ne valide jamais.",
   "cpt.valider_rattachement": "Gestion Compta : valider ou rejeter un rattachement (étape 2), seule action qui rend une prime payée. Jamais le compte qui a confirmé.",
+  "cpt.annuler_rattachement": "Gestion Compta : annuler un rattachement validé (motif écrit), jamais celui qu'on a validé ou confirmé.",
   "cpt.classer_pas_une_prime": "Gestion Compta : classer tout ou partie d'un encaissement « pas une prime » avec un motif écrit.",
   "cpt.declarer_tca": "Gestion Compta : déclarer la taxe sur les contrats d'assurance du mois.",
   "cpt.payer_tca": "Gestion Compta : enregistrer le paiement de la taxe et sa quittance.",
@@ -200,6 +201,11 @@ export const PERMISSIONS_RECENTES: readonly { lot: string; migration: string; cl
     lot: "Gestion Compta : lecture de la rémunération (Q10)",
     migration: "20261129090000_compta_consulter_remuneration",
     cles: ["cpt.consulter_remuneration"],
+  },
+  {
+    lot: "Gestion Compta : annulation d'un rattachement validé (C-83)",
+    migration: "20261213100000_compta_annulation_rattachement",
+    cles: ["cpt.annuler_rattachement"],
   },
 ];
 

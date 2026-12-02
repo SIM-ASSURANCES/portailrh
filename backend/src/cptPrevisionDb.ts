@@ -22,7 +22,7 @@ export async function chargerPrevisionCpt(db: PrevisionDbCpt, granularite: Granu
     db.$queryRaw<{ jour: Date; montant: Prisma.Decimal }[]>`
       SELECT e."dateValeur" AS jour, SUM(r."montant") AS montant
       FROM "CptRattachement" r JOIN "CptEncaissement" e ON e."id" = r."encaissementId"
-      WHERE r."statut" = 'VALIDE' AND e."dateValeur" >= ${debut} AND e."dateValeur" <= ${fin}
+      WHERE r."statut" = 'VALIDE' AND NOT EXISTS (SELECT 1 FROM "CptAnnulationRattachement" a WHERE a."rattachementId" = r."id") AND e."dateValeur" >= ${debut} AND e."dateValeur" <= ${fin}
       GROUP BY e."dateValeur"`,
     promessesEnCoursAffichees(db, aujourdhui, { du: periodes[0].debut, au: periodes[periodes.length - 1].fin }),
   ]);

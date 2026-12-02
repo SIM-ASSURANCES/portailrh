@@ -193,6 +193,25 @@ export default async function FicheClientPage({ params }: { params: Promise<{ id
         </section>
       )}
 
+      {fiche.paiementsAnnules.length > 0 && (
+        <section className="space-y-3" data-paiements-annules>
+          <h2 className="text-base font-bold text-foreground">Rattachements annulés</h2>
+          <p className="text-sm text-muted-foreground">Validations annulées avec leur motif : elles ne comptent pas comme payées.</p>
+          <ul className="space-y-1 text-sm">
+            {fiche.paiementsAnnules.map((x) => (
+              <li key={x.rattachementId} className="break-words" data-paiement-annule={x.numPolice}>
+                <span className="tabular-nums">
+                  {x.numPolice} · échéance {x.rangEcheance} · <strong>{formaterMontantCpt(x.montant)} FCFA</strong> · {x.encaissementReference}
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  Annulé le {formaterDateCpt(x.annuleLe)} — {x.motifAnnulation}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section className="space-y-3" data-relances-promesses>
         <h2 className="text-base font-bold text-foreground">Relances et promesses de paiement</h2>
         {suivi.relanceProposee && (

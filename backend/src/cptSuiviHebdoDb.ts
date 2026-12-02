@@ -12,6 +12,7 @@ import {
   type FiltresSuiviCpt,
   type SeuilsPaliersCpt,
 } from "./cptSuiviHebdo";
+import { RATTACHEMENT_VALIDE_CPT, RATTACHEMENT_VIVANT_CPT } from "./cptRattachementActif";
 
 /**
  * Accès base du contrôle hebdomadaire (lot GC-6) : LECTURE SEULE. Les deux listes de travail, leurs compteurs (indicateurs de
@@ -37,8 +38,6 @@ export function encaissementsSansContratWhere(filtres: FiltresSuiviCpt, maintena
     ...(filtres.du || fin ? { dateValeur: { ...(filtres.du ? { gte: jourEnDate(filtres.du) } : {}), ...(fin ? { lte: jourEnDate(fin) } : {}) } } : {}),
   };
 }
-
-const RATTACHEMENT_VIVANT: Prisma.CptRattachementWhereInput = { statut: { in: ["PROPOSE", "CONFIRME", "VALIDE"] } };
 
 /**
  * Contrats déclarés payés sans encaissement : la production dit « payé » (`declarePaye`) et aucune échéance du contrat n'a de
@@ -68,9 +67,9 @@ export function contratsSansEncaissementWhere(filtres: FiltresSuiviCpt, maintena
     ...(filtres.branche ? { produit: { branche: filtres.branche } } : {}),
     OR: [
       // Contrat déclaré payé à sa création, sans aucun rattachement.
-      { declarePaye: true, echeances: { none: { rattachements: { some: RATTACHEMENT_VIVANT } } }, AND: conditions },
+      { declarePaye: true, echeances: { none: { rattachements: { some: RATTACHEMENT_VIVANT_CPT } } }, AND: conditions },
       // Prime ajoutée par un acte dont la ligne la déclarait payée, sans rattachement sur cette échéance (GC-3d).
-      { echeances: { some: { etat: { not: "ANNULEE" }, acte: { declarePaye: true }, rattachements: { none: RATTACHEMENT_VIVANT }, AND: conditionsActe } } },
+      { echeances: { some: { etat: { not: "ANNULEE" }, acte: { declarePaye: true }, rattachements: { none: RATTACHEMENT_VIVANT_CPT }, AND: conditionsActe } } },
     ],
   };
 }
@@ -85,7 +84,7 @@ export const SELECTION_DECLARATIONS_CONTRAT_CPT = {
     select: {
       etat: true,
       acte: { select: { declarePaye: true, datePaiementDeclaree: true, referencePaiementDeclaree: true } },
-      rattachements: { where: RATTACHEMENT_VIVANT, select: { id: true }, take: 1 },
+      rattachements: { where: RATTACHEMENT_VIVANT_CPT, select: { id: true }, take: 1 },
     },
   },
 } satisfies Prisma.CptContratSelect;
@@ -280,7 +279,7 @@ export async function calculerEcartTechniqueReelCpt(db: SuiviHebdoDbCpt, mainten
   };
   const [technique, reel] = await Promise.all([
     db.cptContrat.aggregate({ where, _sum: { primeTtc: true }, _count: true }),
-    db.cptRattachement.aggregate({ where: { statut: "VALIDE", echeance: { contrat: where } }, _sum: { montant: true } }),
+    db.cptRattachement.aggregate({ where: { ...RATTACHEMENT_VALIDE_CPT, echeance: { contrat: where } }, _sum: { montant: true } }),
   ]);
   return ecartTechniqueReelCpt({
     depuis,

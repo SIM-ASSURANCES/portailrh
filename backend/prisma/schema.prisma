@@ -199,6 +199,7 @@ model User {
   cptReglementsPartenaireFaits CptReglementPartenaire[]      @relation("CptReglementPartenaireCreePar")
   cptCompensationsValidees     CptCompensation[]             @relation("CptCompensationValideePar")
   cptAnnulationsRemuneration   CptAnnulationRemuneration[]   @relation("CptAnnulationRemunerationCreePar")
+  cptAnnulationsRattachement   CptAnnulationRattachement[]   @relation("CptAnnulationRattachementCreePar")
   cptTropVersesCrees           CptTropVerse[]                @relation("CptTropVerseCreePar")
   cptAlertesTraitees          CptAlerteControle[]        @relation("CptAlerteControleTraiteePar")
   cptRecuperationsTropVerse    CptRecuperationTropVerse[]    @relation("CptRecuperationTropVerseCreePar")
@@ -3317,6 +3318,8 @@ model CptRattachement {
   majAt                   DateTime               @updatedAt
 
   lignesTaxe CptLigneTaxe[]
+  /// Annulation d'un rattachement validé (C-83) : le rattachement n'est pas modifié, il ne compte plus.
+  annulation CptAnnulationRattachement?
 
   @@index([encaissementId, statut])
   @@index([echeanceId, statut])
@@ -3840,4 +3843,19 @@ model CptAffectationReimputation {
 
   @@unique([recuperationId, ligneRemunerationId])
   @@index([ligneRemunerationId])
+}
+
+/// Annulation d'un rattachement VALIDÉ (C-83) : ajout seul, une seule par rattachement, jamais par le validateur ni le confirmateur.
+/// Seule la pièce Odoo de contre-passation, d'abord vide, se renseigne une fois ; suppression impossible (TRUNCATE avant la mise en service).
+model CptAnnulationRattachement {
+  id                   String          @id @default(cuid())
+  rattachementId       String          @unique
+  rattachement         CptRattachement @relation(fields: [rattachementId], references: [id], onDelete: Restrict)
+  date                 DateTime        @db.Date
+  motif                String
+  pieceOdoo            String?
+  dateComptabilisation DateTime?       @db.Date
+  creeParId            String
+  creePar              User            @relation("CptAnnulationRattachementCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
+  creeAt               DateTime        @default(now())
 }

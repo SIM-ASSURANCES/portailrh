@@ -35,6 +35,8 @@ import {
   type ParametresRapprochementCpt,
   type StatutRattachementCpt,
 } from "./cptRapprochement";
+import { MESSAGE_COUPLE_ANNULE_CPT } from "./cptAnnulationRattachement";
+import { RATTACHEMENT_VALIDE_CPT } from "./cptRattachementActif";
 
 export type CptRattachementDb = Prisma.TransactionClient;
 
@@ -61,11 +63,22 @@ export interface ParametresActionCpt {
 // ---------------------------------------------------------------------------------------------------------------------
 
 /** Verrouille les encaissements puis les échéances, chacun dans l'ordre de ses identifiants (ordre fixe : pas d'interblocage). */
-async function verrouiller(db: CptRattachementDb, encaissementIds: string[], echeanceIds: string[]): Promise<void> {
+export async function verrouillerRattachementsCpt(db: CptRattachementDb, encaissementIds: string[], echeanceIds: string[]): Promise<void> {
   const encs = [...new Set(encaissementIds)].sort();
   const echs = [...new Set(echeanceIds)].sort();
   if (encs.length > 0) await db.$queryRaw`SELECT "id" FROM "CptEncaissement" WHERE "id" = ANY(${encs}::text[]) ORDER BY "id" FOR UPDATE`;
   if (echs.length > 0) await db.$queryRaw`SELECT "id" FROM "CptEcheance" WHERE "id" = ANY(${echs}::text[]) ORDER BY "id" FOR UPDATE`;
+}
+
+/** Couples (encaissement, échéance) portant un rattachement annulé, parmi ceux demandés (clés `cleRattachementCpt`). */
+async function couplesAnnulesCpt(db: CptRattachementDb, couples: readonly { encaissementId: string; echeanceId: string }[]): Promise<Set<string>> {
+  if (couples.length === 0) return new Set();
+  const annules = await db.cptRattachement.findMany({
+    where: { encaissementId: { in: [...new Set(couples.map((c) => c.encaissementId))] }, annulation: { isNot: null } },
+    select: { encaissementId: true, echeanceId: true },
+  });
+  const demandes = new Set(couples.map((c) => cleRattachementCpt(c)));
+  return new Set(annules.map((a) => cleRattachementCpt(a)).filter((cle) => demandes.has(cle)));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -155,7 +168,10 @@ export async function lancerRapprochementCpt(
   // proposition du chèque naît dans ce passage). Un groupe se retire en entier.
   const couvertes = await refusLignesCouvertesCpt(db, resultat.propositions, resultat.propositions);
   const groupesEcartes = new Set(resultat.propositions.filter((x) => x.groupe && couvertes.has(cleRattachementCpt(x))).map((x) => x.groupe));
-  const retenues = resultat.propositions.filter((x) => !couvertes.has(cleRattachementCpt(x)) && !(x.groupe && groupesEcartes.has(x.groupe)));
+  // C-83 : un couple annulé reste pris (garde d'unicité en base) ; le moteur ne le repropose pas, un groupe se retire en entier.
+  const pris = await couplesAnnulesCpt(db, resultat.propositions);
+  for (const x of resultat.propositions) if (x.groupe && pris.has(cleRattachementCpt(x))) groupesEcartes.add(x.groupe);
+  const retenues = resultat.propositions.filter((x) => !couvertes.has(cleRattachementCpt(x)) && !pris.has(cleRattachementCpt(x)) && !(x.groupe && groupesEcartes.has(x.groupe)));
   const retires = new Set(resultat.propositions.map((x) => x.encaissementId));
   for (const x of retenues) retires.delete(x.encaissementId);
 
@@ -351,7 +367,7 @@ export async function validerRattachementsCpt(
   // 1. Lecture préalable pour connaître ce qu'il faut verrouiller, 2. verrous dans l'ordre fixe, 3. relecture sous verrou.
   const apercu = await lireAvecGroupes(db, [...new Set(ids)]);
   if (apercu.length === 0) return { ok: false, message: MESSAGE_RATTACHEMENT_INTROUVABLE_CPT };
-  await verrouiller(db, apercu.map((l) => l.encaissementId), apercu.map((l) => l.echeanceId));
+  await verrouillerRattachementsCpt(db, apercu.map((l) => l.encaissementId), apercu.map((l) => l.echeanceId));
   const lus = await lireAvecGroupes(db, [...new Set(ids)]);
 
   const encIds = [...new Set(lus.map((l) => l.encaissementId))];
@@ -359,8 +375,8 @@ export async function validerRattachementsCpt(
   const [encaissements, echeances, sommesEnc, sommesEch] = await Promise.all([
     db.cptEncaissement.findMany({ where: { id: { in: encIds } }, select: { id: true, montant: true, montantPasUnePrime: true } }),
     db.cptEcheance.findMany({ where: { id: { in: echIds } }, select: { id: true, montantDu: true, etat: true } }),
-    db.cptRattachement.groupBy({ by: ["encaissementId"], where: { encaissementId: { in: encIds }, statut: "VALIDE" }, _sum: { montant: true } }),
-    db.cptRattachement.groupBy({ by: ["echeanceId"], where: { echeanceId: { in: echIds }, statut: "VALIDE" }, _sum: { montant: true } }),
+    db.cptRattachement.groupBy({ by: ["encaissementId"], where: { ...RATTACHEMENT_VALIDE_CPT, encaissementId: { in: encIds } }, _sum: { montant: true } }),
+    db.cptRattachement.groupBy({ by: ["echeanceId"], where: { ...RATTACHEMENT_VALIDE_CPT, echeanceId: { in: echIds } }, _sum: { montant: true } }),
   ]);
   const montantEnc = new Map(encaissements.map((e) => [e.id, centimes(e.montant)]));
   const pasUnePrime = new Map(encaissements.map((e) => [e.id, centimes(e.montantPasUnePrime)]));
@@ -539,7 +555,7 @@ export async function identifierManuellementCpt(
   if (new Set(p.parts.map((x) => x.echeanceId)).size !== p.parts.length) return { ok: false, message: "Une échéance ne peut figurer qu'une fois." };
   if (p.parts.some((x) => x.montant <= ZERO)) return { ok: false, message: "Chaque montant doit être positif." };
 
-  await verrouiller(db, [p.encaissementId], p.parts.map((x) => x.echeanceId));
+  await verrouillerRattachementsCpt(db, [p.encaissementId], p.parts.map((x) => x.echeanceId));
   const enc = await db.cptEncaissement.findUnique({ where: { id: p.encaissementId }, select: { id: true, typeFlux: true, statut: true, resteARattacher: true } });
   if (!enc) return { ok: false, message: "Encaissement introuvable." };
   if (enc.typeFlux !== "ENCAISSEMENT" || enc.statut !== "A_RATTACHER") return { ok: false, message: "Cet encaissement n'attend plus de rattachement." };
@@ -554,6 +570,9 @@ export async function identifierManuellementCpt(
     const e = echeances.find((x) => x.id === part.echeanceId);
     if (!e || e.etat !== "OUVERTE") return { ok: false, message: "Une des échéances choisies n'est plus ouverte." };
     if (part.montant > centimes(e.montantDu) - centimes(e.montantRegle)) return { ok: false, message: "Une part dépasse ce qu'il reste dû sur son échéance." };
+  }
+  if ((await couplesAnnulesCpt(db, p.parts.map((x) => ({ encaissementId: p.encaissementId, echeanceId: x.echeanceId })))).size > 0) {
+    return { ok: false, message: MESSAGE_COUPLE_ANNULE_CPT };
   }
   const existant = await db.cptRattachement.count({
     where: { encaissementId: p.encaissementId, echeanceId: { in: p.parts.map((x) => x.echeanceId) }, statut: { in: ["PROPOSE", "CONFIRME", "VALIDE"] } },
@@ -604,7 +623,7 @@ export async function classerPasUnePrimeCpt(
   if (motif.length < MOTIF_PAS_UNE_PRIME_MIN_CPT) return { ok: false, message: `Le motif est obligatoire (${MOTIF_PAS_UNE_PRIME_MIN_CPT} caractères au moins).` };
   if (p.montant <= ZERO) return { ok: false, message: "Le montant doit être positif." };
 
-  await verrouiller(db, [p.encaissementId], []);
+  await verrouillerRattachementsCpt(db, [p.encaissementId], []);
   const enc = await db.cptEncaissement.findUnique({
     where: { id: p.encaissementId },
     select: { typeFlux: true, statut: true, montant: true, resteARattacher: true, montantPasUnePrime: true, motifPasUnePrime: true },
@@ -743,7 +762,7 @@ export async function choisirSuggestionRattachementCpt(
   p: ParametresActionCpt & { encaissementId: string; echeanceId: string },
 ): Promise<{ ok: true; id: string; numPolice: string; rang: number } | { ok: false; message: string }> {
   await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('cpt:rapprochement'))`;
-  await verrouiller(db, [p.encaissementId], [p.echeanceId]);
+  await verrouillerRattachementsCpt(db, [p.encaissementId], [p.echeanceId]);
   const enc = await lireEncaissementSansProposition(db, p.encaissementId);
   if (!enc.ok) return enc;
   // La même garde que l'identification manuelle (C-67), avec la même raison, relue sous les verrous.
