@@ -9,6 +9,7 @@ import {
   chargerTropVersesCpt,
   cleRattachementCpt,
   controlePayeurTropVerseCpt,
+  mentionDateOrigineCpt,
   LIBELLE_METHODE_RATTACHEMENT_CPT,
   LIBELLE_NIVEAU_PREUVE_CPT,
   listerContratsACreerCpt,
@@ -60,7 +61,7 @@ export default async function RattachementsPage({ searchParams }: { searchParams
   const q = typeof recherche.q === "string" ? recherche.q.slice(0, 60) : "";
 
   const inclusion = {
-    encaissement: { select: { reference: true, dateValeur: true, payeur: true } },
+    encaissement: { select: { reference: true, dateValeur: true, dateOrigine: true, payeur: true } },
     echeance: { select: { rang: true, contrat: { select: { numPolice: true, client: { select: { nom: true } } } } } },
     confirmePar: { select: { fullName: true } },
   } as const;
@@ -75,7 +76,7 @@ export default async function RattachementsPage({ searchParams }: { searchParams
       where: SANS_PROPOSITION,
       orderBy: [{ dateValeur: "asc" }, { reference: "asc" }],
       take: SANS_PROPOSITION_MAX,
-      select: { id: true, reference: true, dateValeur: true, payeur: true, libelle: true, telephone: true, montant: true, resteARattacher: true },
+      select: { id: true, reference: true, dateValeur: true, dateOrigine: true, payeur: true, libelle: true, telephone: true, montant: true, resteARattacher: true },
     }),
   ]);
 
@@ -120,7 +121,7 @@ export default async function RattachementsPage({ searchParams }: { searchParams
     id: r.id,
     groupe: r.groupe,
     encaissement: r.encaissement.reference,
-    dateValeur: formaterDateCpt(r.encaissement.dateValeur),
+    dateValeur: mentionDateOrigineCpt(formaterDateCpt(r.encaissement.dateValeur), r.encaissement.dateOrigine ? formaterDateCpt(r.encaissement.dateOrigine) : null),
     payeur: r.encaissement.payeur ?? "—",
     police: r.echeance.contrat.numPolice,
     client: r.echeance.contrat.client.nom,
@@ -202,7 +203,7 @@ export default async function RattachementsPage({ searchParams }: { searchParams
           rows={sansProposition.map((e) => ({
             id: e.id,
             reference: e.reference,
-            dateValeur: formaterDateCpt(e.dateValeur),
+            dateValeur: mentionDateOrigineCpt(formaterDateCpt(e.dateValeur), e.dateOrigine ? formaterDateCpt(e.dateOrigine) : null),
             payeur: e.payeur ?? "—",
             telephone: e.telephone ?? "",
             montant: formaterMontantCpt(e.montant),

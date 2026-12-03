@@ -71,6 +71,14 @@
 | **Q53** | **Doubles comptages** : quels indices retenez-vous (aujourd'hui même montant et même référence, ou à un jour près même téléphone, référence du client ou payeur ; 30 jours pour la ligne de banque d'un chèque ou d'espèces non retrouvés) ? | Anomalies |
 | **Q54** | **Référence partagée** : un paiement groupé (même PaiementID du bordereau) n'est pas mémorisé sur les contrats : faut-il l'enregistrer pour ne plus le signaler ? | Anomalies, production |
 | **Q55** | **Anomalie traitée** : un traitement peut-il être annulé s'il a été saisi par erreur ? Aujourd'hui non (ajout seul) ; seul un fait différent revient. | Anomalies |
+| **Q56** | **Clôture** : les mois se clôturent-ils strictement dans l'ordre, et un mois antérieur au dernier mois clôturé doit-il être fermé lui aussi ? (Retenu : oui aux deux.) | Clôture |
+| **Q57** | **Contrôles de clôture** : quels contrôles doivent empêcher la clôture ? Un encaissement non identifié doit-il bloquer le mois, ou pouvoir être reporté ? | Clôture |
+| **Q58** | **Relevé reçu après la clôture** : la ligne est enregistrée à la date du jour avec sa date d'origine, et la taxe se calcule au taux du jour d'origine. Est-ce correct ? L'ancienneté des relances doit-elle compter depuis la date d'origine ? | Clôture |
+| **Q59** | **Taxe d'un encaissement d'un mois clôturé** : l'imputer au premier mois ni déclaré ni clôturé convient-il, ou faut-il une déclaration rectificative ? | Clôture |
+| **Q60** | **Relevé d'un partenaire sur une période clôturée** : faut-il vraiment exclure un contrat ou une convention saisis après la clôture ? Où doivent-ils apparaître pour le partenaire ? | Clôture |
+| **Q61** | **Retrait ou annulation à effet dans un mois clôturé** : l'appliquer au premier jour de la période ouverte laisse dues les échéances intermédiaires. Est-ce la règle voulue ? | Clôture |
+| **Q62** | **Écritures tardives sur un mois clôturé** (contrat importé tard, validation ou annulation sur un encaissement du mois) : les autoriser et les lister suffit-il ? | Clôture |
+| **Q63** | **Prime acquise / non acquise** (avec Q8) : quels contrats doivent figurer dans la photo mensuelle, et sur quelle prime (hors taxe, accessoires compris ou non) ? | Clôture |
 
 ### Chèques et espèces (GC-4f)
 

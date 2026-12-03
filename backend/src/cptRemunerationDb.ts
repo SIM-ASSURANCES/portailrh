@@ -30,7 +30,7 @@ import { regleApresDateCpt, type ValidationDateeCpt } from "./cptAnnulationRatta
  */
 export type RemunerationDbCpt = Pick<
   PrismaClient,
-  "cptPartenaire" | "cptConvention" | "cptContrat" | "cptLigneRemuneration" | "cptDecisionModeRemuneration" | "cptRattachement"
+  "cptPartenaire" | "cptConvention" | "cptContrat" | "cptLigneRemuneration" | "cptDecisionModeRemuneration" | "cptRattachement" | "cptPeriode"
 >;
 
 const ZERO = BigInt(0);
@@ -47,6 +47,7 @@ const jour = (d: Date) => d.toISOString().slice(0, 10);
 
 export const SELECT_CONTRAT_REMUNERATION_CPT = {
   id: true,
+  creeAt: true,
   numPolice: true,
   statut: true,
   abandonneLe: true,
@@ -59,6 +60,7 @@ export const SELECT_CONTRAT_REMUNERATION_CPT = {
   echeances: {
     select: {
       id: true,
+      creeAt: true,
       rang: true,
       datePrevue: true,
       etat: true,
@@ -318,6 +320,13 @@ async function chargerRegleApres(db: Pick<PrismaClient, "cptRattachement">, eche
   return new Map([...parEcheance].map(([id, liste]) => [id, regleApresDateCpt(liste, au)]));
 }
 
+/** Instant de la clôture du mois de ce jour, `null` s'il n'est pas clôturé. */
+async function instantClotureCpt(db: Pick<PrismaClient, "cptPeriode">, jourDemande: string): Promise<Date | null> {
+  // La première clôture qui a fermé ce mois (la sienne, ou celle d'un mois postérieur).
+  const periode = await db.cptPeriode.findFirst({ where: { mois: { gte: new Date(`${jourDemande.slice(0, 7)}-01T00:00:00.000Z`) }, statut: "CLOTUREE" }, orderBy: { mois: "asc" }, select: { clotureeAt: true } });
+  return periode?.clotureeAt ?? null;
+}
+
 /**
  * `null` si le partenaire n'existe pas. `aLaDate` (jour passé, C-43) : la rémunération TELLE QU'ELLE ÉTAIT ce jour-là (primes
  * abandonnées, encaissé, opérations et décisions de mode datés au plus tard ce jour). Sans elle : la situation d'aujourd'hui.
@@ -331,11 +340,17 @@ export async function chargerRemunerationPartenaireCpt(
   const partenaire = await db.cptPartenaire.findUnique({ where: { id: partenaireId }, select: { id: true, nom: true, estClient: true, estGestionnaire: true } });
   if (!partenaire) return null;
   const enregistrees = await chargerLignesEnregistreesCpt(db, partenaireId, aLaDate);
-  const [conventions, decisionsLues, creance] = await Promise.all([
+  // GC-10 10b : le relevé d'une période CLÔTURÉE ignore ce qui a été saisi après la clôture (contrats, échéances, conventions) ; ce qui
+  // a déjà donné lieu à un versement reste.
+  const saisieAvant = aLaDate ? await instantClotureCpt(db, aLaDate) : null;
+  const figees = new Set(enregistrees.map((l) => l.conventionId));
+  const tardives = saisieAvant ? new Set((await db.cptConvention.findMany({ where: { creeAt: { gt: saisieAvant } }, select: { id: true } })).map((c) => c.id)) : new Set<string>();
+  const [toutesConventions, decisionsLues, creance] = await Promise.all([
     conventionsDuBeneficiaire(db, partenaireId, enregistrees.map((l) => l.conventionId)),
     db.cptDecisionModeRemuneration.findMany({ where: { partenaireId, ...(aLaDate ? { creeAt: { lt: lendemain(aLaDate) } } : {}) }, select: { contratId: true, partenaireId: true, nature: true, mode: true, creeAt: true } }),
     chargerCreancePartenaire(db, partenaire, aujourdhui),
   ]);
+  const conventions = toutesConventions.filter((c) => !tardives.has(c.id) || figees.has(c.id));
   const decisions: DecisionModeCpt[] = decisionsLues.map((d) => ({
     contratId: d.contratId,
     beneficiaireId: d.partenaireId,
@@ -347,11 +362,17 @@ export async function chargerRemunerationPartenaireCpt(
   const filtres: Prisma.CptContratWhereInput[] = filtreContratsConcernes(conventions, partenaireId);
   const figes = [...new Set(enregistrees.map((l) => l.contratId))];
   if (figes.length > 0) filtres.push({ id: { in: figes } });
-  const contratsLus = filtres.length > 0 ? await db.cptContrat.findMany({ where: { OR: filtres }, select: SELECT_CONTRAT_REMUNERATION_CPT }) : [];
+  const lus = filtres.length > 0 ? await db.cptContrat.findMany({ where: { OR: filtres }, select: SELECT_CONTRAT_REMUNERATION_CPT }) : [];
+  const versees = new Set(enregistrees.filter((l) => l.paye !== ZERO).map((l) => l.echeanceId));
+  const contratsLus = !saisieAvant
+    ? lus
+    : lus
+        .map((c) => ({ ...c, echeances: c.echeances.filter((e) => e.creeAt <= saisieAvant || versees.has(e.id)) }))
+        .filter((c) => c.creeAt <= saisieAvant || c.echeances.some((e) => versees.has(e.id)));
 
   const regleApres = aLaDate ? await chargerRegleApres(db, contratsLus.flatMap((c) => c.echeances.map((e) => e.id)), aLaDate) : new Map<string, bigint>();
   // Échéances déjà touchées par un versement à la date demandée : jamais retirées du relevé de cette date.
-  const aGarder = new Set(enregistrees.filter((l) => l.paye !== ZERO).map((l) => l.echeanceId));
+  const aGarder = versees;
   const lignes: LigneRemunerationCalculeeCpt[] = [];
   const conflits: ConflitConventionCpt[] = [];
   const contrats = new Map<string, ContratRemunereInfoCpt>();

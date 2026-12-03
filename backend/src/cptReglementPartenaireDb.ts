@@ -32,7 +32,7 @@ const dateUtc = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
 /** Une période clôturée refuse toute écriture datée dans son mois (RG-08). */
 export async function moisCloturePourCpt(db: RemunerationEcritureDbCpt, date: string): Promise<boolean> {
-  const cloture = await db.cptPeriode.findFirst({ where: { mois: dateUtc(`${date.slice(0, 7)}-01`), statut: "CLOTUREE" }, select: { mois: true } });
+  const cloture = await db.cptPeriode.findFirst({ where: { mois: { gte: dateUtc(`${date.slice(0, 7)}-01`) }, statut: "CLOTUREE" }, select: { mois: true } });
   return cloture !== null;
 }
 

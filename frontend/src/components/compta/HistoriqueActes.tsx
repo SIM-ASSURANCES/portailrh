@@ -43,6 +43,11 @@ export function HistoriqueActes({ historique }: { historique: HistoriqueActesCpt
                 <li key={a.id} className="flex flex-wrap items-baseline gap-x-2" data-acte={a.type} data-acte-date={a.date}>
                   <span className="tabular-nums">{jour(a.date)}</span>
                   <span className="font-semibold">{a.libelle}</span>
+                  {a.dateOrigine && (
+                    <span className="text-xs text-muted-foreground" data-acte-date-origine>
+                      (effet d&apos;origine le {jour(a.dateOrigine)}, mois clôturé)
+                    </span>
+                  )}
                   <span className="font-semibold tabular-nums" data-acte-prime>
                     {formaterMontantCpt(a.primeTtc)} FCFA TTC
                   </span>

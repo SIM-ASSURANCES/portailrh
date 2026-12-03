@@ -124,7 +124,7 @@ export interface NouvelleEcheanceCpt extends EcheanceCalculee {
   remplaceEcheanceId: string | null;
 }
 
-export type TypeSignalementActeCpt = "ACTE_ECHEANCIER_A_VERIFIER" | "ECHEANCIER_NON_GENERE" | "RISTOURNE_A_RENDRE" | "ACTE_MONTANT_ANNULATION" | "PAIEMENT_DECLARE_SUR_ACTE";
+export type TypeSignalementActeCpt = "ACTE_ECHEANCIER_A_VERIFIER" | "ECHEANCIER_NON_GENERE" | "RISTOURNE_A_RENDRE" | "ACTE_MONTANT_ANNULATION" | "PAIEMENT_DECLARE_SUR_ACTE" | "ACTE_PERIODE_CLOTUREE";
 
 export interface SignalementActeCpt {
   type: TypeSignalementActeCpt;
@@ -294,6 +294,25 @@ function planAnnulation(contrat: ContratActesCpt, s: SaisieActeCpt, reduction: b
     });
   }
   return { abandons: abandonnees.map((e) => e.id), creations: [], signalements: [...signalements, ...signalerEnAttente(abandonnees)] };
+}
+
+/**
+ * Retrait ou annulation à effet dans un mois clôturé (GC-10 10b) : appliqué au premier jour de la période ouverte (`dateOuverte`). Les
+ * échéances dues avant ce jour restent dues. L'acte doit être cohérent à sa date d'effet D'ORIGINE ; s'il ne l'est plus à la date
+ * d'application, il n'est pas appliqué (jamais de date devinée).
+ */
+export function planifierActeEnPeriodeOuverteCpt(contrat: ContratActesCpt, s: SaisieActeCpt, dateOuverte: string): ResultatPlanActeCpt & { saisie: SaisieActeCpt } {
+  const concerne = (s.type === "RETRAIT" || s.type === "ANNULATION") && s.date < dateOuverte;
+  const origine = planifierActeCpt(contrat, s);
+  if (!concerne || !origine.ok) return { ...origine, saisie: s };
+  const saisie = { ...s, date: dateOuverte };
+  const fr = (d: string) => d.split("-").reverse().join("/");
+  const prefixe = `Effet au ${fr(s.date)}, dans un mois clôturé : l'acte ne peut s'appliquer qu'à partir du ${fr(dateOuverte)}`;
+  if (s.dateFin < dateOuverte) return { ok: false, message: `${prefixe}, après la fin qu'il indique (${fr(s.dateFin)}). Il n'est pas appliqué.`, saisie };
+  const r = planifierActeCpt(contrat, saisie);
+  if (!r.ok) return { ok: false, message: `${prefixe}. ${r.message}`, saisie };
+  const signalement: SignalementActeCpt = { type: "ACTE_PERIODE_CLOTUREE", message: `${prefixe} : il est appliqué à cette date, la date d'effet d'origine est conservée et les échéances dues avant restent dues.` };
+  return { ok: true, plan: { ...r.plan, signalements: [signalement, ...r.plan.signalements] }, saisie };
 }
 
 /**

@@ -6,6 +6,7 @@
 //    neutralisation classe le reste « pas une prime » avec son motif (RG-03) ; rien n'est supprimé ni réécrit.
 // Aucun import d'`enc*` ou de `treso*` (règle d'indépendance du module).
 
+import { dansLaFenetreReconnaissanceCpt, dateReconnaissanceCpt } from "./cptCloture";
 import type { Prisma, PrismaClient } from "./generated/prisma/client";
 import { ecrireAudit } from "./cptAudit";
 import {
@@ -311,11 +312,11 @@ export async function enregistrerRemiseCpt(
       montant: totalTexte,
       montantPasUnePrime: 0,
       resteARattacher: totalTexte,
-      dateValeur: bornes,
       rattachements: { none: RATTACHEMENT_VIVANT_CPT },
       lignesTaxe: { none: {} },
+      AND: [dansLaFenetreReconnaissanceCpt(bornes)],
     },
-    select: { id: true, compteId: true, dateValeur: true, montant: true },
+    select: { id: true, compteId: true, dateValeur: true, dateOrigine: true, montant: true },
   });
   const autres = await db.cptRemise.findMany({
     where: { id: { not: remise.id }, compteBanqueId: banque.id, total: totalTexte, sortie: { transfertSortant: { is: null } } },
@@ -323,7 +324,7 @@ export async function enregistrerRemiseCpt(
   });
   const appariement = apparierRemiseCpt(
     { reference: `REMISE-${reference}`, date: p.date, total, compteCaisseId: caisse.id },
-    libres.map((l) => ({ id: l.id, compteId: l.compteId, dateValeur: iso(l.dateValeur), montant: centimes(l.montant) })),
+    libres.map((l) => ({ id: l.id, compteId: l.compteId, dateValeur: iso(dateReconnaissanceCpt(l)), montant: centimes(l.montant) })),
     autres.map((a) => ({ date: iso(a.date), total: centimes(a.total) })),
   );
   let retrouvee = false;
@@ -349,6 +350,7 @@ const SELECTION_LIGNE_BANQUE = {
   typeFlux: true,
   statut: true,
   dateValeur: true,
+  dateOrigine: true,
   montant: true,
   resteARattacher: true,
   montantPasUnePrime: true,
@@ -361,7 +363,7 @@ const candidate = (l: LigneBanqueLue): LigneBanqueCandidateCpt => ({
   compteId: l.compteId,
   typeFlux: l.typeFlux,
   statut: l.statut,
-  dateValeur: iso(l.dateValeur),
+  dateValeur: iso(dateReconnaissanceCpt(l)),
   montant: centimes(l.montant),
   resteARattacher: centimes(l.resteARattacher),
   montantPasUnePrime: centimes(l.montantPasUnePrime),
@@ -579,7 +581,7 @@ export async function refusLignesCouvertesCpt(
   if (paires.length === 0) return refus;
   const lignes = await db.cptEncaissement.findMany({
     where: { id: { in: [...new Set(paires.map((p) => p.encaissementId))] }, typeFlux: "ENCAISSEMENT", compte: { type: { in: [...TYPES_COMPTE_DE_REMISE_CPT] } } },
-    select: { id: true, compteId: true, typeFlux: true, dateValeur: true, montant: true, compte: { select: { type: true } } },
+    select: { id: true, compteId: true, typeFlux: true, dateValeur: true, dateOrigine: true, montant: true, compte: { select: { type: true } } },
   });
   if (lignes.length === 0) return refus;
   const ligneParId = new Map(lignes.map((l) => [l.id, l]));
@@ -607,7 +609,7 @@ export async function refusLignesCouvertesCpt(
 
   for (const paire of candidates) {
     const l = ligneParId.get(paire.encaissementId)!;
-    const ligne = { compteId: l.compteId, compteType: l.compte.type, typeFlux: l.typeFlux, dateValeur: iso(l.dateValeur), montant: centimes(l.montant) };
+    const ligne = { compteId: l.compteId, compteType: l.compte.type, typeFlux: l.typeFlux, dateValeur: iso(dateReconnaissanceCpt(l)), montant: centimes(l.montant) };
     for (const c of couvertures) {
       const remise = c.encaissement.remiseLigne?.remise;
       if (!memeDu.get(paire.echeanceId)!.has(c.echeanceId) || remise?.sortie.transfertSortant) continue;
@@ -661,7 +663,7 @@ export async function chargerRemisesCpt(
 ): Promise<{ nonRetrouvees: RemiseSuivieCpt[]; retrouvees: RemiseSuivieCpt[]; nbEnAttente: number; nbNonRetrouvees: number; nbRetrouvees: number }> {
   const aujourdhui = iso(p.maintenant ?? new Date());
   const include = {
-    sortie: { select: { reference: true, transfertSortant: { select: { encaissementEntrant: { select: { reference: true, dateValeur: true } } } } } },
+    sortie: { select: { reference: true, transfertSortant: { select: { encaissementEntrant: { select: { reference: true, dateValeur: true, dateOrigine: true } } } } } },
     compteCaisse: { select: { libelle: true } },
     compteBanque: { select: { libelle: true } },
     lignes: { select: { encaissement: { select: { cheque: { select: { statut: true } } } } } },
@@ -686,7 +688,7 @@ export async function chargerRemisesCpt(
           compteId: r.compteBanqueId,
           montant: r.total,
           typeFlux: "ENCAISSEMENT",
-          dateValeur: { gte: new Date(r.date.getTime() - FENETRE_REMISE_JOURS_CPT * 86_400_000) },
+          AND: [dansLaFenetreReconnaissanceCpt({ gte: new Date(r.date.getTime() - FENETRE_REMISE_JOURS_CPT * 86_400_000) })],
         },
         orderBy: [{ dateValeur: "asc" }, { reference: "asc" }],
         take: CANDIDATES_PAR_REMISE_MAX,
@@ -696,7 +698,7 @@ export async function chargerRemisesCpt(
         id: l.id,
         reference: l.reference,
         referenceReleve: l.referenceReleve,
-        date: iso(l.dateValeur),
+        date: iso(dateReconnaissanceCpt(l)),
         libelle: l.libelle ?? l.payeur,
         refus: refusRapprochementRemiseCpt({ compteBanqueId: r.compteBanqueId, total: centimes(r.total), date: iso(r.date), retrouvee: false }, candidate(l)),
       }));
@@ -714,7 +716,7 @@ export async function chargerRemisesCpt(
       nbImpayes: r.lignes.filter((l) => l.encaissement.cheque?.statut === "IMPAYE").length,
       etat,
       age,
-      ligneReleve: transfert ? { reference: transfert.encaissementEntrant.reference, date: iso(transfert.encaissementEntrant.dateValeur) } : null,
+      ligneReleve: transfert ? { reference: transfert.encaissementEntrant.reference, date: iso(dateReconnaissanceCpt(transfert.encaissementEntrant)) } : null,
       candidates,
     };
   };

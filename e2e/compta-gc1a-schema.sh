@@ -266,7 +266,7 @@ docker exec -i "$NOM" psql -U postgres -d compta_act -v ON_ERROR_STOP=1 -q < bac
 # Ordre de fusion : GC-4f (20261211090000) est déjà appliquée quand arrive celle de GC-3d (20261210090000, horodatage antérieur).
 psql_cpt -d postgres -c 'CREATE DATABASE compta_ordre' >/dev/null
 SANS="backend/prisma/.migrations_sans_actes"; CONF="backend/prisma7.sans-actes.config.ts"
-rm -rf "$SANS" "$CONF"; cp -r backend/prisma/migrations "$SANS"; rm -rf "$SANS/20261210090000_compta_actes" "$SANS/20261210100000_compta_actes_attente" "$SANS/20261213090000_compta_corrections" "$SANS/20261213100000_compta_annulation_rattachement" "$SANS/20261214090000_compta_suites_corr" "$SANS/20261215090000_compta_anomalies" "$SANS/20261215110000_compta_anomalies_perf" # les dernieres dependent des actes
+rm -rf "$SANS" "$CONF"; cp -r backend/prisma/migrations "$SANS"; rm -rf "$SANS/20261210090000_compta_actes" "$SANS/20261210100000_compta_actes_attente" "$SANS/20261213090000_compta_corrections" "$SANS/20261213100000_compta_annulation_rattachement" "$SANS/20261214090000_compta_suites_corr" "$SANS/20261215090000_compta_anomalies" "$SANS/20261215100000_compta_cloture" "$SANS/20261215110000_compta_anomalies_perf" # les dernieres dependent des actes
 sed 's|path: "prisma/migrations"|path: "prisma/.migrations_sans_actes"|' backend/prisma7.config.ts > "$CONF"
 ORDRE="postgresql://postgres:pw@localhost:${PORT}/compta_ordre?schema=public"
 (DATABASE_URL="$ORDRE" bash -c 'cd backend && npx prisma migrate deploy --config prisma7.sans-actes.config.ts 2>&1 | grep -E "successfully applied|rror"')
@@ -286,5 +286,13 @@ for m in 20261214090000_compta_suites_corr 20261215090000_compta_anomalies 20261
 done
 (DATABASE_URL="postgresql://postgres:pw@localhost:${PORT}/compta_anom?schema=public" bash -c 'cd backend && npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code --config prisma7.config.ts >/dev/null 2>&1') && echo "OK  migrate diff vide après le rejeu" || { echo "KO : écart après rejeu"; exit 1; }
 DATABASE_URL="postgresql://postgres:pw@localhost:${PORT}/compta_anom?schema=public" npx tsx e2e/compta-gc10a-identite.ts | tail -20
+
+echo "== 26. Clôture mensuelle (GC-10 10b) : migration rejouée et verrou en base, sur une base FRAÎCHE =="
+psql_cpt -d postgres -c 'CREATE DATABASE compta_clo' >/dev/null
+(DATABASE_URL="postgresql://postgres:pw@localhost:${PORT}/compta_clo?schema=public" bash -c 'cd backend && npx prisma migrate deploy --config prisma7.config.ts 2>&1 | grep -E "successfully applied|rror"')
+docker exec -i "$NOM" psql -U postgres -d compta_clo -v ON_ERROR_STOP=1 -q < backend/prisma/migrations/20261215100000_compta_cloture/migration.sql >/dev/null 2>&1 && echo "OK  SQL de la migration 20261215100000_compta_cloture rejoué sans erreur" || { echo "KO : rejeu de la migration de clôture"; exit 1; }
+(DATABASE_URL="postgresql://postgres:pw@localhost:${PORT}/compta_clo?schema=public" bash -c 'cd backend && npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code --config prisma7.config.ts >/dev/null 2>&1') && echo "OK  migrate diff vide après le rejeu" || { echo "KO : écart après rejeu"; exit 1; }
+NB_VERROUS="$(docker exec "$NOM" psql -U postgres -d compta_clo -t -A -c "SELECT count(*) FROM pg_trigger WHERE tgname = 'cpt_periode_verrou'")"
+[ "$NB_VERROUS" = "15" ] && echo "OK  15 tables de faits verrouillées" || { echo "KO : $NB_VERROUS triggers de verrou"; exit 1; }
 
 echo "GC-1a, GC-1b, GC-1e, GC-1f, GC-2a, GC-2d, GC-3a, GC-3c, GC-4a, GC-4d, GC-5b, GC-5c, GC-6b, GC-8a, GC-8b, GC-8f, GC-9a et GC-9c : schéma, paramètres, tâches planifiées, formats d'import, référentiels, index de recherche, production, import de production, encaissements, import des relevés, rattachements, relances, rémunération des partenaires et migrations des 29 et 30 novembre vérifiés."

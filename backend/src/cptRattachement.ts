@@ -14,6 +14,7 @@
 
 import { randomUUID } from "node:crypto";
 
+import { dateReconnaissanceCpt } from "./cptCloture";
 import type { Prisma } from "./generated/prisma/client";
 import { ecrireAudit } from "./cptAudit";
 import { cleRattachementCpt, refusLignesCouvertesCpt, refusValidationChequesCpt } from "./cptCaisseDb";
@@ -156,13 +157,13 @@ export async function lancerRapprochementCpt(
     },
     orderBy: [{ dateValeur: "asc" }, { reference: "asc" }],
     take: limite,
-    select: { id: true, referenceReleve: true, referenceClient: true, dateValeur: true, resteARattacher: true, payeur: true },
+    select: { id: true, referenceReleve: true, referenceClient: true, dateValeur: true, dateOrigine: true, resteARattacher: true, payeur: true },
   });
   const encaissements: EncaissementARapprocher[] = lignes.map((l) => ({
     id: l.id,
     // La référence saisie par le payeur (souvent le numéro de police) passe avant celle de l'opérateur pour la méthode « référence ».
     referenceReleve: l.referenceClient?.trim() ? l.referenceClient : l.referenceReleve,
-    dateValeur: jour(l.dateValeur),
+    dateValeur: jour(dateReconnaissanceCpt(l)),
     montant: centimes(l.resteARattacher),
     payeur: l.payeur,
   }));

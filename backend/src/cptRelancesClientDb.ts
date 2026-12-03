@@ -19,7 +19,7 @@ import {
  * transaction de l'appelant avec leur ligne `CptAudit`. Le reste dû d'un client et l'encaissé prouvé viennent des mêmes sources que
  * le reste du module (`syntheseContratCreanceCpt`, rattachements `VALIDE`) : jamais un second calcul.
  */
-export type RelancesClientDbCpt = Pick<PrismaClient, "cptClient" | "cptContrat" | "cptRelance" | "cptPromesse" | "cptRattachement" | "cptAudit">;
+export type RelancesClientDbCpt = Pick<PrismaClient, "cptClient" | "cptContrat" | "cptRelance" | "cptPromesse" | "cptRattachement" | "cptAudit" | "cptPeriode">;
 
 export type ResultatEcritureRelanceCpt = { ok: true; message: string } | { ok: false; message: string; erreurs?: ErreursRelanceCpt };
 
@@ -70,6 +70,11 @@ export async function enregistrerRelanceCpt(
     else erreurs = { ...erreurs, ...Object.fromEntries(Object.entries(p.erreurs).map(([k, v]) => [k === "montant" ? "promesseMontant" : "promesseDate", v])) };
   }
   if (!relance.ok || Object.keys(erreurs).length > 0) return { ok: false, message: Object.values(erreurs)[0] ?? "Saisie invalide.", erreurs };
+  const faiteLe = relance.valeur.faiteLe;
+  if (await db.cptPeriode.findFirst({ where: { mois: { gte: enDate(`${faiteLe.slice(0, 7)}-01`) }, statut: "CLOTUREE" }, select: { id: true } })) {
+    const message = `Le mois ${faiteLe.slice(5, 7)}/${faiteLe.slice(0, 4)} est clôturé : aucune relance ne peut y être ajoutée.`;
+    return { ok: false, message, erreurs: { faiteLe: message } };
+  }
 
   const creee = await db.cptRelance.create({
     data: { clientId: client.id, canal: relance.valeur.canal, faiteLe: enDate(relance.valeur.faiteLe), commentaire: relance.valeur.commentaire, creeParId: entree.userId },

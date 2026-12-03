@@ -59,7 +59,7 @@ export const RUBRIQUES_COMPTA: readonly RubriqueCompta[] = [
   { cle: "partenaires", label: "Partenaires", icon: "users", permissions: ["cpt.consulter_remuneration"], href: "/compta/partenaires", lot: "GC-9" },
   { cle: "anomalies", label: "Anomalies", icon: "alert-triangle", permissions: [], href: "/compta/anomalies", lot: "GC-10a" },
   { cle: "odoo", label: "Comptabilité (Odoo)", icon: "book-text", permissions: ["cpt.preparer_ecritures"], lot: "GC-10" },
-  { cle: "cloture", label: "Clôture du mois", icon: "shield-check", permissions: ["cpt.cloturer_periode"], lot: "GC-10" },
+  { cle: "cloture", label: "Clôture du mois", icon: "shield-check", permissions: ["cpt.cloturer_periode"], href: "/compta/cloture", lot: "GC-10b" },
   { cle: "litiges", label: "Litiges", icon: "info", permissions: ["cpt.trancher_litige"], lot: "à préciser" },
   { cle: "parametres", label: "Paramètres", icon: "settings", permissions: ["cpt.parametrer"], href: "/compta/parametres", lot: "GC-3i" },
 ];

@@ -6,6 +6,7 @@
  * partagée, qu'aucun module ne détectait en permanence, sont écrits ici.
  */
 
+import { dateReconnaissanceCpt } from "./cptCloture";
 import { Prisma, type PrismaClient } from "./generated/prisma/client";
 import { listerTaxeARegulariserCpt } from "./cptAnnulationRattachementDb";
 import { traiterAnomalieCpt } from "./cptAnomalies";
@@ -58,7 +59,7 @@ function fait(type: TypeDetectionCpt, a: Omit<AnomalieDetecteeCpt, "type" | "tra
 // ---------------------------------------------------------------------------------------------------------------------
 
 interface PaireDoublonCpt {
-  aId: string; aRef: string; aDate: Date; aCompte: string; aLib: string; bId: string; bRef: string; bDate: Date; bLib: string; montant: Prisma.Decimal; motif: string;
+  aId: string; aRef: string; aDate: Date; aOrigine: Date | null; aCompte: string; aLib: string; bId: string; bRef: string; bDate: Date; bOrigine: Date | null; bLib: string; montant: Prisma.Decimal; motif: string;
 }
 
 const MOTIFS_DOUBLON: Record<string, string> = { ref: "même référence", tel: "même numéro de téléphone", cli: "même référence du client", pay: "même payeur" };
@@ -68,7 +69,7 @@ function faitsDoublons(paires: PaireDoublonCpt[]): AnomalieDetecteeCpt[] {
     fait("DOUBLE_COMPTAGE_COMPTES", {
       cle: cleFaitCpt.doubleComptage(p.aId, p.bId),
       libelle: `${p.aRef} (${p.aLib}) et ${p.bRef} (${p.bLib})`,
-      detail: `Même montant sur deux comptes, ${MOTIFS_DOUBLON[p.motif] ?? "même identifiant"}, les ${jourFr(iso(p.aDate))} et ${jourFr(iso(p.bDate))}.`,
+      detail: `Même montant sur deux comptes, ${MOTIFS_DOUBLON[p.motif] ?? "même identifiant"}, les ${jourFr(iso(p.aOrigine ?? p.aDate))} et ${jourFr(iso(p.bOrigine ?? p.bDate))}.`,
       date: iso(p.aDate > p.bDate ? p.aDate : p.bDate),
       compteId: p.aCompte,
       partenaireIds: [],
@@ -85,13 +86,16 @@ function faitsDoublons(paires: PaireDoublonCpt[]): AnomalieDetecteeCpt[] {
 export async function doublesComptagesCpt(db: CptDetectionDb): Promise<AnomalieDetecteeCpt[]> {
   return faitsDoublons(
     await db.$queryRaw<PaireDoublonCpt[]>`
-      SELECT x."id" AS "aId", x."reference" AS "aRef", x."dateValeur" AS "aDate", x."compteId" AS "aCompte", kx."libelle" AS "aLib",
-             y."id" AS "bId", y."reference" AS "bRef", y."dateValeur" AS "bDate", ky."libelle" AS "bLib", x."montant", p."motif"
+      SELECT x."id" AS "aId", x."reference" AS "aRef", x."dateValeur" AS "aDate", x."dateOrigine" AS "aOrigine", x."compteId" AS "aCompte", kx."libelle" AS "aLib",
+             y."id" AS "bId", y."reference" AS "bRef", y."dateValeur" AS "bDate", y."dateOrigine" AS "bOrigine", ky."libelle" AS "bLib", x."montant", p."motif"
       FROM "CptPaireDoublon" p
       JOIN "CptEncaissement" x ON x."id" = p."encaissementAId" AND x."typeFlux" = 'ENCAISSEMENT' AND x."montant" > x."montantPasUnePrime"
       JOIN "CptCompte" kx ON kx."id" = x."compteId" AND kx."type" <> 'CAISSE'
       JOIN "CptEncaissement" y ON y."id" = p."encaissementBId" AND y."typeFlux" = 'ENCAISSEMENT' AND y."montant" > y."montantPasUnePrime"
       JOIN "CptCompte" ky ON ky."id" = y."compteId" AND ky."type" <> 'CAISSE'
+      -- GC-10 10b : une ligne arrivée après clôture se compare à sa date d'origine (une paire inscrite sur sa seule date d'enregistrement tombe).
+      WHERE upper(btrim(x."referenceReleve")) = upper(btrim(y."referenceReleve"))
+        OR abs(COALESCE(x."dateOrigine", x."dateValeur") - COALESCE(y."dateOrigine", y."dateValeur")) <= 1
       ORDER BY greatest(x."dateValeur", y."dateValeur") DESC, x."reference", y."reference"`,
   );
 }
@@ -101,7 +105,7 @@ export async function doublesComptagesDirectsCpt(db: CptDetectionDb): Promise<An
   return faitsDoublons(
     await db.$queryRaw<PaireDoublonCpt[]>`
       WITH c AS (
-        SELECT e."id", e."compteId", e."montant", e."dateValeur", e."referenceReleve", e."telephone", e."referenceClient", e."payeur"
+        SELECT e."id", e."compteId", e."montant", COALESCE(e."dateOrigine", e."dateValeur") AS "dateValeur", e."referenceReleve", e."telephone", e."referenceClient", e."payeur"
         FROM "CptEncaissement" e JOIN "CptCompte" k ON k."id" = e."compteId" AND k."type" <> 'CAISSE'
         WHERE e."typeFlux" = 'ENCAISSEMENT' AND e."montant" > e."montantPasUnePrime"
       ), cles AS (
@@ -115,8 +119,8 @@ export async function doublesComptagesDirectsCpt(db: CptDetectionDb): Promise<An
           AND (a.cle LIKE 'ref:%' OR abs(a."dateValeur" - b."dateValeur") <= 1)
         GROUP BY a."id", b."id"
       )
-      SELECT p."aId", x."reference" AS "aRef", x."dateValeur" AS "aDate", x."compteId" AS "aCompte", kx."libelle" AS "aLib",
-             p."bId", y."reference" AS "bRef", y."dateValeur" AS "bDate", ky."libelle" AS "bLib", x."montant", p.motif
+      SELECT p."aId", x."reference" AS "aRef", x."dateValeur" AS "aDate", x."dateOrigine" AS "aOrigine", x."compteId" AS "aCompte", kx."libelle" AS "aLib",
+             p."bId", y."reference" AS "bRef", y."dateValeur" AS "bDate", y."dateOrigine" AS "bOrigine", ky."libelle" AS "bLib", x."montant", p.motif
       FROM p
       JOIN "CptEncaissement" x ON x."id" = p."aId" JOIN "CptCompte" kx ON kx."id" = x."compteId"
       JOIN "CptEncaissement" y ON y."id" = p."bId" JOIN "CptCompte" ky ON ky."id" = y."compteId"
@@ -162,13 +166,13 @@ async function referencesMultiples(db: CptDetectionDb): Promise<AnomalieDetectee
 async function remisesDouteuses(db: CptDetectionDb, delaiJours: number): Promise<AnomalieDetecteeCpt[]> {
   const lignes = await db.$queryRaw<{ remiseId: string; date: Date; total: Prisma.Decimal; sortie: string; banque: string; ligneId: string; ref: string; dateLigne: Date; apparie: string }[]>`
     SELECT r."id" AS "remiseId", r."date", r."total", s."reference" AS sortie, r."compteBanqueId" AS banque,
-           b."id" AS "ligneId", b."reference" AS ref, b."dateValeur" AS "dateLigne", e."reference" AS apparie
+           b."id" AS "ligneId", b."reference" AS ref, COALESCE(b."dateOrigine", b."dateValeur") AS "dateLigne", e."reference" AS apparie
     FROM "CptRemise" r
     JOIN "CptEncaissement" s ON s."id" = r."sortieId"
     JOIN "CptTransfertInterne" t ON t."encaissementSortantId" = s."id"
     JOIN "CptEncaissement" e ON e."id" = t."encaissementEntrantId"
     JOIN "CptEncaissement" b ON b."compteId" = r."compteBanqueId" AND b."montant" = r."total" AND b."typeFlux" = 'ENCAISSEMENT'
-      AND b."montant" > b."montantPasUnePrime" AND b."dateValeur" BETWEEN r."date" - 3 AND r."date" + ${delaiJours}::int
+      AND b."montant" > b."montantPasUnePrime" AND COALESCE(b."dateOrigine", b."dateValeur") BETWEEN r."date" - 3 AND r."date" + ${delaiJours}::int
     ORDER BY b."dateValeur" DESC, b."reference"`;
   return lignes.map((l) =>
     fait("REMISE_LIGNE_DOUTEUSE", {
@@ -195,7 +199,7 @@ async function piecesDeCaisseDoubles(db: CptDetectionDb, delaiJours: number): Pr
   >`
     WITH pieces AS (
       SELECT p."id", p."reference", COALESCE(c."numero", regexp_replace(p."referenceReleve", '^ESP-', '')) AS numero, (c."id" IS NOT NULL) AS cheque,
-             COALESCE(c."montant", p."montant") AS montant, COALESCE(c."dateReception", p."dateValeur") AS recu,
+             COALESCE(c."montant", p."montant") AS montant, COALESCE(c."dateReception", p."dateOrigine", p."dateValeur") AS recu,
              r."compteBanqueId" AS "remiseBanque", r."date" AS "remiseDate", r."total" AS "remiseTotal"
       FROM "CptEncaissement" p
       JOIN "CptCompte" k ON k."id" = p."compteId" AND k."type" = 'CAISSE'
@@ -210,12 +214,12 @@ async function piecesDeCaisseDoubles(db: CptDetectionDb, delaiJours: number): Pr
     )
     SELECT m."id" AS "pieceId", m."reference" AS "pieceRef", m.numero, m.cheque, m.montant AS "montantPiece", m.recu,
            m."remiseBanque", m."remiseDate", m."remiseTotal",
-           b."id" AS "ligneId", b."reference" AS ref, b."compteId", kb."type"::text AS "compteType", b."typeFlux"::text AS "typeFlux", b."dateValeur" AS "dateLigne", b."montant",
+           b."id" AS "ligneId", b."reference" AS ref, b."compteId", kb."type"::text AS "compteType", b."typeFlux"::text AS "typeFlux", COALESCE(b."dateOrigine", b."dateValeur") AS "dateLigne", b."montant",
            (SELECT count(*)::int FROM "CptRattachement" x WHERE x."encaissementId" = b."id" AND x."statut" IN ('PROPOSE', 'CONFIRME', 'VALIDE')
               AND NOT EXISTS (SELECT 1 FROM "CptAnnulationRattachement" a WHERE a."rattachementId" = x."id")) AS vivants
     FROM montants m
     JOIN "CptEncaissement" b ON b."montant" = m.cherche AND b."typeFlux" = 'ENCAISSEMENT' AND b."montant" > b."montantPasUnePrime"
-      AND b."dateValeur" >= COALESCE(m."remiseDate" - 3, m.recu) AND b."dateValeur" <= COALESCE(m."remiseDate", m.recu) + ${fenetre}::int
+      AND COALESCE(b."dateOrigine", b."dateValeur") >= COALESCE(m."remiseDate" - 3, m.recu) AND COALESCE(b."dateOrigine", b."dateValeur") <= COALESCE(m."remiseDate", m.recu) + ${fenetre}::int
     JOIN "CptCompte" kb ON kb."id" = b."compteId" AND kb."type" IN ('BANQUE', 'MICROFINANCE')
     ORDER BY b."dateValeur" DESC, b."reference"`;
   const vus = new Set<string>();
@@ -299,7 +303,7 @@ async function tauxManquants(db: CptDetectionDb): Promise<AnomalieDetecteeCpt[]>
     select: {
       id: true,
       montant: true,
-      encaissement: { select: { dateValeur: true, reference: true, compteId: true } },
+      encaissement: { select: { dateValeur: true, dateOrigine: true, reference: true, compteId: true } },
       echeance: { select: { contrat: { select: { numPolice: true, partenaireApporteurId: true, produit: { select: { code: true } } } } } },
     },
   });
@@ -308,7 +312,7 @@ async function tauxManquants(db: CptDetectionDb): Promise<AnomalieDetecteeCpt[]>
     return fait("TAUX_MANQUANT", {
       cle: cleFaitCpt.tauxManquant(l.id),
       libelle: `${c.numPolice} · ${l.encaissement.reference}`,
-      detail: `Aucun taux de TCA pour le produit ${c.produit.code} à la date de valeur du ${jourFr(iso(l.encaissement.dateValeur))} : aucune taxe n'est calculée.`,
+      detail: `Aucun taux de TCA pour le produit ${c.produit.code} à la date de valeur du ${jourFr(iso(dateReconnaissanceCpt(l.encaissement)))} : aucune taxe n'est calculée.`,
       date: iso(l.encaissement.dateValeur),
       compteId: l.encaissement.compteId,
       partenaireIds: c.partenaireApporteurId ? [c.partenaireApporteurId] : [],
@@ -570,7 +574,7 @@ function faitTraite(t: Awaited<ReturnType<typeof traitementsDe>>[number]): Anoma
   return { ...photo, type: t.type, cle: t.cle, traitement: { motif: t.motif, par: t.traiteePar.fullName, le: iso(t.traiteeAt) } };
 }
 
-export async function chargerVueAnomaliesCpt(db: PrismaClient, f: FiltresAnomaliesCpt, options: OptionsVueAnomaliesCpt): Promise<VueAnomaliesCpt> {
+export async function chargerVueAnomaliesCpt(db: CptDetectionDb, f: FiltresAnomaliesCpt, options: OptionsVueAnomaliesCpt): Promise<VueAnomaliesCpt> {
   const maintenant = options.maintenant ?? new Date();
   const taille = options.taille ?? TAILLE_PAGE_ANOMALIES_CPT;
   const parametres = await chargerParametresCpt(db);
@@ -593,7 +597,7 @@ export async function chargerVueAnomaliesCpt(db: PrismaClient, f: FiltresAnomali
       return deListe(type, faitsOuvertsCpt(faits, cles).filter((x) => anomalieDansFiltresCpt(x, f)));
     }),
   );
-  const ecarts = options.avecEcarts ? [deListe(TYPE_ECART_ANOMALIE_CPT, (await faitsEcarts(db, f.etat)).filter((x) => anomalieDansFiltresCpt(x, f)))] : [];
+  const ecarts = options.avecEcarts ? [deListe(TYPE_ECART_ANOMALIE_CPT, (await faitsEcarts(db as PrismaClient, f.etat)).filter((x) => anomalieDansFiltresCpt(x, f)))] : [];
   const imports: Source[] = (await comptesImports(db, f)).map((c) => ({ type: c.type, total: c.total, lire: (s, n) => lireImports(db, f, c.type, s, n) }));
 
   const sources = [...detections, ...ecarts, ...imports];

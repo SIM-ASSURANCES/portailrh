@@ -58,6 +58,7 @@ export const LIBELLE_ANOMALIE_PRODUCTION: Record<string, string> = {
   ACTE_INCOHERENT: "Acte incohérent, non appliqué",
   ACTE_DIFFERENT_DU_FICHIER: "Acte différent du fichier",
   ACTE_ECHEANCIER_A_VERIFIER: "Échéancier à vérifier après un acte",
+  ACTE_PERIODE_CLOTUREE: "Acte à effet dans un mois clôturé, appliqué à l'ouverture",
   ACTE_MONTANT_ANNULATION: "Montant d'annulation différent",
   RISTOURNE_A_RENDRE: "Ristourne à rendre au client",
   ACTE_EN_ATTENTE: "Acte en attente de sa date d'effet",

@@ -20,6 +20,7 @@ export interface ContratHistoriqueEntreeCpt {
     id: string;
     type: TypeActeProduction;
     date: Date;
+    dateEffetOrigine?: Date | null;
     periodeFin: Date | null;
     primeTtc: MontantBase;
     primeNetteHt: MontantBase;
@@ -36,6 +37,8 @@ export interface ActeAfficheCpt {
   libelle: string;
   /** AAAA-MM-JJ */
   date: string;
+  /** Date d'effet du bordereau quand elle tombait dans un mois clôturé (GC-10 10b). */
+  dateOrigine: string | null;
   /** Montants signés, deux décimales. */
   primeTtc: string;
   primeNetteHt: string;
@@ -87,6 +90,7 @@ export function vueHistoriqueActesCpt(contrat: ContratHistoriqueEntreeCpt, aujou
         type: a.type,
         libelle: LIBELLE_TYPE_ACTE_CPT[a.type],
         date: jour(a.date),
+        dateOrigine: a.dateEffetOrigine ? jour(a.dateEffetOrigine) : null,
         primeTtc: montant(a.primeTtc),
         primeNetteHt: montant(a.primeNetteHt),
         accessoiresHt: montant(a.accessoiresHt),

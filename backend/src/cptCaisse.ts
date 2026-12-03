@@ -65,7 +65,8 @@ export interface ContexteDateCpt {
 export function refusDateOperationCpt(date: unknown, contexte: ContexteDateCpt, pasAvant?: { date: string; message: string }): string | null {
   if (!dateValideCpt(date)) return "La date est obligatoire.";
   if (date > contexte.aujourdhui) return "La date ne peut pas être dans le futur.";
-  if (contexte.moisClotures.has(date.slice(0, 7))) return `Le mois ${date.slice(5, 7)}/${date.slice(0, 4)} est clôturé : aucune écriture ne peut y être ajoutée.`;
+  // Les mois se clôturent dans l'ordre : tout mois antérieur à un mois clôturé est fermé lui aussi.
+  if ([...contexte.moisClotures].some((m) => date.slice(0, 7) <= m)) return `Le mois ${date.slice(5, 7)}/${date.slice(0, 4)} est clôturé : aucune écriture ne peut y être ajoutée.`;
   if (pasAvant && date < pasAvant.date) return pasAvant.message;
   return null;
 }

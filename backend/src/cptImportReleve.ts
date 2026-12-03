@@ -18,6 +18,7 @@
 
 import { randomUUID } from "node:crypto";
 
+import { dansLaFenetreReconnaissanceCpt, dateReconnaissanceCpt, estMoisClosCpt, messageLigneTardiveCpt } from "./cptCloture";
 import type { Prisma } from "./generated/prisma/client";
 import { preparerAudit, type CptAuditEntree } from "./cptAudit";
 import { enCentimesEcheancier, texteDepuisCentimes } from "./cptEcheancier";
@@ -73,7 +74,6 @@ const ZERO = BigInt(0);
 const absolu = (n: bigint) => (n < ZERO ? -n : n);
 const jour = (texte: string) => new Date(`${texte}T00:00:00.000Z`);
 const dateIso = (d: Date) => d.toISOString().slice(0, 10);
-const moisDe = (date: string) => `${date.slice(0, 7)}-01`;
 const centimes = (d: { toString(): string } | null | undefined) => (d == null ? null : enCentimesEcheancier(d.toString()));
 
 function parLots<T>(elements: readonly T[], taille = TAILLE_LOT): T[][] {
@@ -149,6 +149,8 @@ export async function appliquerImportReleveCpt(tx: CptImportReleveDb, p: Paramet
 
   // Verrou d'abord : tout ce qui suit (anti-doublon, contreparties) doit voir l'état après l'import précédent.
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('cpt:releves'))`;
+  // GC-10 10b : une clôture attend la fin de l'import, ou l'import voit le mois clôturé.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtext('cpt:cloture'))`;
 
   const dejaImporte = await tx.cptImport.findUnique({ where: { empreinte: p.empreinte }, select: { creeAt: true } });
   if (dejaImporte) {
@@ -186,13 +188,9 @@ export async function appliquerImportReleveCpt(tx: CptImportReleveDb, p: Paramet
     message: s.message,
   });
 
-  // ---------- Lignes importables : signalements bloquants et mois clôturés écartés ----------
-  const moisLignes = [...new Set(p.lignes.flatMap((l) => (l.dateValeur ? [moisDe(l.dateValeur)] : [])))];
-  const clotures = new Set<string>();
-  if (moisLignes.length > 0) {
-    const trouves = await tx.cptPeriode.findMany({ where: { statut: "CLOTUREE", mois: { in: moisLignes.map(jour) } }, select: { mois: true } });
-    for (const t of trouves) clotures.add(dateIso(t.mois));
-  }
+  // ---------- Lignes importables : signalements bloquants écartés ; mois clôturés repérés (aucune ligne n'est écartée pour cela) ----------
+  const derniereCloture = await tx.cptPeriode.findFirst({ where: { statut: "CLOTUREE" }, orderBy: { mois: "desc" }, select: { mois: true } });
+  const dernierClos = derniereCloture ? dateIso(derniereCloture.mois) : null;
 
   let lignesRejetees = 0;
   const importables: LigneReleveComplete[] = [];
@@ -204,15 +202,6 @@ export async function appliquerImportReleveCpt(tx: CptImportReleveDb, p: Paramet
       continue;
     }
     const complete = enLigneComplete(ligne) as LigneReleveComplete; // aucun signalement bloquant garantit référence, date et montant
-    if (clotures.has(moisDe(complete.dateValeur))) {
-      lignesRejetees += 1;
-      anomalies.push({
-        type: "PERIODE_CLOTUREE",
-        ...objetLigne(ligne.numeroLigne),
-        detail: { numeroLigne: ligne.numeroLigne, reference: ligne.reference, gravite: "BLOQUANT", message: `Le mois ${moisDe(complete.dateValeur).slice(0, 7)} est clôturé : la ligne n'est pas importée.` },
-      });
-      continue;
-    }
     importables.push(complete);
   }
 
@@ -239,22 +228,22 @@ export async function appliquerImportReleveCpt(tx: CptImportReleveDb, p: Paramet
         where: {
           compteId: { not: p.compteId },
           montant: { in: lot },
-          dateValeur: bornes,
           // GC-4f : un chèque ou un reçu de caisse est une PRIME, jamais un côté d'un virement (sinon un retrait de la banque de
           // même montant la ferait disparaître) ; le débit d'une remise ne s'apparie qu'au relevé de la banque qui l'a reçue.
           OR: [
             { typeFlux: "ENCAISSEMENT", statut: "A_RATTACHER", compte: { type: { not: "CAISSE" } } },
             { typeFlux: "AUTRE_DEBIT", OR: [{ remiseSortie: { is: null } }, { remiseSortie: { compteBanqueId: p.compteId } }] },
           ],
+          AND: [dansLaFenetreReconnaissanceCpt(bornes)],
         },
-        select: { id: true, compteId: true, dateValeur: true, montant: true, typeFlux: true, resteARattacher: true, montantPasUnePrime: true },
+        select: { id: true, compteId: true, dateValeur: true, dateOrigine: true, montant: true, typeFlux: true, resteARattacher: true, montantPasUnePrime: true },
       });
       for (const t of trouves) {
         const montant = centimes(t.montant);
         if (montant === null) continue;
         // Un crédit déjà entamé (rattachement validé, part « pas une prime ») n'est plus une contrepartie libre.
         if (t.typeFlux === "ENCAISSEMENT" && (centimes(t.resteARattacher) !== montant || (centimes(t.montantPasUnePrime) ?? ZERO) !== ZERO)) continue;
-        contreparties.push({ id: t.id, compteId: t.compteId, dateValeur: dateIso(t.dateValeur), montant, sens: t.typeFlux === "ENCAISSEMENT" ? "ENTREE" : "SORTIE" });
+        contreparties.push({ id: t.id, compteId: t.compteId, dateValeur: dateIso(dateReconnaissanceCpt(t)), montant, sens: t.typeFlux === "ENCAISSEMENT" ? "ENTREE" : "SORTIE" });
         contrepartiesEnBase.set(t.id, { id: t.id, compteId: t.compteId, typeFlux: t.typeFlux as "ENCAISSEMENT" | "AUTRE_DEBIT", montantTexte: t.montant.toString() });
       }
     }
@@ -270,10 +259,14 @@ export async function appliquerImportReleveCpt(tx: CptImportReleveDb, p: Paramet
   const bilanReco = bilanReconnaissance(reconnues);
 
   // ---------- Numéros CPE, par année de la date de valeur, dans l'ordre du fichier ----------
-  const aCreer = importables.map((ligne, i) => ({ ligne, reco: reconnues[i] })).filter((x) => x.reco.decision === "A_CREER");
+  // GC-10 10b : une ligne d'un mois clôturé est enregistrée à la date du jour ; `ligne.dateValeur` reste la date du relevé.
+  const aCreer = importables
+    .map((ligne, i) => ({ ligne, reco: reconnues[i], tardive: estMoisClosCpt(ligne.dateValeur, dernierClos) }))
+    .filter((x) => x.reco.decision === "A_CREER")
+    .map((x) => ({ ...x, dateEnregistrement: x.tardive ? aujourdhui : x.ligne.dateValeur }));
   const parAnnee = new Map<string, number>();
   for (const x of aCreer) {
-    const annee = x.ligne.dateValeur.slice(0, 4);
+    const annee = x.dateEnregistrement.slice(0, 4);
     parAnnee.set(annee, (parAnnee.get(annee) ?? 0) + 1);
   }
   const numeros = new Map<string, string[]>();
@@ -302,10 +295,10 @@ export async function appliquerImportReleveCpt(tx: CptImportReleveDb, p: Paramet
     data: { id: releveId, importId, compteId: p.compteId, periode: jour(periode), nbLignes: aCreer.length, totalCredits: texteDepuisCentimes(totalCredits), totalFrais: texteDepuisCentimes(totalFrais) },
   });
 
-  const lignesCreees = aCreer.map((x) => ({ ...x, id: randomUUID(), reference: prochainNumeroDeLAnnee(x.ligne.dateValeur.slice(0, 4)) }));
+  const lignesCreees = aCreer.map((x) => ({ ...x, id: randomUUID(), reference: prochainNumeroDeLAnnee(x.dateEnregistrement.slice(0, 4)) }));
   for (const lot of parLots(lignesCreees)) {
     await tx.cptEncaissement.createMany({
-      data: lot.map(({ ligne, reco, id, reference }) => {
+      data: lot.map(({ ligne, reco, id, reference, tardive, dateEnregistrement }) => {
         const montant = texteDepuisCentimes(absolu(ligne.montant));
         const credit = reco.typeFlux === "ENCAISSEMENT";
         return {
@@ -313,7 +306,8 @@ export async function appliquerImportReleveCpt(tx: CptImportReleveDb, p: Paramet
           reference,
           compteId: p.compteId,
           referenceReleve: ligne.reference,
-          dateValeur: jour(ligne.dateValeur),
+          dateValeur: jour(dateEnregistrement),
+          dateOrigine: tardive ? jour(ligne.dateValeur) : null,
           montant,
           frais: texteDepuisCentimes(ligne.frais ?? ZERO),
           typeFlux: reco.typeFlux,
@@ -335,7 +329,7 @@ export async function appliquerImportReleveCpt(tx: CptImportReleveDb, p: Paramet
 
   // ---------- Virements : l'autre côté passe en virement interne, le transfert est créé ----------
   const transferts: Prisma.CptTransfertInterneCreateManyInput[] = [];
-  for (const { ligne, reco, id, reference } of lignesCreees) {
+  for (const { ligne, reco, id, reference, dateEnregistrement } of lignesCreees) {
     if (reco.raison !== "VIREMENT_APPARIE" || !reco.contrepartieId) continue;
     const autre = contrepartiesEnBase.get(reco.contrepartieId);
     if (!autre) throw new CptImportReleveError(`Contrepartie de virement introuvable (ligne ${ligne.numeroLigne}).`);
@@ -365,7 +359,7 @@ export async function appliquerImportReleveCpt(tx: CptImportReleveDb, p: Paramet
       action: "reconnaissance_virement",
       avant: { typeFlux: autre.typeFlux },
       apres: { typeFlux: nouveauTypeAutre, apparieAvec: reference, importId },
-      mois: jour(ligne.dateValeur),
+      mois: jour(dateEnregistrement),
       userId: p.userId,
       ip: p.ip,
     });
@@ -373,7 +367,15 @@ export async function appliquerImportReleveCpt(tx: CptImportReleveDb, p: Paramet
   for (const lot of parLots(transferts)) await tx.cptTransfertInterne.createMany({ data: lot });
 
   // ---------- Anomalies, audit, bilan ----------
-  for (const { ligne, reco, id } of lignesCreees) {
+  for (const { ligne, reco, id, tardive, dateEnregistrement } of lignesCreees) {
+    if (tardive) {
+      anomalies.push({
+        type: "PERIODE_CLOTUREE",
+        objetEntite: "ENCAISSEMENT",
+        objetId: id,
+        detail: { numeroLigne: ligne.numeroLigne, reference: ligne.reference, gravite: "ALERTE", message: messageLigneTardiveCpt(ligne.dateValeur, dateEnregistrement) },
+      });
+    }
     const alertes = (controle.parLigne.get(ligne.numeroLigne) ?? []).filter((s) => s.gravite === "ALERTE");
     for (const s of alertes) anomalies.push({ type: s.code, objetEntite: "ENCAISSEMENT", objetId: id, detail: detailSignalement(ligne, s) });
     for (const s of reco.signalements) {
@@ -408,13 +410,13 @@ export async function appliquerImportReleveCpt(tx: CptImportReleveDb, p: Paramet
     signalements: { bloquants: controle.nbBloquants, alertes: controle.nbAlertes, infos: controle.nbInfos },
   };
 
-  for (const { ligne, reco, id, reference } of lignesCreees) {
+  for (const { ligne, reco, id, reference, tardive, dateEnregistrement } of lignesCreees) {
     audits.push({
       entite: "CptEncaissement",
       entiteId: id,
       action: "creation",
-      apres: { reference, compteId: p.compteId, referenceReleve: ligne.reference, typeFlux: reco.typeFlux, montant: texteDepuisCentimes(absolu(ligne.montant)), importId },
-      mois: jour(ligne.dateValeur),
+      apres: { reference, compteId: p.compteId, referenceReleve: ligne.reference, typeFlux: reco.typeFlux, montant: texteDepuisCentimes(absolu(ligne.montant)), importId, ...(tardive ? { dateOrigine: ligne.dateValeur } : {}) },
+      mois: jour(dateEnregistrement),
       userId: p.userId,
       ip: p.ip,
     });

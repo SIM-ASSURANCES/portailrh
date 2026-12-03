@@ -2615,6 +2615,8 @@ model CptPeriode {
   clotureePar   User?            @relation("CptPeriodeCloturePar", fields: [clotureeParId], references: [id], onDelete: Restrict)
   clotureeAt    DateTime?
   creeAt        DateTime         @default(now())
+  taches         CptTacheCloture[]
+  primesAcquises CptPrimeAcquise[]
 
   @@index([statut])
 }
@@ -2934,6 +2936,7 @@ model CptContrat {
   creeParId                 String
   creePar                   User              @relation("CptContratCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
   creeAt                    DateTime          @default(now())
+  primesAcquises CptPrimeAcquise[]
   majAt                     DateTime          @updatedAt
 
   actes     CptActe[]
@@ -2958,6 +2961,8 @@ model CptActe {
   contrat       CptContrat  @relation(fields: [contratId], references: [id], onDelete: Restrict)
   type          CptTypeActe
   date          DateTime    @db.Date
+  /// GC-10 10b : date d'effet du bordereau quand elle tombait dans un mois clôturé (`date` = premier jour de la période ouverte).
+  dateEffetOrigine DateTime? @db.Date
   /// Fin de la période portée par la ligne du bordereau (GC-3d) ; nul pour un acte antérieur à ce lot.
   periodeFin    DateTime?   @db.Date
   /// Montants SIGNÉS de l'acte (négatifs pour un retrait, une ristourne ou une annulation).
@@ -3164,6 +3169,8 @@ model CptEncaissement {
   /// Identifiant de la ligne chez l'opérateur (T_…, référence bancaire, « CHQ-… », reçu de caisse).
   referenceReleve      String
   dateValeur           DateTime              @db.Date
+  /// GC-10 10b : date du relevé quand la ligne est arrivée après la clôture de son mois (`dateValeur` = jour d'enregistrement).
+  dateOrigine          DateTime?             @db.Date
   /// Montant brut, toujours positif ; le sens vient de `typeFlux`.
   montant              Decimal               @db.Decimal(14, 2)
   /// Frais retenus par l'opérateur (relevés Wave) ; le net reçu est `montant - frais`.
@@ -3890,4 +3897,34 @@ model CptPaireDoublon {
 
   @@id([encaissementAId, encaissementBId])
   @@index([encaissementBId])
+}
+
+/// GC-10 10b : tâche de clôture telle qu'elle était au moment de la clôture du mois (historique, ajout seul).
+model CptTacheCloture {
+  id        String     @id @default(cuid())
+  periodeId String
+  periode   CptPeriode @relation(fields: [periodeId], references: [id], onDelete: Restrict)
+  code      String
+  libelle   String
+  etat      String
+  reste     Int
+  bloquante Boolean
+  rang      Int
+
+  @@unique([periodeId, code])
+}
+
+/// GC-10 10b : prime acquise / non acquise d'un contrat à la clôture d'un mois (C-6, méthode provisoire Q8). INFORMATIVE : aucun calcul
+/// ne la relit. Ajout seul.
+model CptPrimeAcquise {
+  id         String     @id @default(cuid())
+  periodeId  String
+  periode    CptPeriode @relation(fields: [periodeId], references: [id], onDelete: Restrict)
+  contratId  String
+  contrat    CptContrat @relation(fields: [contratId], references: [id], onDelete: Restrict)
+  acquise    Decimal    @db.Decimal(14, 2)
+  nonAcquise Decimal    @db.Decimal(14, 2)
+
+  @@unique([periodeId, contratId])
+  @@index([contratId])
 }

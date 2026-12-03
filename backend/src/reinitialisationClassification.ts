@@ -104,6 +104,8 @@ export const CLASSIFICATION_TABLES: Record<string, ClassementTable> = {
   CptAudit: C("audit de Gestion Compta : remise à zéro propre au module avant sa mise en service (lot GC-11)"),
   CptPieceJointe: C("pièces jointes de Gestion Compta : remise à zéro propre au module (lot GC-11)"),
   CptPeriode: C("périodes comptables de Gestion Compta : une période clôturée est définitive (trigger)"),
+  CptTacheCloture: C("tâches d'une clôture de Gestion Compta (historique, ajout seul) : suivent leur période, remise à zéro propre au module (lot GC-11)"),
+  CptPrimeAcquise: C("photo prime acquise / non acquise d'une clôture (information, ajout seul) : suit sa période, remise à zéro propre au module (lot GC-11)"),
   CptFormatImport: C("formats d'import de Gestion Compta : paramétrage, jamais des données de test"),
   // GC-2 : référentiels. Conservés par la purge globale ; le module a sa propre remise à zéro (lot GC-11).
   CptPartenaire: C("partenaires de Gestion Compta : référentiel, remise à zéro propre au module (lot GC-11)"),

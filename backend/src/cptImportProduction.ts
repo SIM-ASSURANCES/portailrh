@@ -212,7 +212,7 @@ export async function appliquerImportProductionCpt(tx: CptImportProductionDb, p:
         partenaireApporteur: { select: { nom: true } },
         client: { select: { nom: true } },
         actesEnAttente: { where: { traiteAt: null } },
-        actes: { select: { type: true, date: true, periodeFin: true, primeTtc: true, primeNetteHt: true, accessoiresHt: true, taxe: true } },
+        actes: { select: { type: true, date: true, dateEffetOrigine: true, periodeFin: true, primeTtc: true, primeNetteHt: true, accessoiresHt: true, taxe: true } },
       },
     });
     for (const c of trouves) {
@@ -239,7 +239,8 @@ export async function appliquerImportProductionCpt(tx: CptImportProductionDb, p:
         actes: new Map([
           ...enAttente,
           ...c.actes.map((a): [string, ActeEnBase] => [
-            `${a.type}|${dateIso(a.date)}`,
+            // L'identité d'un acte est sa date d'effet D'ORIGINE (GC-10 10b) : le même bordereau réimporté ne l'applique pas deux fois.
+            `${a.type}|${dateIso(a.dateEffetOrigine ?? a.date)}`,
             {
               origine: ouvrePeriodeCpt(a.type) && dateIso(a.date) === dateIso(c.dateEffet),
               primeTtc: centimesActeCpt(a.primeTtc),

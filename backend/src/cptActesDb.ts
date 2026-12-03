@@ -2,9 +2,10 @@
 // le verrou de la police et celui des échéances ouvertes du contrat). Les décisions viennent du moteur pur cptActes.ts.
 // Aucun import d'`enc*` ou de `treso*` (règle d'indépendance du module).
 
+import { dateHorsPeriodeCloseCpt } from "./cptCloture";
 import type { Prisma } from "./generated/prisma/client";
 import { preparerAudit, type CptAuditEntree } from "./cptAudit";
-import { planifierActeCpt, type ContratActesCpt, type SaisieActeCpt, type SignalementActeCpt } from "./cptActes";
+import { planifierActeCpt, planifierActeEnPeriodeOuverteCpt, type ContratActesCpt, type SaisieActeCpt, type SignalementActeCpt } from "./cptActes";
 import { enCentimesEcheancier, texteDepuisCentimes, type FractionnementCpt } from "./cptEcheancier";
 
 const ZERO = BigInt(0);
@@ -85,17 +86,22 @@ export type ResultatActeCpt =
  * Rien n'est écrit quand le moteur juge l'acte incohérent. Aucune ligne de taxe, de rattachement ou de rémunération n'est touchée.
  */
 export async function appliquerActeCpt(tx: Prisma.TransactionClient, p: ParametresActeCpt): Promise<ResultatActeCpt> {
+  // GC-10 10b : une clôture attend la fin de cette écriture, ou l'acte voit le mois clôturé.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtext('cpt:cloture'))`;
   const contrat = await chargerContratActes(tx, p.contratId);
-  const resultat = planifierActeCpt(contrat, p.saisie);
-  if (!resultat.ok) return resultat;
-  const { plan } = resultat;
-  const s = p.saisie;
+  const dernierClos = await tx.cptPeriode.findFirst({ where: { statut: "CLOTUREE" }, orderBy: { mois: "desc" }, select: { mois: true } });
+  const ouverture = dateHorsPeriodeCloseCpt(p.saisie.date, dernierClos ? jour(dernierClos.mois) : null);
+  const resultat = planifierActeEnPeriodeOuverteCpt(contrat, p.saisie, ouverture);
+  if (!resultat.ok) return { ok: false, message: resultat.message };
+  const { plan, saisie: s } = resultat;
+  const dateOrigine = s.date === p.saisie.date ? null : p.saisie.date;
 
   const acte = await tx.cptActe.create({
     data: {
       contratId: p.contratId,
       type: s.type,
       date: date(s.date),
+      dateEffetOrigine: dateOrigine ? date(dateOrigine) : null,
       periodeFin: date(s.dateFin),
       primeNetteHt: texteDepuisCentimes(plan.acte.primeHt),
       accessoiresHt: texteDepuisCentimes(plan.acte.accessoires),
@@ -155,6 +161,7 @@ export async function appliquerActeCpt(tx: Prisma.TransactionClient, p: Parametr
         numPolice: p.numPolice,
         type: s.type,
         date: s.date,
+        ...(dateOrigine ? { dateEffetOrigine: dateOrigine } : {}),
         primeTtc: texteDepuisCentimes(plan.acte.primeTtc),
         echeancesAbandonnees: plan.abandons,
         echeancesAjoutees: plan.creations.map((e) => ({ rang: e.rang, datePrevue: e.datePrevue, montantDu: e.montantDu, remplace: e.remplaceEcheanceId })),

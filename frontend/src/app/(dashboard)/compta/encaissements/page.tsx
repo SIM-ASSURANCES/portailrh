@@ -222,7 +222,14 @@ export default async function EncaissementsPage({ searchParams }: { searchParams
                 {encaissements.map((e) => (
                   <tr key={e.id} className="border-b border-border last:border-0" data-encaissement-reference={e.reference} data-encaissement-flux={e.typeFlux}>
                     <td className="whitespace-nowrap px-3 py-2 font-semibold text-foreground">{e.reference}</td>
-                    <td className="whitespace-nowrap px-3 py-2">{formaterDateCpt(e.dateValeur)}</td>
+                    <td className="whitespace-nowrap px-3 py-2">
+                      {formaterDateCpt(e.dateValeur)}
+                      {e.dateOrigine && (
+                        <span data-date-origine className="block text-xs text-muted-foreground">
+                          origine {formaterDateCpt(e.dateOrigine)}
+                        </span>
+                      )}
+                    </td>
                     <td className="px-3 py-2">{e.compte.libelle}</td>
                     <td className="px-3 py-2">
                       {e.payeur ?? "—"}
