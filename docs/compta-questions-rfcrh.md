@@ -79,6 +79,8 @@
 | **Q61** | **Retrait ou annulation à effet dans un mois clôturé** : l'appliquer au premier jour de la période ouverte laisse dues les échéances intermédiaires. Est-ce la règle voulue ? | Clôture |
 | **Q62** | **Écritures tardives sur un mois clôturé** (contrat importé tard, validation ou annulation sur un encaissement du mois) : les autoriser et les lister suffit-il ? | Clôture |
 | **Q63** | **Prime acquise / non acquise** (avec Q8) : quels contrats doivent figurer dans la photo mensuelle, et sur quelle prime (hors taxe, accessoires compris ou non) ? | Clôture |
+| **Q64** | **Tableaux de bord** : quelles dates retenir pour chaque indicateur, et qu'appelle-t-on les indicateurs « par commercial » tant qu'aucun commercial n'est rattaché aux contrats ? | Pilotage |
+| **Q65** | **Écart entre production et encaissé** : faut-il comparer la prime annuelle émise, ou seulement les échéances déjà dues dans la période ? | Pilotage |
 
 ### Chèques et espèces (GC-4f)
 

@@ -131,3 +131,5 @@ DATABASE_URL="postgresql://postgres:pw@localhost:45497/e2e?schema=public" npx ts
 E2E_DATABASE_URL=postgresql://postgres:pw@localhost:45497/e2e node e2e/conges-observations.mjs   # C3 : observations de la RH et du DG, ajout seul, DG sans consulter_tous
 E2E_DATABASE_URL=postgresql://postgres:pw@localhost:45497/e2e node e2e/conges-exceptionnelle.mjs   # C4 : permission exceptionnelle, une seule décision, choix du destinataire, replis
 ```
+
+`compta-gc10c.mjs` (tableaux de bord) : base neuve requise.

@@ -19,6 +19,7 @@ export interface RubriqueCompta {
 }
 
 export const RUBRIQUES_COMPTA: readonly RubriqueCompta[] = [
+  { cle: "pilotage", label: "Tableaux de bord", icon: "pie-chart", permissions: [], href: "/compta/tableaux-de-bord", lot: "GC-10c" },
   { cle: "referentiels", label: "Référentiels", icon: "book-text", permissions: [], href: "/compta/referentiels", lot: "GC-2" },
   {
     cle: "production",

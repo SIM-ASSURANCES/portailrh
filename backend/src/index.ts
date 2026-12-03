@@ -197,3 +197,5 @@ export * from "./signatureTransaction";
 export * from "./signatureReprise";
 export * from "./cptCloture";
 export * from "./cptClotureDb";
+export * from "./cptPilotage";
+export * from "./cptPilotageDb";

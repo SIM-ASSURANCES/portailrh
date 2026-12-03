@@ -38,11 +38,12 @@ async function ouvrir(email) {
   return p;
 }
 
-// « Référentiels » (GC-2c) est la première rubrique de tout compte qui consulte le module, et la seule déjà disponible.
+// « Tableaux de bord » (GC-10c) puis « Référentiels » ouvrent la barre de tout compte qui consulte le module.
 const RUBRIQUES = {
-  production: ["Référentiels", "Production", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Anomalies"],
-  commercial: ["Référentiels", "Encaissements", "Rattachements", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Anomalies"],
+  production: ["Tableaux de bord", "Référentiels", "Production", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Anomalies"],
+  commercial: ["Tableaux de bord", "Référentiels", "Encaissements", "Rattachements", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Anomalies"],
   rfcrh: [
+    "Tableaux de bord",
     "Référentiels",
     "Encaissements",
     "Rattachements",
@@ -54,8 +55,8 @@ const RUBRIQUES = {
     "Clôture du mois",
     "Paramètres",
   ],
-  comptable: ["Référentiels", "Production", "Encaissements", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Anomalies", "Comptabilité (Odoo)"],
-  direction: ["Référentiels", "Rattachements", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Partenaires", "Anomalies", "Litiges"],
+  comptable: ["Tableaux de bord", "Référentiels", "Production", "Encaissements", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Anomalies", "Comptabilité (Odoo)"],
+  direction: ["Tableaux de bord", "Référentiels", "Rattachements", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Partenaires", "Anomalies", "Litiges"],
 };
 const AUTORISES = [
   ["Compta – Production", "compta-production@simassurances.test", RUBRIQUES.production],
@@ -63,7 +64,7 @@ const AUTORISES = [
   ["Compta – RFCRH", "compta-rfcrh@simassurances.test", RUBRIQUES.rfcrh],
   ["Compta – Comptable", "compta-comptable@simassurances.test", RUBRIQUES.comptable],
   ["Compta – Direction", "compta-direction@simassurances.test", RUBRIQUES.direction],
-  ["DG (superviseur)", "dg@simassurances.test", ["Référentiels", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Partenaires", "Anomalies", "Litiges"]],
+  ["DG (superviseur)", "dg@simassurances.test", ["Tableaux de bord", "Référentiels", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Partenaires", "Anomalies", "Litiges"]],
 ];
 const encaissements = (await db.query(`SELECT email FROM "User" WHERE email LIKE 'enc-%' ORDER BY email LIMIT 1`)).rows[0]?.email;
 const REFUSES = [
@@ -130,7 +131,7 @@ for (const [nom, email, attendues] of AUTORISES) {
   if (param) verifier(`4. ${nom} : « Paramètres » est un lien vers /compta/parametres`, param.lien === "/compta/parametres" && !param.bientot);
   const enc = rubriques.find((r) => r.libelle === "Encaissements");
   if (enc) verifier(`4. ${nom} : « Encaissements » est un lien vers /compta/encaissements`, enc.lien === "/compta/encaissements" && !enc.bientot);
-  const DISPONIBLES = ["Référentiels", "Production", "Encaissements", "Rattachements", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Partenaires", "Anomalies", "Clôture du mois", "Paramètres"];
+  const DISPONIBLES = ["Tableaux de bord", "Référentiels", "Production", "Encaissements", "Rattachements", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Partenaires", "Anomalies", "Clôture du mois", "Paramètres"];
   verifier(`4. ${nom} : les autres rubriques sont « Bientôt »`, rubriques.filter((r) => !DISPONIBLES.includes(r.libelle)).every((r) => r.bientot && r.lien === null));
 
   // /compta reste une adresse valide : elle mène à la première rubrique construite, et n'affiche plus de page d'accueil.
