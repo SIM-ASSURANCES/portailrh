@@ -81,6 +81,7 @@
 | **Q63** | **Prime acquise / non acquise** (avec Q8) : quels contrats doivent figurer dans la photo mensuelle, et sur quelle prime (hors taxe, accessoires compris ou non) ? | Clôture |
 | **Q64** | **Tableaux de bord** : quelles dates retenir pour chaque indicateur, et qu'appelle-t-on les indicateurs « par commercial » tant qu'aucun commercial n'est rattaché aux contrats ? | Pilotage |
 | **Q65** | **Écart entre production et encaissé** : faut-il comparer la prime annuelle émise, ou seulement les échéances déjà dues dans la période ? | Pilotage |
+| **Q66** | **Non comptabilisés** : quels mouvements doivent recevoir une pièce Odoo (virements internes, frais, remboursements, règlements annulés après versement) ? Le comptable doit-il voir les règlements aux partenaires ? | Comptabilité |
 
 ### Chèques et espèces (GC-4f)
 

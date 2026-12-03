@@ -133,3 +133,4 @@ E2E_DATABASE_URL=postgresql://postgres:pw@localhost:45497/e2e node e2e/conges-ex
 ```
 
 `compta-gc10c.mjs` (tableaux de bord) : base neuve requise.
+`compta-gc10d.mjs` (exports) : base neuve requise.

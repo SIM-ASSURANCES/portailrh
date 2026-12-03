@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from "./generated/prisma/client";
+import { whereRattachementsValidesCpt } from "./cptListes";
 import { etatEcheanceRecalculeeCpt, lireMotifAnnulationRattachementCpt, raisonBlocageAnnulationRattachementCpt, resumeTaxeRattachementCpt } from "./cptAnnulationRattachement";
 import { ecrireAudit } from "./cptAudit";
 import { enCentimesEcheancier, texteDepuisCentimes } from "./cptEcheancier";
@@ -159,12 +160,7 @@ type LectureDb = Pick<PrismaClient, "cptRattachement">;
  * l'encaissement ou numéro de police.
  */
 export async function listerRattachementsValidesCpt(db: LectureDb, p: { annules: boolean; q?: string }): Promise<{ total: number; lignes: RattachementValideCpt[] }> {
-  const q = (p.q ?? "").trim();
-  const where: Prisma.CptRattachementWhereInput = {
-    statut: "VALIDE",
-    annulation: p.annules ? { isNot: null } : { is: null },
-    ...(q ? { OR: [{ encaissement: { reference: { contains: q, mode: "insensitive" } } }, { echeance: { contrat: { numPolice: { contains: q, mode: "insensitive" } } } }] } : {}),
-  };
+  const where = whereRattachementsValidesCpt(p);
   const [total, lus] = await Promise.all([
     db.cptRattachement.count({ where }),
     db.cptRattachement.findMany({

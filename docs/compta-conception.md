@@ -139,6 +139,7 @@ force jamais une refonte. Numérotation `C-n` (comme les `V2-An` d'Encaissements
 | C-113 | Tableaux de bord (GC-10 10c, **appliqué, provisoire**) | Écran `/compta/tableaux-de-bord`, lecture seule, `cpt.consulter` ; la carte « dû aux partenaires » seulement avec la lecture de la rémunération (C-36) : sans elle, elle n'est ni chargée ni envoyée. Période par défaut du 1er janvier à aujourd'hui : encaissements par **date de valeur**, taxe par **mois d'imputation** (24 mois au plus), contrats par **date d'effet** (enregistrés et bordereaux : date de saisie). Créances, rémunération et clôture : situation du jour, la période ne s'applique pas. Aucune migration. | Q64 |
 | C-114 | « Par commercial » (**appliqué, provisoire**) | Aucun commercial n'est rattaché aux contrats (Q18) : on compte les rattachements **confirmés** par chaque compte dans la période, et ceux qui sont validés non annulés. | Q64 |
 | C-115 | Écart production / encaissé (**appliqué, provisoire**) | Prime TTC des contrats non annulés à effet dans la période, moins l'encaissé **prouvé** (rattachements validés non annulés) sur ces mêmes contrats **à ce jour** ; pour un contrat fractionné, l'écart comprend les échéances non encore dues. L'écart technique / réel de C-19 est affiché à côté, inchangé. | Q65 |
+| C-116 | Exports et non comptabilisés (GC-10 10d, **appliqué, provisoire**) | Chaque liste s'exporte en CSV et Excel **en flux**, avec les filtres de son écran et ses droits (401 / 403 sur l'adresse). **Non comptabilisés** (`/compta/odoo`, `cpt.preparer_ecritures`) : tout encaissement sauf les transactions test sans numéro de pièce Odoo, les règlements aux partenaires non annulés (lecture de la rémunération exigée, C-36), les quittances de déclarations payées. Aucun format Odoo (10e), aucune saisie de pièce ici. | Q66 |
 
 ---
 
@@ -538,3 +539,32 @@ Dossier **hors du dépôt**, ex. `C:\Projets\donnees-sensibles\compta\` (le dép
 ## 14. Points encore ouverts
 
 À poser au RFCRH (liste complète dans [compta-questions-rfcrh.md](compta-questions-rfcrh.md)) : **Q4** (le DG « tranche les litiges »), **Q5** (qui occupe chaque profil), puis Q3 bis, Q6 à Q16 au fil des lots. **Les lots GC-1 et GC-2 peuvent démarrer sans les réponses Q6 à Q16.** **Q4 répondue le 2026-10-23** : le DG est un superviseur (consulte, tranche les litiges, met en service, ne saisit rien) ; le détail de ses litiges (écran, trace de sa décision) reste à préciser avant le lot qui les implémente. **Q5 reste ouverte** : les rôles de départ sont provisoires et se corrigent dans `/admin/roles` sans modifier le code.
+
+## Inventaire des exports (GC-10 10d)
+
+Route commune `GET /api/compta/export/listes/[liste]?format=csv|xlsx` (registre `frontend/src/lib/compta/listesExport.ts`), sauf mention.
+
+| Écran | Liste ou état | Export | Droit |
+|---|---|---|---|
+| Référentiels | partenaires, produits (recherche), comptes, taux | `referentiel-*` (ajouté) | `cpt.consulter` |
+| Référentiels | conventions | `referentiel-conventions` (ajouté) | lecture de la rémunération |
+| Référentiels | clients | `clients` (ajouté) | `cpt.consulter` |
+| Référentiels | correspondances Odoo | colonnes Odoo des exports ci-dessus | — |
+| Production | contrats (recherche) | `contrats` (ajouté) | `cpt.consulter` |
+| Production | historique des imports, anomalies de bordereau | anomalies : export des anomalies ; historique : aucun | — |
+| Encaissements | liste filtrée, contrôle mensuel | `encaissements`, `controle-releves` (ajoutés) | `cpt.consulter` |
+| Encaissements | chèques et espèces, historique des relevés | aucun (les écritures figurent dans `encaissements`) | — |
+| Rattachements | à confirmer, à valider, validés, annulés, sans proposition | `rattachements`, `sans-proposition` (ajoutés) | `cpt.consulter` |
+| Contrôle hebdomadaire | les deux listes (filtres) | `controle-encaissements`, `controle-contrats` (ajoutés) | `cpt.consulter` |
+| Clients | liste (recherche) ; fiche | `clients` (ajouté) ; relevé PDF (existant) | `cpt.consulter` |
+| Créances | débiteurs, échéances | `/api/compta/export/creances` (existant) | `cpt.consulter` |
+| Prévision | par semaine ou mois | `previsions` (ajouté) | `cpt.consulter` |
+| Taxe | état par taux ; suivi par contrat ; calcul du mois | `/api/compta/export/tca` (existant) ; `tca-suivi` (ajouté) ; calcul : couvert par l'état par taux | `cpt.consulter` |
+| Partenaires | soldes ; relevé | `partenaires` (ajouté) ; `/api/compta/export/remuneration` et PDF (existants) | lecture de la rémunération |
+| Anomalies | liste filtrée | `/api/compta/export/anomalies` (désormais en flux) | `cpt.consulter` |
+| Clôture | changements depuis la clôture, prime acquise | `changements-cloture`, `prime-acquise` (ajoutés) | `cpt.consulter` |
+| Clôture | tâches et contrôles | aucun (état affiché) | — |
+| Tableaux de bord | indicateurs | aucun (chaque carte renvoie à sa liste, exportable) | — |
+| Comptabilité (Odoo) | non comptabilisés | `non-comptabilises-*` (ajoutés) | `cpt.preparer_ecritures` ; règlements : et rémunération |
+
+Non mesuré : T11 (100 000 encaissements en moins d'une minute), reporté à GC-11.

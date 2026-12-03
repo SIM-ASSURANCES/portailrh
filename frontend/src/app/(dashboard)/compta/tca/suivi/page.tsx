@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { LiensExportCpt } from "@/components/compta/LiensExportCpt";
 import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { AvertissementTaxe, OngletsTaxe } from "@/components/compta/AvertissementTaxe";
 import { PaginationCpt } from "@/components/compta/Pagination";
@@ -38,6 +39,7 @@ export default async function SuiviTaxePage({ searchParams }: { searchParams: Pr
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-10">
       <PageHeader title="Suivi de la taxe par contrat" description="Pour chaque contrat et chaque mois : la taxe émise, devenue exigible, payée d'avance et imputée, déclarée et payée." />
+      <LiensExportCpt liste="tca-suivi" libelle="Exporter le suivi" filtres={{ mois: mois.slice(0, 7), q }} />
       <AvertissementTaxe />
       <OngletsTaxe actif="suivi" mois={mois} />
 

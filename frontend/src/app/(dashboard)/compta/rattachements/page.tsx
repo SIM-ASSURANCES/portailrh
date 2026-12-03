@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { LiensExportCpt } from "@/components/compta/LiensExportCpt";
 import { formaterDateCpt, formaterMontantCpt } from "@/components/compta/libellesProduction";
 import { dateIsoAfficheeCpt, montantCentimesCpt } from "@/components/compta/libellesRemuneration";
 import { Button, Input, PageHeader, StatCard } from "@/components/ui";
@@ -18,9 +19,11 @@ import {
   raisonBlocageAnnulationRattachementCpt,
   RATTACHEMENTS_VALIDES_AFFICHES_CPT,
   prisma,
+  ENCAISSEMENTS_SANS_PROPOSITION_WHERE_CPT,
+  RATTACHEMENTS_A_CONFIRMER_WHERE_CPT,
+  RATTACHEMENTS_A_VALIDER_WHERE_CPT,
   refusLignesCouvertesCpt,
   refusValidationChequesCpt,
-  type Prisma,
   type RattachementValideCpt,
 } from "backend";
 
@@ -32,14 +35,9 @@ import { TableRattachements, type LigneRattachementCpt } from "./TableRattacheme
 const LIGNES_MAX = 100;
 const SANS_PROPOSITION_MAX = 50;
 
-const A_CONFIRMER: Prisma.CptRattachementWhereInput = { statut: "PROPOSE", niveauPreuve: { not: "PREUVE" } };
-const A_VALIDER: Prisma.CptRattachementWhereInput = { OR: [{ statut: "CONFIRME" }, { statut: "PROPOSE", niveauPreuve: "PREUVE" }] };
-const SANS_PROPOSITION: Prisma.CptEncaissementWhereInput = {
-  typeFlux: "ENCAISSEMENT",
-  statut: "A_RATTACHER",
-  resteARattacher: { gt: 0 },
-  rattachements: { none: { statut: { in: ["PROPOSE", "CONFIRME"] } } },
-};
+const A_CONFIRMER = RATTACHEMENTS_A_CONFIRMER_WHERE_CPT;
+const A_VALIDER = RATTACHEMENTS_A_VALIDER_WHERE_CPT;
+const SANS_PROPOSITION = ENCAISSEMENTS_SANS_PROPOSITION_WHERE_CPT;
 
 /**
  * Rattachements (lot GC-5d, docs/PLAN_GESTION_COMPTA.md) : le moteur propose, le commercial confirme avec le reçu (étape 1), le RFCRH
@@ -141,6 +139,13 @@ export default async function RattachementsPage({ searchParams }: { searchParams
         description="Le moteur propose, le commercial confirme avec le reçu, le RFCRH valide : seule une validation rend une prime payée."
         actions={peutLancer ? <LancerRapprochementBouton /> : undefined}
       />
+      <div className="flex flex-col gap-1">
+        <LiensExportCpt liste="rattachements" libelle="À confirmer" filtres={{ vue: "a-confirmer" }} />
+        <LiensExportCpt liste="rattachements" libelle="À valider" filtres={{ vue: "a-valider" }} />
+        <LiensExportCpt liste="sans-proposition" libelle="Sans proposition" />
+        <LiensExportCpt liste="rattachements" libelle="Validés" filtres={{ vue: "valides", q }} />
+        <LiensExportCpt liste="rattachements" libelle="Annulés" filtres={{ vue: "annules", q }} />
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard icon="wallet" label="Encaissements sans proposition" value={nbSansProposition.toLocaleString("fr-FR")} tone={nbSansProposition > 0 ? "warning" : "success"} />

@@ -568,7 +568,7 @@ export interface LigneSuiviContratCpt extends LigneSuiviTaxeCpt {
  * Suivi par contrat pour un mois : taxe émise (échéances du mois), exigible (rattachements validés du mois), payée d'avance et imputée,
  * déclarée, payée. Trois requêtes groupées ; la recherche par numéro de police et la pagination se font sur les contrats concernés.
  */
-export async function chargerSuiviTaxeCpt(db: CptTaxeDb, p: { mois: string; q?: string; page?: number }): Promise<{ total: number; page: number; nbPages: number; lignes: LigneSuiviContratCpt[] }> {
+export async function chargerSuiviTaxeCpt(db: CptTaxeDb, p: { mois: string; q?: string; page?: number; toutes?: boolean }): Promise<{ total: number; page: number; nbPages: number; lignes: LigneSuiviContratCpt[] }> {
   const debut = dateMois(p.mois);
   const fin = dateMois(moisSuivantCpt(p.mois));
   const [emises, taxees] = await Promise.all([
@@ -597,7 +597,8 @@ export async function chargerSuiviTaxeCpt(db: CptTaxeDb, p: { mois: string; q?: 
   const total = contrats.length;
   const nbPages = Math.max(1, Math.ceil(total / TAILLE_PAGE_SUIVI_TAXE_CPT));
   const page = Math.min(Math.max(1, p.page ?? 1), nbPages);
-  const lignes = contrats.slice((page - 1) * TAILLE_PAGE_SUIVI_TAXE_CPT, page * TAILLE_PAGE_SUIVI_TAXE_CPT).map((c) => ({ ...ligneSuiviTaxeCpt(parContrat.get(c.id)!), numPolice: c.numPolice, clientNom: c.client.nom }));
+  // `toutes` : l'export, sur les mêmes lignes que l'écran.
+  const lignes = (p.toutes ? contrats : contrats.slice((page - 1) * TAILLE_PAGE_SUIVI_TAXE_CPT, page * TAILLE_PAGE_SUIVI_TAXE_CPT)).map((c) => ({ ...ligneSuiviTaxeCpt(parContrat.get(c.id)!), numPolice: c.numPolice, clientNom: c.client.nom }));
   return { total, page, nbPages, lignes };
 }
 

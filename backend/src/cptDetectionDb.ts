@@ -575,8 +575,20 @@ function faitTraite(t: Awaited<ReturnType<typeof traitementsDe>>[number]): Anoma
 }
 
 export async function chargerVueAnomaliesCpt(db: CptDetectionDb, f: FiltresAnomaliesCpt, options: OptionsVueAnomaliesCpt): Promise<VueAnomaliesCpt> {
-  const maintenant = options.maintenant ?? new Date();
   const taille = options.taille ?? TAILLE_PAGE_ANOMALIES_CPT;
+  const sources = await sourcesAnomaliesCpt(db, f, options);
+  const comptes = sources.map((s) => ({ type: s.type, total: s.total })).filter((c) => c.total > 0);
+  const retenus = comptes.filter((c) => !f.type || c.type === f.type);
+  const total = retenus.reduce((s, c) => s + c.total, 0);
+  const tranches = tranchesParTypeCpt(retenus, f.page, taille);
+  const lignes: AnomalieDetecteeCpt[] = [];
+  for (const t of tranches) lignes.push(...(await sources.find((s) => s.type === t.type)!.lire(t.saut, t.prendre)));
+  return { comptes, total, page: f.page, lignes };
+}
+
+/** Les sources de la vue, une par type d'anomalie : combien, et comment en lire une tranche. */
+async function sourcesAnomaliesCpt(db: CptDetectionDb, f: FiltresAnomaliesCpt, options: OptionsVueAnomaliesCpt) {
+  const maintenant = options.maintenant ?? new Date();
   const parametres = await chargerParametresCpt(db);
   const delaiRemise = parametres["remise.delai_alerte_jours"];
   const traitements = await traitementsDe(db, TYPES_DETECTION_CPT);
@@ -600,14 +612,18 @@ export async function chargerVueAnomaliesCpt(db: CptDetectionDb, f: FiltresAnoma
   const ecarts = options.avecEcarts ? [deListe(TYPE_ECART_ANOMALIE_CPT, (await faitsEcarts(db as PrismaClient, f.etat)).filter((x) => anomalieDansFiltresCpt(x, f)))] : [];
   const imports: Source[] = (await comptesImports(db, f)).map((c) => ({ type: c.type, total: c.total, lire: (s, n) => lireImports(db, f, c.type, s, n) }));
 
-  const sources = [...detections, ...ecarts, ...imports];
-  const comptes = sources.map((s) => ({ type: s.type, total: s.total })).filter((c) => c.total > 0);
-  const retenus = comptes.filter((c) => !f.type || c.type === f.type);
-  const total = retenus.reduce((s, c) => s + c.total, 0);
-  const tranches = tranchesParTypeCpt(retenus, f.page, taille);
-  const lignes: AnomalieDetecteeCpt[] = [];
-  for (const t of tranches) lignes.push(...(await sources.find((s) => s.type === t.type)!.lire(t.saut, t.prendre)));
-  return { comptes, total, page: f.page, lignes };
+  return [...detections, ...ecarts, ...imports];
+}
+
+export const LOT_EXPORT_ANOMALIES_CPT = 1000;
+
+/** Toutes les anomalies retenues par les filtres, lues par lots (l'export en flux) : les détections ne sont faites qu'une fois. */
+export async function* parcourirAnomaliesCpt(db: CptDetectionDb, f: FiltresAnomaliesCpt, options: OptionsVueAnomaliesCpt): AsyncGenerator<AnomalieDetecteeCpt> {
+  const sources = await sourcesAnomaliesCpt(db, f, options);
+  for (const s of sources) {
+    if (s.total === 0 || (f.type && s.type !== f.type)) continue;
+    for (let saut = 0; saut < s.total; saut += LOT_EXPORT_ANOMALIES_CPT) yield* await s.lire(saut, LOT_EXPORT_ANOMALIES_CPT);
+  }
 }
 
 export function libelleTypeAnomalieCpt(type: string): string {

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Fragment } from "react";
 
+import { LiensExportCpt } from "@/components/compta/LiensExportCpt";
 import { HistoriqueActes } from "@/components/compta/HistoriqueActes";
 import {
   formaterDateCpt,
@@ -82,6 +83,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
         title="Production"
         description="Bordereaux de production, contrats enregistrés et anomalies à traiter."
       />
+      <LiensExportCpt liste="contrats" libelle="Exporter les contrats" filtres={{ q }} />
 
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard icon="file-text" label="Contrats enregistrés" value={nbContrats.toLocaleString("fr-FR")} tone="info" />

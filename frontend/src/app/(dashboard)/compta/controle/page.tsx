@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { LiensExportCpt } from "@/components/compta/LiensExportCpt";
 import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { formaterDateCpt, formaterMontantCpt } from "@/components/compta/libellesProduction";
 import { Badge, Button, PageHeader, Select, StatCard } from "@/components/ui";
@@ -78,6 +79,7 @@ export default async function ControleHebdomadairePage({ searchParams }: { searc
   };
   const nbPagesEnc = Math.max(1, Math.ceil(encaissements.total / TAILLE_PAGE_SUIVI_CPT));
   const nbPagesCon = Math.max(1, Math.ceil(contrats.total / TAILLE_PAGE_SUIVI_CPT));
+  const filtresExport = { du: filtres.du, au: filtres.au, compte: filtres.compteId, partenaire: filtres.partenaireId, branche: filtres.branche };
   const champ = "w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground";
 
   return (
@@ -86,6 +88,10 @@ export default async function ControleHebdomadairePage({ searchParams }: { searc
         title="Contrôle hebdomadaire"
         description="Ce qui reste à traiter : l'argent reçu qu'aucun contrat n'a encore absorbé, et les contrats déclarés payés dont on ne voit pas l'argent."
       />
+      <div className="flex flex-col gap-1">
+        <LiensExportCpt liste="controle-encaissements" libelle="Encaissements sans contrat" filtres={filtresExport} />
+        <LiensExportCpt liste="controle-contrats" libelle="Déclarés payés sans encaissement" filtres={filtresExport} />
+      </div>
 
       <section className="space-y-2" data-indicateurs-hebdo>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

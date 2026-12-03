@@ -227,7 +227,7 @@ export interface RubriqueChangementsCpt {
 export const CHANGEMENTS_PAR_RUBRIQUE_CPT = 100;
 
 /** Tout ce qui a été enregistré APRÈS la clôture d'un mois et le concerne. Lecture seule ; `null` si le mois n'est pas clôturé. */
-export async function changementsDepuisClotureCpt(db: PrismaClient, mois: string): Promise<RubriqueChangementsCpt[] | null> {
+export async function changementsDepuisClotureCpt(db: PrismaClient, mois: string, parRubrique: number = CHANGEMENTS_PAR_RUBRIQUE_CPT): Promise<RubriqueChangementsCpt[] | null> {
   const periode = await db.cptPeriode.findFirst({ where: { mois: enDate(mois), statut: "CLOTUREE" }, select: { clotureeAt: true } });
   if (!periode?.clotureeAt) return null;
   const apres = { gt: periode.clotureeAt };
@@ -240,7 +240,7 @@ export async function changementsDepuisClotureCpt(db: PrismaClient, mois: string
     const [total, lues] = await Promise.all([compter, lire]);
     return { code, libelle, total, lignes: lues.map(versLigne) };
   };
-  const prendre = CHANGEMENTS_PAR_RUBRIQUE_CPT;
+  const prendre = parRubrique;
 
   const tardives = { dateOrigine: bornes, creeAt: apres } satisfies Prisma.CptEncaissementWhereInput;
   const decales = { dateEffetOrigine: bornes, creeAt: apres } satisfies Prisma.CptActeWhereInput;

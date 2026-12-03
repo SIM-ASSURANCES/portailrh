@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { chargerVueAnomaliesCpt, libelleTypeAnomalieCpt, lireFiltresAnomaliesCpt, prisma, type ColonneExportCpt, type LigneExportCpt } from "backend";
+import { libelleTypeAnomalieCpt, lireFiltresAnomaliesCpt, parcourirAnomaliesCpt, prisma, type ColonneExportCpt, type LigneExportCpt } from "backend";
 
 import { getSession, hasPermission } from "@/lib/auth";
 import { peutVoirRemunerationCpt } from "@/lib/compta/droitsRemuneration";
@@ -31,19 +31,23 @@ export async function GET(request: Request) {
   const format = url.searchParams.get("format") ?? "csv";
   if (format !== "xlsx" && format !== "csv") return NextResponse.json({ error: "Format inconnu (xlsx ou csv)." }, { status: 400 });
   const filtres = { ...lireFiltresAnomaliesCpt(Object.fromEntries(url.searchParams)), page: 1 };
-  const vue = await chargerVueAnomaliesCpt(prisma, filtres, { avecEcarts: peutVoirRemunerationCpt(session), taille: Number.MAX_SAFE_INTEGER });
-
-  const lignes: LigneExportCpt[] = vue.lignes.map((a) => ({
-    type: libelleTypeAnomalieCpt(a.type),
-    date: a.date,
-    objet: a.libelle,
-    montant: a.montant === null ? null : Number(a.montant),
-    detail: a.detail,
-    etat: a.traitement ? "Traitée" : "Ouverte",
-    traiteeLe: a.traitement?.le ?? null,
-    traiteePar: a.traitement?.par ?? null,
-    motif: a.traitement?.motif ?? null,
-  }));
+  // En flux (GC-10 10d) : les anomalies sont lues par lots, jamais toutes à la fois.
+  const source = parcourirAnomaliesCpt(prisma, filtres, { avecEcarts: peutVoirRemunerationCpt(session) });
+  const lignes = (async function* (): AsyncGenerator<LigneExportCpt> {
+    for await (const a of source) {
+      yield {
+        type: libelleTypeAnomalieCpt(a.type),
+        date: a.date,
+        objet: a.libelle,
+        montant: a.montant === null ? null : Number(a.montant),
+        detail: a.detail,
+        etat: a.traitement ? "Traitée" : "Ouverte",
+        traiteeLe: a.traitement?.le ?? null,
+        traiteePar: a.traitement?.par ?? null,
+        motif: a.traitement?.motif ?? null,
+      };
+    }
+  })();
   const flux = exporterEnFlux({ format, nomFeuille: "Anomalies", colonnes: COLONNES, lignes });
   return new Response(flux, {
     headers: { "Content-Type": TYPE_MIME_EXPORT_CPT[format], "Content-Disposition": `attachment; filename="anomalies.${format}"`, "Cache-Control": "no-store" },

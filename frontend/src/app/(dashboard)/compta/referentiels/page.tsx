@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { LiensExportCpt } from "@/components/compta/LiensExportCpt";
 import { Button, Input, PageHeader } from "@/components/ui";
 import { getSession, hasPermission } from "@/lib/auth";
 import { peutVoirRemunerationCpt } from "@/lib/compta/droitsRemuneration";
@@ -314,6 +315,13 @@ export default async function ReferentielsPage({ searchParams }: { searchParams:
         title="Référentiels"
         description="Partenaires, clients, produits, comptes d'encaissement, taux de taxe et conventions de rémunération."
       />
+      {onglet === "partenaires" || onglet === "produits" ? (
+        <LiensExportCpt liste={`referentiel-${onglet}`} libelle="Exporter l'onglet" filtres={{ q: typeof saisie === "string" ? saisie : "" }} />
+      ) : onglet === "clients" ? (
+        <LiensExportCpt liste="clients" libelle="Exporter les clients" filtres={{ q: typeof saisie === "string" ? saisie : "" }} />
+      ) : onglet === "comptes" || onglet === "taux" || onglet === "conventions" ? (
+        <LiensExportCpt liste={`referentiel-${onglet}`} libelle="Exporter l'onglet" />
+      ) : null}
       <form method="get" action="/compta/referentiels" role="search" className="flex flex-wrap items-end gap-3" data-recherche-compta>
         <input type="hidden" name="onglet" value={onglet} />
         {onglet === "odoo" && manquantes === "1" && <input type="hidden" name="manquantes" value="1" />}

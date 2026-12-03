@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { LiensExportCpt } from "@/components/compta/LiensExportCpt";
 import { formaterDateCpt, formaterMontantCpt } from "@/components/compta/libellesProduction";
 import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { Badge, PageHeader } from "@/components/ui";
@@ -96,6 +97,7 @@ export default async function CloturePage({ searchParams }: { searchParams: Prom
       {choisie && changements && (
         <section className="space-y-3" data-cloture-changements data-mois={choisie.mois}>
           <h2 className="text-base font-bold text-foreground">Changements depuis la clôture de {libelleMoisClotureCpt(choisie.mois)}</h2>
+          <LiensExportCpt liste="changements-cloture" filtres={{ mois: choisie.mois.slice(0, 7) }} />
           {changements.every((r) => r.total === 0) ? (
             <p className="text-sm text-muted-foreground">Rien n&apos;a été enregistré sur ce mois depuis sa clôture.</p>
           ) : (
@@ -126,6 +128,7 @@ export default async function CloturePage({ searchParams }: { searchParams: Prom
       {choisie && photo && (
         <section className="space-y-3" data-prime-acquise>
           <h2 className="text-base font-bold text-foreground">Prime acquise et non acquise à la clôture de {libelleMoisClotureCpt(choisie.mois)}</h2>
+          <LiensExportCpt liste="prime-acquise" filtres={{ mois: choisie.mois.slice(0, 7) }} />
           <p className="rounded-lg border border-warning/40 bg-warning-bg px-3 py-2 text-sm text-warning" data-methode-provisoire>
             {MENTION_METHODE_PRIME_CPT}
           </p>

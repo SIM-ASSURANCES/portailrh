@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { LiensExportCpt } from "@/components/compta/LiensExportCpt";
 import { AvertissementHonoraires } from "@/components/compta/AvertissementHonoraires";
 import { montantCentimesCpt } from "@/components/compta/libellesRemuneration";
 import { PageHeader } from "@/components/ui";
@@ -26,6 +27,7 @@ export default async function PartenairesRemunerationPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6 sm:py-10">
       <PageHeader title="Rémunération des partenaires" description="Commission, accessoires reversés, honoraires de gestion et créance : quatre soldes distincts, jamais compensés automatiquement." />
+      <LiensExportCpt liste="partenaires" libelle="Exporter les soldes" />
       <AvertissementHonoraires />
       {etats.length === 0 ? (
         <p data-aucun-partenaire className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">

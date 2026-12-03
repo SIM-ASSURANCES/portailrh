@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { LiensExportCpt } from "@/components/compta/LiensExportCpt";
 import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { formaterDateCpt, formaterMontantCpt } from "@/components/compta/libellesProduction";
 import { Badge, PageHeader } from "@/components/ui";
@@ -30,6 +31,7 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-10">
       <PageHeader title="Prévision d'encaissements" description="Ce qui est attendu par période (échéances) comparé à ce qui est réellement encaissé et prouvé (rattachements validés)." />
+      <LiensExportCpt liste="previsions" libelle="Exporter la prévision" filtres={{ vue: granularite === "MOIS" ? "mois" : "" }} />
       <nav className="flex gap-2" data-vues-prevision>
         <Link href="/compta/previsions" className={onglet(granularite === "SEMAINE")} data-vue="semaine">
           Par semaine

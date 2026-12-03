@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { LiensExportCpt } from "@/components/compta/LiensExportCpt";
 import {
   formaterMoisCpt,
   LIBELLE_STATUT_ENCAISSEMENT_CPT,
@@ -12,7 +13,7 @@ import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { formaterDateCpt, formaterDateHeureCpt, formaterMontantCpt } from "@/components/compta/libellesProduction";
 import { Badge, Button, PageHeader, Select, StatCard } from "@/components/ui";
 import { getSession, hasPermission } from "@/lib/auth";
-import { chargerControleMensuelReleves, prisma, texteDepuisCentimes, TYPE_RELEVE_PAR_TYPE_COMPTE, type TypeFluxCpt } from "backend";
+import { chargerControleMensuelReleves, lireFiltresEncaissementsCpt, prisma, texteDepuisCentimes, TYPE_RELEVE_PAR_TYPE_COMPTE, whereListeEncaissementsCpt } from "backend";
 
 import { AnomaliesReleves } from "./AnomaliesReleves";
 import { CaisseSection } from "./CaisseSection";
@@ -50,19 +51,11 @@ export default async function EncaissementsPage({ searchParams }: { searchParams
 
   const recherche = await searchParams;
   const comptes = await prisma.cptCompte.findMany({ orderBy: { libelle: "asc" }, select: { id: true, libelle: true, type: true, actif: true } });
-  const compteFiltre = comptes.some((c) => c.id === recherche.compte) ? (recherche.compte as string) : "";
-  const statutFiltre = STATUTS.includes(recherche.statut ?? "") ? (recherche.statut as string) : "";
-  const fluxFiltre = FLUX.includes(recherche.flux ?? "") ? (recherche.flux as string) : "";
+  // Mêmes filtres que l'export (GC-10 10d) : une seule définition.
+  const filtres = lireFiltresEncaissementsCpt(recherche, comptes.map((c) => c.id));
+  const { compteId: compteFiltre, statut: statutFiltre, flux: fluxFiltre, reference: referenceFiltre } = filtres;
   const pageDemandee = Math.max(1, Math.floor(Number(recherche.page)) || 1);
-  // Lien depuis les anomalies (GC-10) : un seul encaissement, par son identifiant métier.
-  const referenceFiltre = /^CPE-\d{4}-\d{6,}$/.test(recherche.reference ?? "") ? (recherche.reference as string) : "";
-
-  const where = {
-    ...(referenceFiltre ? { reference: referenceFiltre } : {}),
-    ...(compteFiltre ? { compteId: compteFiltre } : {}),
-    ...(statutFiltre ? { statut: statutFiltre as "A_RATTACHER" | "SOLDE" | "SANS_OBJET" } : {}),
-    ...(fluxFiltre ? { typeFlux: fluxFiltre as TypeFluxCpt } : {}),
-  };
+  const where = whereListeEncaissementsCpt(filtres);
   const filtreAnomalies = { statut: "A_TRAITER" as const, import: { type: { not: "PRODUCTION" as const } } };
 
   const [aRattacher, nbReleves, controle, total, encaissements, releves, nbAnomalies, anomalies] = await Promise.all([
@@ -107,6 +100,8 @@ export default async function EncaissementsPage({ searchParams }: { searchParams
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-10">
       <PageHeader title="Encaissements" description="Relevés des comptes d'encaissement, contrôle mensuel et lignes à rattacher." />
+      <LiensExportCpt liste="encaissements" libelle="Exporter les encaissements filtrés" filtres={{ compte: compteFiltre, statut: statutFiltre, flux: fluxFiltre, reference: referenceFiltre }} />
+      <LiensExportCpt liste="controle-releves" libelle="Exporter le contrôle mensuel" />
 
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard

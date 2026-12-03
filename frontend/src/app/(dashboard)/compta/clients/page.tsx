@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { LiensExportCpt } from "@/components/compta/LiensExportCpt";
 import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { PaginationCpt } from "@/components/compta/Pagination";
 import { Button, Input, PageHeader } from "@/components/ui";
@@ -25,6 +26,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6 sm:py-10">
       <PageHeader title="Clients" description="Retrouver un client pour ouvrir sa fiche : contrats, échéances, paiements prouvés, retards." />
+      <LiensExportCpt liste="clients" libelle="Exporter les clients" filtres={{ q: typeof saisie === "string" ? saisie : "" }} />
       <form method="get" className="flex flex-wrap items-end gap-3" data-recherche-clients>
         <div className="w-full sm:w-96">
           <Input name="q" label="Rechercher un client" defaultValue={q} placeholder="Nom, téléphone, partenaire d'origine…" />
