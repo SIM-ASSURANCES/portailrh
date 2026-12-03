@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { Card, PageHeader } from "@/components/ui";
@@ -43,6 +44,11 @@ export default async function MiseEnServiceComptaPage() {
         title="Mise en service"
         description="Efface les données saisies jusqu'ici (essais), puis met le module en service. Une seule fois, sans retour possible depuis l'application."
       />
+      <p>
+        <Link href="/compta/mise-en-service/verification" className="font-bold text-primary underline">
+          Voir la vérification avant mise en service
+        </Link>
+      </p>
       <Card>
         <p data-total-effacees className="font-bold text-foreground">
           {total} ligne(s) seront effacées : contrats, échéances, relevés, encaissements, rattachements, taxe, rémunération, clôtures, journal d&apos;audit, pièces

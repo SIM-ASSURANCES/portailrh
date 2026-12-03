@@ -103,6 +103,8 @@
 | **Q14** | **Odoo** : quelle version et quelle édition ? Quel plan comptable des assurances ? Quel **format d'import** utilise-t-on aujourd'hui (colonnes) ? Quels journaux et comptes faut-il associer à chaque compte d'encaissement, produit et nature de rémunération ? | Exports Odoo, lot 2 |
 | **Q67** | **Mise en service** (réponse provisoire C-117) : la remise à zéro et la mise en service sont un seul geste, et la reprise des données depuis 2025 se fait ensuite : une ligne reprise par erreur ne pourra plus être supprimée. Faut-il au contraire pouvoir remettre à zéro et recommencer la reprise AVANT de mettre en service ? | Mise en service, reprise |
 | **Q68** | **Fiches d'essai** (réponse provisoire C-118) : les partenaires, clients, produits, taux, conventions et comptes ne sont jamais effacés automatiquement. Lesquels de ceux saisis pour les essais faut-il retirer avant la mise en service, et qui les vérifie ? | Mise en service |
+| **Q69** | **Avant d'ouvrir** (réponse provisoire C-119) : la vérification signale les points à compléter sans empêcher la mise en service. Certains doivent-ils au contraire la bloquer (comptes de test actifs, taux manquants, second compte de règlement) ? | Mise en service |
+| **Q70** | **Signature des validations** (D5) : faut-il qu'elle soit branchée avant la mise en service, ou l'audit seul suffit-il pour ouvrir ? Les validations faites sans signature resteront sans signature. | Mise en service |
 
 ### Exploitation
 
