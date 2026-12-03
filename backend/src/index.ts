@@ -159,6 +159,8 @@ export * from "./cptRelancesDb";
 // Traitement des anomalies de l'import (GC-3h) : noms finissant par « Cpt ».
 export * from "./cptAnomalies";
 export * from "./cptContratAbsent";
+// Remise à zéro et mise en service du module (GC-11 11e).
+export * from "./cptMiseEnService";
 export { CPT_PERMISSIONS_DEPOT_PIECE_JOINTE } from "./cptPermissions";
 export { CPT_PARAMETRES, chargerParametresCpt, modifierParametreCpt, type CptParametresValeurs } from "./cptParametres";
 export { ecrireAudit as ecrireAuditCpt, type CptAuditEntree } from "./cptAudit";

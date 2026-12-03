@@ -62,6 +62,7 @@ export const RUBRIQUES_COMPTA: readonly RubriqueCompta[] = [
   { cle: "odoo", label: "Comptabilité (Odoo)", icon: "book-text", permissions: ["cpt.preparer_ecritures"], href: "/compta/odoo", lot: "GC-10d" },
   { cle: "cloture", label: "Clôture du mois", icon: "shield-check", permissions: ["cpt.cloturer_periode"], href: "/compta/cloture", lot: "GC-10b" },
   { cle: "litiges", label: "Litiges", icon: "info", permissions: ["cpt.trancher_litige"], lot: "à préciser" },
+  { cle: "mise-en-service", label: "Mise en service", icon: "shield-check", permissions: ["cpt.mettre_en_service"], href: "/compta/mise-en-service", lot: "GC-11" },
   { cle: "parametres", label: "Paramètres", icon: "settings", permissions: ["cpt.parametrer"], href: "/compta/parametres", lot: "GC-3i" },
 ];
 

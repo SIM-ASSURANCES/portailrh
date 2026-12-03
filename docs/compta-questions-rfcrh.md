@@ -101,6 +101,8 @@
 | **Q12** | **Escalade** : à 7 jours une relance, à 30 jours une alerte, à 60 jours une escalade. À qui va l'alerte à 30 jours et l'escalade à 60 jours ? *Notre proposition : RFCRH à 30 jours, Directeur général à 60 jours.* **Clôture mensuelle** : quels sont les contrôles qui doivent **bloquer** la clôture, et qui peut lever un blocage ? | Contrôle hebdomadaire, clôture |
 | **Q13** | **Reprise de l'historique depuis 2025** : date exacte de départ, volumes approximatifs, et comment reconnaître les rattachements anciens faits « sans information précise sur décision du RFCRH » (liste, colonne, autre) ? | Reprise |
 | **Q14** | **Odoo** : quelle version et quelle édition ? Quel plan comptable des assurances ? Quel **format d'import** utilise-t-on aujourd'hui (colonnes) ? Quels journaux et comptes faut-il associer à chaque compte d'encaissement, produit et nature de rémunération ? | Exports Odoo, lot 2 |
+| **Q67** | **Mise en service** (réponse provisoire C-117) : la remise à zéro et la mise en service sont un seul geste, et la reprise des données depuis 2025 se fait ensuite : une ligne reprise par erreur ne pourra plus être supprimée. Faut-il au contraire pouvoir remettre à zéro et recommencer la reprise AVANT de mettre en service ? | Mise en service, reprise |
+| **Q68** | **Fiches d'essai** (réponse provisoire C-118) : les partenaires, clients, produits, taux, conventions et comptes ne sont jamais effacés automatiquement. Lesquels de ceux saisis pour les essais faut-il retirer avant la mise en service, et qui les vérifie ? | Mise en service |
 
 ### Exploitation
 
