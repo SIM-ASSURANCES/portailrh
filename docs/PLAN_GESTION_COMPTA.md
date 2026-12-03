@@ -461,6 +461,8 @@ donne le rapprochement avec le planning indicatif du prestataire.
 
 ### GC-11 — Reprise des données, recette, formation, mise en service
 
+> **État (GC-11 allégé)** : faits — remise à zéro et mise en service (11e), vérification avant mise en service (11c), procédure et guide utilisateur (11d). **Restent** : reprise des données (11a), recette T1 à T13 et mesures (11b), formation, test de restauration.
+
 - **Reprise depuis 2025** : bordereaux de production, relevés Wave et bancaires, quittances de TCA, partenaires et conventions, règlements aux partenaires, rattachements déjà validés. Les **rattachements anciens faits sans information précise sur décision du RFCRH sont repris tels quels et marqués comme tels** (`reprise`, jamais corrigés). Scripts en **simulation par défaut**, `--appliquer` explicite, idempotents (modèle `rattrapage-production.ts`).
 - **Recette** : les 14 cas T1 à T13 (section 9) sur base jetable, plus les mesures de performance (section 10).
 - **Formation** des cinq profils, documentation utilisateur et technique, procédure de **sauvegarde quotidienne, conservation 10 ans et restauration testée**.

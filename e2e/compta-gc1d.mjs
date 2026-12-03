@@ -64,7 +64,7 @@ const AUTORISES = [
   ["Compta – RFCRH", "compta-rfcrh@simassurances.test", RUBRIQUES.rfcrh],
   ["Compta – Comptable", "compta-comptable@simassurances.test", RUBRIQUES.comptable],
   ["Compta – Direction", "compta-direction@simassurances.test", RUBRIQUES.direction],
-  ["DG (superviseur)", "dg@simassurances.test", ["Tableaux de bord", "Référentiels", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Partenaires", "Anomalies", "Litiges"]],
+  ["DG (superviseur)", "dg@simassurances.test", ["Tableaux de bord", "Référentiels", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Partenaires", "Anomalies", "Litiges", "Mise en service"]],
 ];
 const encaissements = (await db.query(`SELECT email FROM "User" WHERE email LIKE 'enc-%' ORDER BY email LIMIT 1`)).rows[0]?.email;
 const REFUSES = [

@@ -105,6 +105,7 @@
 | **Q68** | **Fiches d'essai** (réponse provisoire C-118) : les partenaires, clients, produits, taux, conventions et comptes ne sont jamais effacés automatiquement. Lesquels de ceux saisis pour les essais faut-il retirer avant la mise en service, et qui les vérifie ? | Mise en service |
 | **Q69** | **Avant d'ouvrir** (réponse provisoire C-119) : la vérification signale les points à compléter sans empêcher la mise en service. Certains doivent-ils au contraire la bloquer (comptes de test actifs, taux manquants, second compte de règlement) ? | Mise en service |
 | **Q70** | **Signature des validations** (D5) : faut-il qu'elle soit branchée avant la mise en service, ou l'audit seul suffit-il pour ouvrir ? Les validations faites sans signature resteront sans signature. | Mise en service |
+| **Q71** | **Relances et reprise** (C-121) : les données reprises depuis 2025 ne doivent probablement déclencher aucune relance ni alerte sur l'ancien. Confirmez-vous ? À partir de quelle date une ligne reprise doit-elle être relancée ? | Reprise |
 
 ### Exploitation
 

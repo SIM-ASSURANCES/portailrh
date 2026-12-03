@@ -17,7 +17,7 @@ export const QUESTIONS_RFCRH_OUVERTES_CPT: readonly string[] = [
   "Q5", "Q3 bis", "Q7", "Q8", "Q9", "Q30", "Q31", "Q32", "Q33", "Q34", "Q43", "Q15", "Q11", "Q16", "Q40", "Q41", "Q42", "Q17", "Q18",
   "Q19", "Q20", "Q21", "Q22", "Q23", "Q24", "Q25", "Q26", "Q27", "Q45", "Q46", "Q47", "Q48", "Q49", "Q50", "Q51", "Q52", "Q53", "Q54",
   "Q55", "Q56", "Q57", "Q58", "Q59", "Q60", "Q61", "Q62", "Q63", "Q64", "Q65", "Q66", "Q35", "Q36", "Q37", "Q38", "Q39", "Q10", "Q12",
-  "Q13", "Q14", "Q67", "Q68", "Q69", "Q70",
+  "Q13", "Q14", "Q67", "Q68", "Q69", "Q70", "Q71",
 ];
 
 const NATURES: readonly { cle: NatureContratCpt; libelle: string }[] = [

@@ -79,6 +79,7 @@ La suite détaille chaque étape technique et sert de référence à l'équipe t
 | 8 | Vérification finale et parcours de test | `verifier-mise-en-production.ts --final` | non |
 | 9 | Retour arrière | restauration de la sauvegarde | — |
 | 10 | Levée du verrou de réinitialisation | une commande SQL (jamais l'application) | oui |
+| 11 | Gestion Compta : vérification, sauvegarde, remise à zéro et mise en service du module (usage unique) | écrans `/compta/mise-en-service` | oui |
 
 > **État actuel de la production.** La réinitialisation globale a **déjà été exécutée** le 26/09/2026 (ligne `ReinitialisationSysteme`, verrou actif). Pour
 > purger de nouveau les données de test avant l'ouverture, il faut **lever ce verrou par la commande SQL du § 10** (étape 10, à faire AVANT l'étape 5) : l'application ne peut pas le faire. La ligne d'audit du 26/09 est conservée.
@@ -320,6 +321,49 @@ SELECT id, verrou FROM "ReinitialisationSysteme";
 ```
 **Ne jamais** `DELETE` la ligne : l'audit des purges est permanent et le compte qui a purgé doit rester non supprimable. Après la levée, refaire simulation → sauvegarde → remise à zéro dans l'écran ; la purge suivante repose un nouveau verrou.
 (Le Pointage a sa propre purge, `/admin/reinitialisation-pointage`, distincte : voir `DEPLOIEMENT.md`, § 8.)
+
+---
+
+## 11. Gestion Compta : mise en service du module
+
+Propre au module (il n'est jamais touché par la réinitialisation des étapes 5 et 10). **Usage unique** : après la mise en service, rien ne s'efface plus. Réservée au compte qui porte `cpt.mettre_en_service` (rôle DG), depuis l'application.
+
+### 11.1 Préparer
+
+1. L'image déployée contient Gestion Compta et les migrations sont appliquées (étape 2). Ce lot n'ajoute aucune migration.
+2. Rôles et comptes **réels** (`/admin/roles`, `/admin/users`) : au moins deux comptes qui règlent les partenaires, un compte qui peut annuler un rattachement validé sans être validateur, des comptes pour les anomalies et la clôture.
+3. Référentiels (`/compta/referentiels`) : partenaires, produits, **taux de taxe**, conventions, comptes d'encaissement ; formats d'import et paramètres (`/compta/parametres`).
+4. **Retirer ou désactiver les fiches saisies pour les essais** (un import d'essai crée des clients) : la remise à zéro ne les efface pas, et un taux ou une convention ne se supprime plus après la mise en service.
+5. Désactiver les comptes de test (`*@simassurances.test`) : panneau de `/systeme/reinitialisation` (étape B5) ou `/admin/users`. On désactive, on ne supprime jamais.
+
+### 11.2 Vérifier
+
+Le DG ouvre **Gestion Compta → Mise en service → « Voir la vérification avant mise en service »** (`/compta/mise-en-service/verification`). La page ne modifie rien et **ne bloque rien** : lire chaque point « À compléter » et décider. Le point « Signature des validations (D5) » reste « à compléter » tant qu'elle n'est pas branchée.
+
+### 11.3 Sauvegarder
+
+La personne qui déploie fait une sauvegarde complète de la base **et** des fichiers (commandes de l'étape 1), copiées hors du serveur. La sauvegarde JSON de l'écran ne remplace pas `pg_dump` : elle ne contient ni les référentiels ni les fichiers déposés.
+
+### 11.4 Remettre à zéro et mettre en service
+
+Personne ne saisit pendant l'opération. Sur `/compta/mise-en-service` :
+1. lire le décompte (ce qui sera effacé, ce qui sera conservé) ;
+2. **Télécharger la sauvegarde** (JSON, empreinte affichée) et la garder hors du serveur ;
+3. saisir `METTRE-EN-SERVICE-COMPTA`, puis **Remettre à zéro et mettre en service**. Tout se fait en une transaction : en cas d'échec, rien n'est effacé ni activé. Si une écriture a eu lieu depuis la sauvegarde, l'application le dit : retélécharger.
+
+Résultat : toutes les données de faits sont effacées (contrats, relevés, encaissements, rattachements, taxe, rémunération, clôtures, audit, pièces déposées, numérotation, qui repart de 1) ; les référentiels, formats et paramètres sont intacts ; l'écran affiche « en service depuis le … ». Une seconde exécution est impossible.
+
+### 11.5 Ordre imposé : reprise des données, puis première clôture
+
+1. **Reprise des données depuis 2025** : après la mise en service. L'outil de reprise **n'existe pas encore** (lot 11a, en attente du classeur et de la date de bascule, Q13). Une ligne reprise par erreur ne se supprimera pas : toujours répéter la reprise sur une copie de la base avant.
+2. ⚠️ **Relances** : le premier passage des tâches après la mise en service réserve sans envoi les seules lignes présentes à ce moment-là. Des données reprises **ensuite** seraient traitées comme en retard et **relancées** (notifications aux comptes concernés). L'outil de reprise devra l'empêcher (Q71) ; ne pas lancer de reprise sans avoir réglé ce point.
+3. **Première clôture** : seulement une fois la reprise terminée et contrôlée. Un mois clôturé ferme aussi **tous les mois antérieurs**, définitivement : des données non reprises ne pourraient plus l'être à leur date.
+
+### 11.6 Retour arrière
+
+- **Avant** la mise en service : rien n'est définitif.
+- **Après**, il n'existe aucun bouton ni commande pour revenir en arrière. La seule voie est la **restauration complète** de la sauvegarde `pg_dump` et des fichiers de l'étape 11.3 (procédure de l'étape 9), qui ramène **tout le portail** à cet instant : tout ce qui a été saisi depuis dans les autres modules est perdu aussi. À décider tout de suite après l'opération, avant la reprise de l'activité.
+- Ne jamais supprimer à la main la ligne `CptMiseEnService` ni désactiver les protections de la base.
 
 ---
 
