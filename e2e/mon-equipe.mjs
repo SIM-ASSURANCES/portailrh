@@ -5,6 +5,7 @@
 // - les chiffres de la période sont IDENTIQUES à ceux du reporting RH (même période, même service) ;
 // - 390 px sans défilement horizontal.
 import { chromium } from "playwright";
+import { assurerSignatures } from "./signatures-auto.mjs";
 import pg from "pg";
 
 const B = process.env.E2E_BASE_URL ?? "http://localhost:3100";
@@ -13,6 +14,7 @@ if (!/localhost:55497|e2e/.test(DB)) throw new Error("E2E_DATABASE_URL doit vise
 
 const db = new pg.Client({ connectionString: DB });
 await db.connect();
+await assurerSignatures(db);
 const q = async (sql, params = []) => (await db.query(sql, params)).rows;
 const userId = async (email) => (await q(`SELECT id FROM "User" WHERE email = $1`, [email]))[0].id;
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

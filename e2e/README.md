@@ -78,6 +78,35 @@ passée paraît expiré au navigateur). `compta-gc9.mjs` garde un jeu d'essai de
 Autres scripts qui dépendent du jour (non modifiés) : `conges-pointage.ts` ne se lance que du lundi au jeudi ; `presence-rh.mjs` avertit qu'un week-end
 les compteurs de manquants sont nuls ; `reinitialisation-pointage.mjs` déclare son contrôle des absences « non applicable » si la veille est un week-end.
 
+## Pièges Windows (Git Bash), rencontrés à la régression complète du 2026-12-04
+
+- **`npx` introuvable depuis un script** (`spawnSync npx ENOENT`) : Node ne lance pas `npx.cmd` sans interpréteur
+  (`articles-decision-finance`, `reglement-par-article`, `lot-n`, `lot-o`, `lot-r`, `lot-s`).
+- **`pdftotext` de Git** (xpdf) : il sort en Latin-1 (« RE�U ») ; le lancer avec `-enc UTF-8`. Sur les reçus, `-layout` mélange en plus
+  les colonnes : remplacer par `-table` (`reglement-par-article`, `lot-g-ter`, `lot-i`).
+- Contournement des deux, sans toucher aux scripts : un fichier **hors du dépôt**, chargé par `NODE_OPTIONS="--require C:/chemin/windows-shim.cjs"`
+  (`PDF_MODE=-table` pour les reçus) :
+
+  ```js
+  const cp = require("node:child_process"), path = require("node:path");
+  const NPX = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npx-cli.js");
+  for (const nom of ["spawn", "spawnSync", "execFileSync"]) {
+    const origine = cp[nom];
+    cp[nom] = (f, args = [], ...r) => f === "npx" ? origine(process.execPath, [NPX, ...args], ...r)
+      : f === "pdftotext" ? origine(f, ["-enc", "UTF-8", ...args.map((a) => (a === "-layout" && process.env.PDF_MODE) || a)], ...r)
+      : origine(f, args, ...r);
+  }
+  require("node:module").syncBuiltinESMExports();
+  ```
+
+- **Ports réservés par Windows** (Hyper-V) : `netsh interface ipv4 show excludedportrange protocol=tcp`. Si 55497 / 55498 sont pris, utiliser
+  `E2E_PG_PORT` avec `E2E_DATABASE_URL` (base jetable) et `COMPTA_PG_PORT` (script de schéma). `lot-n`, `lot-o`, `lot-r`, `lot-s` (et leurs jeux de
+  données) et `perf-navigation` ont 55497 écrit en dur : le remplacer dans une copie jetable.
+- **Scripts qui dépendent du jour** (date simulée : voir ci-dessus, `date-simulee.cjs`) :
+  - `mon-equipe.mjs` : à partir du 6 du mois seulement (il crée une absence 5 jours plus tôt et lit le mois en cours) ; sinon `E2E_DATE_SIMULEE=2026-12-15`.
+  - `conges-pointage.ts` : du lundi au jeudi ; sinon `E2E_DATE_SIMULEE=2026-12-07` (un lundi).
+  - `presence-rh.mjs` : un contrôle a échoué un vendredi, lancé après `pointage-lot3bis` sur la même base ; réussi sur une base neuve (cause non vérifiée).
+
 ## Fiabilisation du pointage (2026-10-14)
 
 ```bash

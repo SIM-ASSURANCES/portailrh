@@ -167,7 +167,7 @@ const MOTIF_DG_KO = "Rejeté : montant disproportionné";
   const texte = (await p.locator("main").innerText()).replace(/\s+/g, " ");
   verifier("1d. écran Finance : « Motif de la Finance » affiché sur l'article soumis", texte.includes(`Motif de la Finance : ${MOTIF_ENVOI}`));
   const notifs = await q(`SELECT message FROM "Notification" WHERE "userId" = $1 AND message LIKE $2`, [idDG, `%${MOTIF_ENVOI}%`]);
-  verifier("1e. notification du DG : contient le motif de la Finance", notifs.length >= 1 && notifs.some((n) => n.message.includes("Motif de la Finance")), `${notifs.length} notification(s)`);
+  verifier("1e. notification du DG : contient le motif de la Finance", notifs.length >= 1 && notifs.some((n) => n.message.includes(`motif d'envoi de la Finance : ${MOTIF_ENVOI}`)), `${notifs.length} notification(s)`);
   await p.close();
 }
 
