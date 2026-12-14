@@ -499,7 +499,7 @@ await client("cl-vide", "Zézé Paul");
   await m.close();
   const r = await (await contexte(COLLABORATEUR)).request.get(`${B}/compta/previsions`, { maxRedirects: 0 });
   verifier("7e. sans cpt.consulter : redirigé", r.status() >= 300 && r.status() < 400, `${r.status()}`);
-  const p = await ouvrir(COMMERCIAL, "/compta/previsions");
+  const p = await ouvrir(RFCRH, "/compta/previsions");
   verifier("7e. la rubrique « Prévision d'encaissements » est dans la barre latérale", (await p.locator('a[href="/compta/previsions"]').count()) > 0);
   await p.close();
 }

@@ -40,8 +40,8 @@ async function ouvrir(email) {
 
 // « Tableaux de bord » (GC-10c) puis « Référentiels » ouvrent la barre de tout compte qui consulte le module.
 const RUBRIQUES = {
-  production: ["Tableaux de bord", "Référentiels", "Production", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Anomalies"],
-  commercial: ["Tableaux de bord", "Référentiels", "Encaissements", "Rattachements", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Anomalies"],
+  production: ["Tableaux de bord", "Référentiels", "Production", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Anomalies"],
+  commercial: ["Tableaux de bord", "Référentiels", "Encaissements", "Rattachements", "Contrôle hebdomadaire", "Clients", "Créances et relances"],
   rfcrh: [
     "Tableaux de bord",
     "Référentiels",
@@ -55,7 +55,7 @@ const RUBRIQUES = {
     "Clôture du mois",
     "Paramètres",
   ],
-  comptable: ["Tableaux de bord", "Référentiels", "Production", "Encaissements", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Anomalies", "Comptabilité (Odoo)"],
+  comptable: ["Tableaux de bord", "Référentiels", "Production", "Encaissements", "Comptabilité (Odoo)"],
   direction: ["Tableaux de bord", "Référentiels", "Rattachements", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Partenaires", "Anomalies", "Litiges"],
 };
 const AUTORISES = [

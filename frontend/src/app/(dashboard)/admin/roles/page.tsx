@@ -1,6 +1,8 @@
 import { Badge, PageHeader } from "@/components/ui";
 import { prisma, ensureFeedbackModuleAndPermission } from "backend";
 
+import { GROUPES_COMPTA, profilsDeDepartCompta } from "./groupesCompta";
+
 import { PermissionToggle } from "./PermissionToggle";
 import { PeutEtreBeneficiaireToggle } from "./PeutEtreBeneficiaireToggle";
 import { PeutRecevoirFeedbackToggle } from "./PeutRecevoirFeedbackToggle";
@@ -104,15 +106,39 @@ export default async function AdminRolesPage() {
                         {module_.label}
                       </h3>
                       <div className="space-y-1">
-                        {module_.permissions.map((permission) => (
-                          <PermissionToggle
-                            key={permission.id}
-                            roleId={role.id}
-                            permissionId={permission.id}
-                            label={permission.label}
-                            defaultChecked={grantedIds.has(permission.id)}
-                          />
-                        ))}
+                        {module_.key === "compta"
+                          ? [
+                              ...GROUPES_COMPTA.map((g) => ({ titre: g.titre, permissions: module_.permissions.filter((p) => g.cles.includes(p.key)) })),
+                              {
+                                titre: "Autres",
+                                permissions: module_.permissions.filter((p) => !GROUPES_COMPTA.some((g) => g.cles.includes(p.key))),
+                              },
+                            ]
+                              .filter((g) => g.permissions.length > 0)
+                              .map((g) => (
+                                <div key={g.titre} data-groupe-compta={g.titre} className="space-y-1 pt-1">
+                                  <p className="text-xs font-semibold uppercase text-muted-foreground">{g.titre}</p>
+                                  {g.permissions.map((permission) => (
+                                    <PermissionToggle
+                                      key={permission.id}
+                                      roleId={role.id}
+                                      permissionId={permission.id}
+                                      label={permission.label.replace(/^Gestion Compta : /, "")}
+                                      defaultChecked={grantedIds.has(permission.id)}
+                                      profils={profilsDeDepartCompta(permission.key)}
+                                    />
+                                  ))}
+                                </div>
+                              ))
+                          : module_.permissions.map((permission) => (
+                              <PermissionToggle
+                                key={permission.id}
+                                roleId={role.id}
+                                permissionId={permission.id}
+                                label={permission.label}
+                                defaultChecked={grantedIds.has(permission.id)}
+                              />
+                            ))}
                       </div>
                     </div>
                   ))}

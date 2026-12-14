@@ -5,6 +5,7 @@ import { LiensExportCpt } from "@/components/compta/LiensExportCpt";
 import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { formaterDateCpt, formaterMontantCpt } from "@/components/compta/libellesProduction";
 import { Badge, Button, PageHeader, Select, StatCard } from "@/components/ui";
+import { peutAccederRubriqueCompta } from "@/components/layout/navCompta";
 import { getSession, hasPermission } from "@/lib/auth";
 import { peutVoirRemunerationCpt } from "@/lib/compta/droitsRemuneration";
 import {
@@ -42,7 +43,7 @@ import { TraiterEcart } from "./TraiterEcart";
  */
 export default async function ControleHebdomadairePage({ searchParams }: { searchParams: Promise<RechercheBruteCpt> }) {
   const session = await getSession();
-  if (!session || !hasPermission(session, "cpt.consulter")) redirect("/?error=acces_refuse_compta");
+  if (!session || !peutAccederRubriqueCompta("controle", (p) => hasPermission(session, p))) redirect("/?error=acces_refuse_compta");
 
   const recherche = await searchParams;
   const options = await chargerOptionsFiltresSuiviCpt(prisma);

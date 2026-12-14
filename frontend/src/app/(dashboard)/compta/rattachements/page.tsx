@@ -4,6 +4,7 @@ import { LiensExportCpt } from "@/components/compta/LiensExportCpt";
 import { formaterDateCpt, formaterMontantCpt } from "@/components/compta/libellesProduction";
 import { dateIsoAfficheeCpt, montantCentimesCpt } from "@/components/compta/libellesRemuneration";
 import { Button, Input, PageHeader, StatCard } from "@/components/ui";
+import { peutAccederRubriqueCompta } from "@/components/layout/navCompta";
 import { getSession, hasPermission } from "@/lib/auth";
 import { peutVoirRemunerationCpt } from "@/lib/compta/droitsRemuneration";
 import {
@@ -46,7 +47,7 @@ const SANS_PROPOSITION = ENCAISSEMENTS_SANS_PROPOSITION_WHERE_CPT;
  */
 export default async function RattachementsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await getSession();
-  if (!session || !hasPermission(session, "cpt.consulter")) redirect("/?error=acces_refuse_compta");
+  if (!session || !peutAccederRubriqueCompta("rattachements", (p) => hasPermission(session, p))) redirect("/?error=acces_refuse_compta");
 
   const peutConfirmer = hasPermission(session, "cpt.confirmer_rattachement");
   const peutValider = hasPermission(session, "cpt.valider_rattachement");

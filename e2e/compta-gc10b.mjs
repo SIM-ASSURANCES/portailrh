@@ -79,8 +79,8 @@ const sans = await tache(rf, "ENCAISSEMENTS_SANS_STATUT_FINAL");
 const taxe = await tache(rf, "TAXE_NON_DECLAREE");
 verifier("1. deux contrôles bloquants ouverts avec leur reste", sans.etat === "A_FAIRE" && sans.reste === 1 && taxe.etat === "A_FAIRE" && taxe.reste >= 1, JSON.stringify({ sans, taxe }));
 verifier("1. bouton grisé avec la raison", (await rf.locator("[data-cloturer]").isDisabled()) && (await rf.locator("[data-cloture-impossible]").innerText()).includes("contrôle(s) bloquant(s)"));
-const lecteur = await ouvrir("compta-comptable@simassurances.test", ECRAN, "[data-cloture-prochaine]");
-verifier("1. sans le droit de clôturer : lecture seule, aucun bouton", (await lecteur.locator("[data-cloturer]").count()) === 0);
+const refusCloture = await (await contexte("compta-comptable@simassurances.test")).request.get(`${B}${ECRAN}`, { maxRedirects: 0 });
+verifier("1. sans le droit de clôturer : l'écran est refusé", refusCloture.status() === 307 && (refusCloture.headers()["location"] ?? "").includes("acces_refuse_compta"));
 const intrus = await ouvrir("collaborateur@simassurances.test");
 verifier("1. sans accès au module : redirigé", !intrus.url().includes(ECRAN), intrus.url());
 
@@ -144,9 +144,10 @@ for (const code of ["LIGNES_TARDIVES", "ACTES_DECALES", "CONTRATS", "VALIDATIONS
 const origine = `${M.slice(0, 7)}-20`.split("-").reverse().join("/");
 await allerA(rf, `${B}/compta/encaissements`, "h1");
 verifier("8. encaissements : date d'origine affichée", (await rf.locator("main").innerText()).includes(`origine ${origine}`));
-await allerA(rf, `${B}/compta/production?q=CLO-RET`, "h1");
-await rf.locator("details > summary").first().click().catch(() => {});
-verifier("8. historique des actes : date d'effet d'origine affichée", (await rf.locator("[data-acte-date-origine]").count()) >= 1);
+const prodActes = await ouvrir("compta-production@simassurances.test", "/compta/production?q=CLO-RET");
+await prodActes.locator("details > summary").first().click().catch(() => {});
+verifier("8. historique des actes : date d'effet d'origine affichée", (await prodActes.locator("[data-acte-date-origine]").count()) >= 1);
+await prodActes.close();
 const mobile = await ouvrir(RFCRH, ECRAN, "[data-cloture-prochaine]");
 await mobile.setViewportSize({ width: 390, height: 844 });
 for (const q of ["", `?mois=${M.slice(0, 7)}`]) {

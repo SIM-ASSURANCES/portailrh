@@ -110,7 +110,7 @@ export interface CptRoleDepart {
 /**
  * Cinq rôles de départ = les cinq profils du cahier des charges SIM-XX-XX (§2). Jeux de permissions POSITIVES uniquement.
  *
- * - Production : saisit et importe les contrats, relance ; ne déclare jamais un contrat payé ni ne valide un rattachement.
+ * - Production : saisit et importe les contrats, traite les anomalies détectées (C-98, guide utilisateur), relance ; ne déclare jamais un contrat payé ni ne valide un rattachement.
  * - Commercial : identifie les encaissements et CONFIRME les rattachements avec le reçu (étape 1) ; ne saisit pas de contrat,
  *   ne valide pas.
  * - RFCRH : valide les rattachements (étape 2), déclare et paie la taxe, règle les partenaires, clôture, paramètre. Il ne porte
@@ -125,7 +125,7 @@ export const CPT_ROLES_DEPART: readonly CptRoleDepart[] = [
   {
     name: "Compta – Production",
     description: "Service technique : saisit et importe les contrats, corrige les contrats signalés, relance",
-    permissions: ["cpt.consulter", "cpt.importer_production", "cpt.saisir_contrat", "cpt.relancer"],
+    permissions: ["cpt.consulter", "cpt.importer_production", "cpt.saisir_contrat", "cpt.relancer", "cpt.traiter_anomalie"],
     compteTest: { fullName: "Compta Production Test", email: "compta-production@simassurances.test" },
   },
   {

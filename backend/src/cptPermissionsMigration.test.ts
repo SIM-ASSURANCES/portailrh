@@ -178,8 +178,16 @@ describe("Gestion Compta — traiter une anomalie détectée (migration 20261215
     expect(code).toContain(`(${q(ANOMALIE)}, 'cpt.cloturer_periode')`);
     expect(code).not.toContain('"Role" ');
     const parSoeur = CPT_ROLES_DEPART.filter((r) => r.permissions.includes("cpt.cloturer_periode")).map((r) => r.name);
-    expect(CPT_ROLES_DEPART.filter((r) => r.permissions.includes(ANOMALIE)).map((r) => r.name)).toEqual(parSoeur);
+    // Production la reçoit par la migration suivante (sœur `cpt.saisir_contrat`) : voir le test juste en dessous.
+    expect(CPT_ROLES_DEPART.filter((r) => r.permissions.includes(ANOMALIE)).map((r) => r.name)).toEqual(["Compta – Production", ...parSoeur]);
     expect(CPT_PERMISSIONS_DG).not.toContain(ANOMALIE);
+  });
+
+  it("la production la reçoit par permission sœur (saisir un contrat), migration 20261215120000", () => {
+    const sql2 = readFileSync(path.join(RACINE, "prisma/migrations/20261215120000_compta_anomalies_production/migration.sql"), "utf8").replace(/^--.*$/gm, "");
+    expect(sql2).toContain(`(${q(ANOMALIE)}, 'cpt.saisir_contrat')`);
+    expect(sql2).not.toContain('"Role" ');
+    expect(CPT_ROLES_DEPART.filter((r) => r.permissions.includes("cpt.saisir_contrat")).map((r) => r.name)).toEqual(["Compta – Production"]);
   });
 });
 

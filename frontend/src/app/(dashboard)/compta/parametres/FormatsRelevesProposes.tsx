@@ -49,7 +49,7 @@ export function FormatsRelevesProposes({ types, peutEcrire }: { types: TypeRelev
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Chaque type de relevé a besoin d&apos;un format par défaut pour être importé. Le modèle proposé est <strong>provisoire</strong> : il repose sur les colonnes
-          décrites par le plan, pas sur un vrai relevé. Vérifiez-le avec un relevé réel avant la mise en service.
+          décrites par le plan, pas sur un vrai relevé. Pour un format réel, utilisez « Nouveau format de relevé » plus bas : déposez un fichier d&apos;exemple, associez les colonnes, puis définissez-le par défaut.
         </p>
       </div>
       <ul className="divide-y divide-border rounded-xl border border-border">

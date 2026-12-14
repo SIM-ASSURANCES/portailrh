@@ -12,6 +12,7 @@ import {
   libelleAnomalieProduction,
 } from "@/components/compta/libellesProduction";
 import { Button, Input, PageHeader, StatCard } from "@/components/ui";
+import { peutAccederRubriqueCompta } from "@/components/layout/navCompta";
 import { getSession, hasPermission } from "@/lib/auth";
 import { ANOMALIE_CONTRAT_A_CREER_CPT, jourTexteCpt, prisma, rechercherCpt, vueHistoriqueActesCpt } from "backend";
 
@@ -38,7 +39,7 @@ function champ(json: unknown, cle: string): string | number | null {
  */
 export default async function ProductionPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const session = await getSession();
-  if (!session || !hasPermission(session, "cpt.consulter")) {
+  if (!session || !peutAccederRubriqueCompta("production", (p) => hasPermission(session, p))) {
     redirect("/?error=acces_refuse_compta");
   }
   const peutImporter = hasPermission(session, "cpt.importer_production");

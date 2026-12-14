@@ -148,12 +148,10 @@ verifier("3. fiche client : reste dû 225 000", /225\s?000/.test(plat(await p.lo
 await p.close();
 
 // ---------- 5. Lecture seule ----------
-p = await ouvrir(DIRECTION);
-verifier("5. Direction : ni formulaire d'import, ni case, ni bouton de traitement", (await p.locator("[data-import-production-cpt]").count()) === 0 && (await p.locator("[data-anomalie-case]").count()) === 0 && (await p.locator("[data-anomalies-traiter]").count()) === 0);
-await p.locator('[data-actes-contrat="ACT-E2E-1"] summary').click();
-verifier("5. Direction : l'historique est lisible", (await p.locator('[data-actes-contrat="ACT-E2E-1"] [data-acte]').count()) === 4);
-verifier("5. aucun bouton ni champ dans un historique d'actes", (await p.locator("[data-historique-actes] button, [data-historique-actes] input").count()) === 0);
-await p.close();
+{
+  const r = await (await contexte(DIRECTION)).request.get(`${B}/compta/production`, { maxRedirects: 0 });
+  verifier("5. Direction : la page Production est refusée", r.status() === 307 && (r.headers()["location"] ?? "").includes("acces_refuse_compta"), `statut ${r.status()}`);
+}
 const depot = await (await contexte(DIRECTION)).request.post(`${B}/api/compta/import/upload`, { multipart: { file: { name: "x.csv", mimeType: "text/csv", buffer: ACTES } } });
 verifier("5. Direction : la route de dépôt répond 403", depot.status() === 403, `statut ${depot.status()}`);
 

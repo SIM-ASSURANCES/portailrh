@@ -160,11 +160,11 @@ const totalEcran = await anomalies.locator("[data-compteur-type] [data-compteur-
 const exportAnomalies = enregistrements(await (await lireAdresse(RFCRH, "/api/compta/export/anomalies?format=csv")).text()).slice(1);
 verifier("3. anomalies en flux : autant de lignes qu'à l'écran", totalEcran > 0 && exportAnomalies.length === totalEcran, `${exportAnomalies.length}/${totalEcran}`);
 
-for (const [chemin, liste] of [
-  ["/compta/rattachements", "sans-proposition"], ["/compta/production", "contrats"], ["/compta/clients", "clients"], ["/compta/previsions", "previsions"],
+for (const [chemin, liste, compte] of [
+  ["/compta/rattachements", "sans-proposition"], ["/compta/production", "contrats", "compta-production@simassurances.test"], ["/compta/clients", "clients"], ["/compta/previsions", "previsions"],
   ["/compta/tca/suivi", "tca-suivi"], ["/compta/partenaires", "partenaires"], ["/compta/referentiels", "referentiel-partenaires"], ["/compta/cloture?mois=2020-01", "prime-acquise"],
 ]) {
-  const p = await ouvrir(RFCRH, chemin);
+  const p = await ouvrir(compte ?? RFCRH, chemin);
   verifier(`3. ${chemin} : lien d'export présent`, (await p.locator(`[data-export-liste="${liste}"] [data-export-xlsx]`).count()) === 1);
   await p.setViewportSize({ width: 390, height: 844 });
   await allerA(p, `${B}${chemin}`, "h1");

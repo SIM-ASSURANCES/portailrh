@@ -502,7 +502,7 @@ if (partie("9t")) {
   const rangee = c.locator('[data-ecart="POL-ALERTE-1-COMMISSION"]');
   verifier("9t. contrôle hebdomadaire (RFCRH) : l'écart de 5 000 est affiché", (await rangee.count()) === 1 && nombre(await rangee.locator("[data-montant-ecart]").innerText()) === 5000 && (await c.locator("[data-ecart]").count()) === 1);
   await c.close();
-  for (const compte of [PRODUCTION, COMMERCIAL, COMPTABLE]) {
+  for (const compte of [PRODUCTION, COMMERCIAL]) {
     const p = await ouvrir(compte, "/compta/controle");
     await p.locator("[data-filtres-controle]").waitFor();
     verifier(`9t. ${compte.split("@")[0]} : contrôle hebdomadaire lisible, sans la liste des écarts ni ses montants`, (await p.locator("[data-ecarts-remuneration]").count()) === 0 && !(await p.content()).includes("POL-ALERTE-1-COMMISSION"));
@@ -567,9 +567,8 @@ if (partie("9t")) {
     const rep = await rejouer(compte, acceptee.req, () => ["999"]);
     verifier(`9t. rejeu direct de la tolérance par ${compte.split("@")[0]} : refusé`, /Action non autoris/.test(rep) && (await valeurTolerance()) === "2500", rep.slice(0, 120));
   }
-  const lecture = await ouvrir(DIRECTION, "/compta/parametres");
-  verifier("9t. Direction : tolérance lisible, champ et bouton grisés", (await lecture.locator('[data-form-tolerance] input[name="tolerance"]').isDisabled()) && (await lecture.locator('[data-form-tolerance] button[type="submit"]').isDisabled()) && (await lecture.locator('[data-form-tolerance] input[name="tolerance"]').inputValue()) === "2500");
-  await lecture.close();
+  const refusParametres = await (await contexte(DIRECTION)).request.get(`${B}/compta/parametres`, { maxRedirects: 0 });
+  verifier("9t. Direction : la page Paramètres est refusée (sans `cpt.parametrer`)", refusParametres.status() === 307 && (refusParametres.headers()["location"] ?? "").includes("acces_refuse_compta"));
   const apresTolerance = await lister(RFCRH);
   verifier("9t. le petit écart (−2 000) disparaît de la liste à traiter, le gros (+3 000) reste ; rien n'est effacé", (await apresTolerance.locator('[data-ecart="POL-ALERTE-2-COMMISSION"]').count()) === 0 && (await apresTolerance.locator('[data-ecart="POL-ALERTE-1-COMMISSION"]').count()) === 1 && (await apresTolerance.locator('[data-ecart-sous-tolerance="POL-ALERTE-2-COMMISSION"]').count()) === 1 && (await ecarts()).length === 3);
   await apresTolerance.close();

@@ -297,14 +297,15 @@ Service technique : saisit et importe les contrats, corrige les contrats signal�
 - Accès à la console d'administration (« Administrateur », fixé à la création) : **non**
 - Peut être bénéficiaire d'une délégation : **non**
 - Peut recevoir un feedback (FeedbackApp) : **oui**
-- Nombre de permissions à cocher : **4**
+- Nombre de permissions à cocher : **5**
 
-**Gestion Compta** (4)
+**Gestion Compta** (5)
 
 - [ ] `cpt.consulter` — Gestion Compta : consulter les référentiels (sauf les conventions), contrats, encaissements et rattachements, et exporter.
 - [ ] `cpt.importer_production` — Gestion Compta : déposer le bordereau de production et traiter ses anomalies.
 - [ ] `cpt.saisir_contrat` — Gestion Compta : saisir et corriger un contrat, traiter les anomalies de production.
 - [ ] `cpt.relancer` — Gestion Compta : relancer les clients et suivre les promesses de paiement.
+- [ ] `cpt.traiter_anomalie` — Gestion Compta : marquer traitée (motif écrit) une anomalie détectée ; les anomalies d'import gardent leurs droits.
 
 ### Compta – Commercial
 
@@ -398,7 +399,7 @@ Un responsable de service est désigné dans **Admin > Services** (champ respons
 | Encaissements – Équipe technique | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 3 |
 | Encaissements – Finance | 0 | 0 | 0 | 8 | 0 | 0 | 0 | 8 |
 | Encaissements – Consultation | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 1 |
-| Compta – Production | 0 | 0 | 0 | 0 | 4 | 0 | 0 | 4 |
+| Compta – Production | 0 | 0 | 0 | 0 | 5 | 0 | 0 | 5 |
 | Compta – Commercial | 0 | 0 | 0 | 0 | 4 | 0 | 0 | 4 |
 | Compta – RFCRH | 0 | 0 | 0 | 0 | 15 | 0 | 0 | 15 |
 | Compta – Comptable | 0 | 0 | 0 | 0 | 4 | 0 | 0 | 4 |
@@ -503,7 +504,7 @@ Vérifié le 2026-10-22 sur deux bases jetables : (1) toutes les migrations seul
 | `cpt.preparer_ecritures` | Gestion Compta | Gestion Compta : préparer les exports Odoo et la liste des éléments non comptabilisés | Gestion Compta : préparer les exports Odoo (écran pas encore livré). | Compta – RFCRH, Compta – Comptable |
 | `cpt.relancer` | Gestion Compta | Gestion Compta : relancer et suivre les promesses de paiement | Gestion Compta : relancer les clients et suivre les promesses de paiement. | Compta – Production, Compta – Commercial, Compta – RFCRH |
 | `cpt.cloturer_periode` | Gestion Compta | Gestion Compta : clôturer un mois | Gestion Compta : clôturer un mois (écran pas encore livré). | Compta – RFCRH |
-| `cpt.traiter_anomalie` | Gestion Compta | Gestion Compta : traiter une anomalie détectée | Gestion Compta : marquer traitée (motif écrit) une anomalie détectée ; les anomalies d'import gardent leurs droits. | Compta – RFCRH |
+| `cpt.traiter_anomalie` | Gestion Compta | Gestion Compta : traiter une anomalie détectée | Gestion Compta : marquer traitée (motif écrit) une anomalie détectée ; les anomalies d'import gardent leurs droits. | Compta – Production, Compta – RFCRH |
 | `cpt.trancher_litige` | Gestion Compta | Gestion Compta : trancher un litige (direction générale) | Gestion Compta : trancher un litige, rôle de supervision de la direction (écran pas encore livré). | DG, Compta – Direction |
 | `feedback.moderer` | FeedbackApp | Modérer les messages FeedbackApp | Modérer les messages de FeedbackApp (masquer, rétablir, avec un motif tracé) et exporter. Les avis sur les conditions de travail demandent en plus `feedback.voir_details`. | DG, Admin, RH |
 | `feedback.voir_details` | FeedbackApp | Voir les destinataires et les avis sur les conditions de travail (FeedbackApp) | FeedbackApp : voir les vrais noms des destinataires et lire les avis sur les conditions de travail (écran de modération et export, avec `feedback.moderer`). RH et DG seuls, jamais le rôle Admin. L'auteur d'un avis reste anonyme. | DG, RH |

@@ -5,6 +5,7 @@ import { LiensExportCpt } from "@/components/compta/LiensExportCpt";
 import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { PaginationCpt } from "@/components/compta/Pagination";
 import { Button, Input, PageHeader } from "@/components/ui";
+import { peutAccederRubriqueCompta } from "@/components/layout/navCompta";
 import { getSession, hasPermission } from "@/lib/auth";
 import { listerClientsCpt, pageDemandeeCpt, prisma, TAILLE_PAGE_CLIENTS_CPT } from "backend";
 
@@ -14,7 +15,7 @@ import { listerClientsCpt, pageDemandeeCpt, prisma, TAILLE_PAGE_CLIENTS_CPT } fr
  */
 export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string }> }) {
   const session = await getSession();
-  if (!session || !hasPermission(session, "cpt.consulter")) redirect("/?error=acces_refuse_compta");
+  if (!session || !peutAccederRubriqueCompta("clients", (p) => hasPermission(session, p))) redirect("/?error=acces_refuse_compta");
 
   const { q: saisie, page: pageBrute } = await searchParams;
   const q = (typeof saisie === "string" ? saisie : "").replace(/\s+/g, " ").trim().slice(0, 120);

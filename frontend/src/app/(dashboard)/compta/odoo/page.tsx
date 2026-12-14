@@ -4,6 +4,7 @@ import { LiensExportCpt } from "@/components/compta/LiensExportCpt";
 import { formaterDateCpt, formaterMontantCpt } from "@/components/compta/libellesProduction";
 import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { PageHeader } from "@/components/ui";
+import { peutAccederRubriqueCompta } from "@/components/layout/navCompta";
 import { getSession, hasPermission } from "@/lib/auth";
 import { peutVoirRemunerationCpt } from "@/lib/compta/droitsRemuneration";
 import { ENCAISSEMENTS_NON_COMPTABILISES_WHERE_CPT, prisma, QUITTANCES_NON_COMPTABILISEES_WHERE_CPT, REGLEMENTS_NON_COMPTABILISES_WHERE_CPT } from "backend";
@@ -15,7 +16,7 @@ const THEAD = "border-b border-border bg-muted/40 text-xs uppercase tracking-wid
 /** Non comptabilisés (GC-10 10d) : ce qui n'a pas de numéro de pièce Odoo. Liste et export seulement ; le format Odoo viendra en 10e. */
 export default async function NonComptabilisesPage() {
   const session = await getSession();
-  if (!session || !hasPermission(session, "cpt.consulter") || !hasPermission(session, "cpt.preparer_ecritures")) redirect("/?error=acces_refuse_compta");
+  if (!session || !peutAccederRubriqueCompta("odoo", (p) => hasPermission(session, p))) redirect("/?error=acces_refuse_compta");
   const remuneration = peutVoirRemunerationCpt(session);
   const [nbEnc, encaissements, nbQuittances, quittances, nbReglements, reglements] = await Promise.all([
     prisma.cptEncaissement.count({ where: ENCAISSEMENTS_NON_COMPTABILISES_WHERE_CPT }),

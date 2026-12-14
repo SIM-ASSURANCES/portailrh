@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
 
 import { PageHeader } from "@/components/ui";
+import { peutAccederRubriqueCompta } from "@/components/layout/navCompta";
 import { getSession, hasPermission } from "@/lib/auth";
-import { CHAMPS_PRODUCTION_CPT, chargerParametresCpt, CPT_PARAMETRES, FORMATS_DATE_CPT, LIBELLE_TYPE_IMPORT_CPT, prisma, TYPES_RELEVE_CPT, type TypeImportCpt } from "backend";
+import { CHAMPS_PRODUCTION_CPT, CHAMPS_RELEVE_CPT, chargerParametresCpt, CPT_PARAMETRES, FORMATS_DATE_CPT, LIBELLE_TYPE_IMPORT_CPT, prisma, TYPES_RELEVE_CPT, type TypeImportCpt } from "backend";
 
 import { DelaiRemise } from "./DelaiRemise";
 import { FormatsImport, type FormatRow } from "./FormatsImport";
@@ -17,7 +18,7 @@ import { ToleranceEcart } from "./ToleranceEcart";
  */
 export default async function ParametresPage() {
   const session = await getSession();
-  if (!session || !hasPermission(session, "cpt.consulter")) {
+  if (!session || !peutAccederRubriqueCompta("parametres", (p) => hasPermission(session, p))) {
     redirect("/?error=acces_refuse_compta");
   }
   const peutEcrire = hasPermission(session, "cpt.parametrer");
@@ -77,10 +78,17 @@ export default async function ParametresPage() {
       />
 
       {peutEcrire ? (
-        <NouveauFormatProduction
-          champs={CHAMPS_PRODUCTION_CPT.map((c) => ({ champ: c.champ, libelle: c.libelle, type: c.type, obligatoire: c.obligatoire }))}
-          formatsDate={[...FORMATS_DATE_CPT]}
-        />
+        <>
+          <NouveauFormatProduction
+            champs={CHAMPS_PRODUCTION_CPT.map((c) => ({ champ: c.champ, libelle: c.libelle, type: c.type, obligatoire: c.obligatoire }))}
+            formatsDate={[...FORMATS_DATE_CPT]}
+          />
+          <NouveauFormatProduction
+            champs={CHAMPS_RELEVE_CPT.map((c) => ({ champ: c.champ, libelle: c.libelle, type: c.type, obligatoire: c.obligatoire }))}
+            formatsDate={[...FORMATS_DATE_CPT]}
+            typesReleve={TYPES_RELEVE_CPT.map((type) => ({ type, libelle: LIBELLE_TYPE_IMPORT_CPT[type] }))}
+          />
+        </>
       ) : (
         <p className="rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
           La création et la modification des formats sont réservées aux comptes qui paramètrent le module.

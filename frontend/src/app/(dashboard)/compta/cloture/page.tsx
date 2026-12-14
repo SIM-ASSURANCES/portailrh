@@ -5,6 +5,7 @@ import { LiensExportCpt } from "@/components/compta/LiensExportCpt";
 import { formaterDateCpt, formaterMontantCpt } from "@/components/compta/libellesProduction";
 import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { Badge, PageHeader } from "@/components/ui";
+import { peutAccederRubriqueCompta } from "@/components/layout/navCompta";
 import { getSession, hasPermission } from "@/lib/auth";
 import {
   changementsDepuisClotureCpt,
@@ -29,7 +30,7 @@ const total = (c: bigint) => formaterMontantCpt(c < BigInt(0) ? `-${texteDepuisC
 /** Clôture mensuelle (GC-10 10b). Lecture avec `cpt.consulter` ; le bouton seulement avec `cpt.cloturer_periode` (revérifié par l'action). */
 export default async function CloturePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await getSession();
-  if (!session || !hasPermission(session, "cpt.consulter")) redirect("/?error=acces_refuse_compta");
+  if (!session || !peutAccederRubriqueCompta("cloture", (p) => hasPermission(session, p))) redirect("/?error=acces_refuse_compta");
   const peutCloturer = hasPermission(session, PERMISSION_CLOTURE_CPT);
   const q = await searchParams;
   const [etat, periodes] = await Promise.all([chargerEtatClotureCpt(prisma), listerPeriodesClosesCpt(prisma)]);

@@ -12,6 +12,7 @@ import {
 import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { formaterDateCpt, formaterDateHeureCpt, formaterMontantCpt } from "@/components/compta/libellesProduction";
 import { Badge, Button, PageHeader, Select, StatCard } from "@/components/ui";
+import { peutAccederRubriqueCompta } from "@/components/layout/navCompta";
 import { getSession, hasPermission } from "@/lib/auth";
 import { chargerControleMensuelReleves, lireFiltresEncaissementsCpt, prisma, texteDepuisCentimes, TYPE_RELEVE_PAR_TYPE_COMPTE, whereListeEncaissementsCpt } from "backend";
 
@@ -42,7 +43,7 @@ function champ(json: unknown, cle: string): string | number | null {
  */
 export default async function EncaissementsPage({ searchParams }: { searchParams: Promise<Recherche> }) {
   const session = await getSession();
-  if (!session || !hasPermission(session, "cpt.consulter")) {
+  if (!session || !peutAccederRubriqueCompta("encaissements", (p) => hasPermission(session, p))) {
     redirect("/?error=acces_refuse_compta");
   }
   const peutImporter = hasPermission(session, "cpt.importer_releves");

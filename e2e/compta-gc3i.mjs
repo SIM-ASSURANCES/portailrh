@@ -72,9 +72,10 @@ const liste = await p.locator("[data-formats-import]").innerText();
 verifier("1. le format par défaut de la migration est listé, « Par défaut » et « Actif »", /Bordereau de production standard/.test(liste) && /Par défaut/.test(liste) && /Actif/.test(liste));
 verifier("1. le formulaire de création est visible pour qui paramètre", (await p.locator("[data-nouveau-format-production]").count()) === 1);
 await p.close();
-p = await ouvrir(DIRECTION);
-verifier("1. Direction : formats lisibles, ni formulaire ni boutons", (await p.locator("[data-formats-import]").count()) === 1 && (await p.locator("[data-nouveau-format-production]").count()) === 0 && (await p.locator("[data-format-defaut], [data-format-bascule]").count()) === 0);
-await p.close();
+{
+  const r = await (await contexte(DIRECTION)).request.get(`${B}/compta/parametres`, { maxRedirects: 0 });
+  verifier("1. Direction : la page Paramètres est refusée (sans `cpt.parametrer`)", r.status() === 307 && (r.headers()["location"] ?? "").includes("acces_refuse_compta"), `statut ${r.status()}`);
+}
 
 // ---------- 2. Fichier d'exemple : suggestions ----------
 p = await ouvrir(RFCRH);

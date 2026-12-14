@@ -5,6 +5,7 @@ import { LiensExportCpt } from "@/components/compta/LiensExportCpt";
 import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { formaterDateCpt, formaterMontantCpt } from "@/components/compta/libellesProduction";
 import { Badge, PageHeader } from "@/components/ui";
+import { peutAccederRubriqueCompta } from "@/components/layout/navCompta";
 import { getSession, hasPermission } from "@/lib/auth";
 import { chargerPrevisionCpt, jourTexteCpt, prisma, type GranulariteCpt } from "backend";
 
@@ -17,7 +18,7 @@ const TH = "px-3 py-2";
  */
 export default async function PrevisionsPage({ searchParams }: { searchParams: Promise<{ vue?: string }> }) {
   const session = await getSession();
-  if (!session || !hasPermission(session, "cpt.consulter")) redirect("/?error=acces_refuse_compta");
+  if (!session || !peutAccederRubriqueCompta("previsions", (p) => hasPermission(session, p))) redirect("/?error=acces_refuse_compta");
   const { vue } = await searchParams;
   const granularite: GranulariteCpt = vue === "mois" ? "MOIS" : "SEMAINE";
   const aujourdhui = jourTexteCpt(new Date());

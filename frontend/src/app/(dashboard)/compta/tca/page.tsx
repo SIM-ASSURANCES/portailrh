@@ -4,6 +4,7 @@ import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { AvertissementTaxe, OngletsTaxe } from "@/components/compta/AvertissementTaxe";
 import { formaterDateCpt, formaterDateHeureCpt, formaterMontantCpt } from "@/components/compta/libellesProduction";
 import { Badge, Button, Input, PageHeader, StatCard } from "@/components/ui";
+import { peutAccederRubriqueCompta } from "@/components/layout/navCompta";
 import { getSession, hasPermission } from "@/lib/auth";
 import { chargerCalculMoisCpt, chargerParametresCpt, dateLimiteTcaCpt, listerTauxManquantsCpt, listerTaxeARegulariserCpt, prisma, taxeARegulariserDuMoisCpt } from "backend";
 
@@ -29,7 +30,7 @@ function moisDemande(brut: string | undefined, maintenant: Date): string {
  */
 export default async function TaxePage({ searchParams }: { searchParams: Promise<{ mois?: string }> }) {
   const session = await getSession();
-  if (!session || !hasPermission(session, "cpt.consulter")) redirect("/?error=acces_refuse_compta");
+  if (!session || !peutAccederRubriqueCompta("tca", (p) => hasPermission(session, p))) redirect("/?error=acces_refuse_compta");
   const peutDeclarer = hasPermission(session, "cpt.declarer_tca");
   const peutPayer = hasPermission(session, "cpt.payer_tca");
   const peutTaxer = peutDeclarer || hasPermission(session, "cpt.identifier_encaissement");

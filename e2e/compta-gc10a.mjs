@@ -100,10 +100,12 @@ await allerA(rf, `${B}${await lien.getAttribute("href")}`, "h1");
 verifier("1. le lien ouvre l'encaissement filtré", (await rf.locator("body").innerText()).includes("CPE-2026-90000"));
 
 // ---------- 2. Droits ----------
-const com = await ouvrir(COMMERCIAL);
-verifier("2. commercial : aucun écart avec les conventions", (await total(com, "ECART_REMUNERATION")) === 0);
+const refusCommercial = await (await contexte(COMMERCIAL)).request.get(`${B}${ECRAN}`, { maxRedirects: 0 });
+verifier("2. commercial : l'écran Anomalies est refusé (sans `cpt.traiter_anomalie`)", refusCommercial.status() === 307 && (refusCommercial.headers()["location"] ?? "").includes("acces_refuse_compta"));
+// La Direction voit l'écran (supervision) sans pouvoir traiter : c'est le compte « sans droit » de cette vérification.
+const com = await ouvrir(DIRECTION);
 await allerA(com, `${B}${ECRAN}?type=DOUBLE_COMPTAGE_COMPTES`, "[data-nombre-anomalies]");
-verifier("2. commercial : « Marquer traitée » grisé avec la raison", (await com.locator("[data-anomalie-traiter]").first().isDisabled()) && (await com.locator("[data-anomalie-blocage]").first().innerText()).includes("traiter les anomalies"));
+verifier("2. direction : « Marquer traitée » grisé avec la raison", (await com.locator("[data-anomalie-traiter]").first().isDisabled()) && (await com.locator("[data-anomalie-blocage]").first().innerText()).includes("traiter les anomalies"));
 
 // ---------- 3. Traitement ----------
 await allerA(rf, `${B}${ECRAN}?type=REFERENCE_MULTIPLE`, "[data-nombre-anomalies]");
@@ -127,7 +129,7 @@ await allerA(rf, `${B}${ECRAN}?type=REFERENCE_MULTIPLE`, "[data-nombre-anomalies
 verifier("3. un fait différent (un contrat de plus) revient", (await rf.locator("[data-anomalie]").count()) === 1 && (await rf.locator("[data-anomalie]").innerText()).includes("ANO-REF-3"));
 const nouvelleCle = await rf.locator("[data-anomalie]").getAttribute("data-anomalie-cle");
 const avant = await compter(`SELECT count(*)::int AS n FROM "CptTraitementAnomalie"`);
-for (const [email, nom] of [[COMMERCIAL, "Commercial"], [PRODUCTION, "Production"], [COMPTABLE, "Comptable"], [DIRECTION, "Direction"], ["dg@simassurances.test", "DG"]]) {
+for (const [email, nom] of [[COMMERCIAL, "Commercial"], [COMPTABLE, "Comptable"], [DIRECTION, "Direction"], ["dg@simassurances.test", "DG"]]) {
   verifier(`3. traitement rejoué par ${nom} : refusé`, (await rejouer(email, req, ["REFERENCE_MULTIPLE", nouvelleCle, "Rejeu sans aucun droit"])).includes(NON_AUTORISE));
 }
 verifier("3. clé inventée : rien d'enregistré", (await rejouer(RFCRH, req, ["REFERENCE_MULTIPLE", "ref:INVENTEE:A,B", "Clé fabriquée à la main"])).includes("plus détecté") && (await compter(`SELECT count(*)::int AS n FROM "CptTraitementAnomalie"`)) === avant);

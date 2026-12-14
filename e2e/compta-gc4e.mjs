@@ -166,9 +166,10 @@ verifier("5. une anomalie traitée disparaît de la liste et est tracée en base
 await p.close();
 
 // ---------- 6. Lecture seule, mobile ----------
-p = await ouvrir(DIRECTION);
-verifier("6. Direction : ni formulaire d'import ni cases d'anomalies, mais le contrôle et la liste sont lisibles", (await p.locator("[data-import-releve-cpt]").count()) === 0 && (await p.locator("[data-anomalie-case]").count()) === 0 && (await p.locator("[data-controle-ligne]").count()) === 2 && (await p.locator("[data-encaissement-reference]").count()) === 7);
-await p.close();
+{
+  const r = await (await contexte(DIRECTION)).request.get(`${B}/compta/encaissements`, { maxRedirects: 0 });
+  verifier("6. Direction : la page Encaissements est refusée (sans droit d'import ni d'identification)", r.status() === 307 && (r.headers()["location"] ?? "").includes("acces_refuse_compta"), `statut ${r.status()}`);
+}
 const depot = await (await contexte(DIRECTION)).request.post(`${B}/api/compta/import/upload`, { multipart: { file: { name: "x.csv", mimeType: "text/csv", buffer: bniMars } } });
 verifier("6. Direction : la route de dépôt répond 403", depot.status() === 403, `statut ${depot.status()}`);
 const depotCommercial = await (await contexte(COMMERCIAL)).request.post(`${B}/api/compta/import/upload`, { multipart: { file: { name: "x.csv", mimeType: "text/csv", buffer: bniMars } } });

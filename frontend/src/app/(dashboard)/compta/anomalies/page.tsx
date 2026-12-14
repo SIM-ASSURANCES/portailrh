@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { formaterDateCpt, formaterMontantCpt } from "@/components/compta/libellesProduction";
 import { Button, Input, PageHeader, Select } from "@/components/ui";
+import { peutAccederRubriqueCompta } from "@/components/layout/navCompta";
 import { getSession, hasPermission } from "@/lib/auth";
 import { peutTraiterAnomalieCpt, raisonSansDroitAnomalieCpt } from "@/lib/compta/droitsAnomalies";
 import { peutVoirRemunerationCpt } from "@/lib/compta/droitsRemuneration";
@@ -23,7 +24,7 @@ const date = (j: string) => formaterDateCpt(new Date(`${j.slice(0, 10)}T00:00:00
 /** Vue d'ensemble des anomalies (GC-10 10a). `cpt.consulter` ; les écarts avec les conventions seulement avec la lecture de la rémunération. */
 export default async function AnomaliesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await getSession();
-  if (!session || !hasPermission(session, "cpt.consulter")) redirect("/?error=acces_refuse_compta");
+  if (!session || !peutAccederRubriqueCompta("anomalies", (p) => hasPermission(session, p))) redirect("/?error=acces_refuse_compta");
 
   const filtres = lireFiltresAnomaliesCpt(await searchParams);
   const [vue, comptes, partenaires] = await Promise.all([

@@ -7,6 +7,7 @@ import { LIBELLE_TYPE_COMPTE_CPT } from "@/components/compta/libellesEncaissemen
 import { LIBELLE_FRACTIONNEMENT_CPT, LIBELLE_STATUT_RATTACHEMENT_CPT, VARIANTE_ETAT_ECHEANCE_CPT } from "@/components/compta/libellesCreances";
 import { formaterDateCpt, formaterMontantCpt, LIBELLE_STATUT_CONTRAT_CPT } from "@/components/compta/libellesProduction";
 import { Badge, PageHeader, StatCard } from "@/components/ui";
+import { peutAccederRubriqueCompta } from "@/components/layout/navCompta";
 import { getSession, hasPermission } from "@/lib/auth";
 import {
   chargerFicheClientCpt,
@@ -77,7 +78,7 @@ function TableauPaiements({ paiements, vide, attribut }: { paiements: PaiementFi
  */
 export default async function FicheClientPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await getSession();
-  if (!session || !hasPermission(session, "cpt.consulter")) redirect("/?error=acces_refuse_compta");
+  if (!session || !peutAccederRubriqueCompta("clients", (p) => hasPermission(session, p))) redirect("/?error=acces_refuse_compta");
   const { id } = await params;
   const aujourdhui = jourTexteCpt(new Date());
   const fiche = await chargerFicheClientCpt(prisma, id, aujourdhui);

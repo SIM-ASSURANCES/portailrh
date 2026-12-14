@@ -4,6 +4,7 @@ import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { AvertissementTaxe, OngletsTaxe } from "@/components/compta/AvertissementTaxe";
 import { formaterMontantCpt } from "@/components/compta/libellesProduction";
 import { Badge, Input, Button, PageHeader } from "@/components/ui";
+import { peutAccederRubriqueCompta } from "@/components/layout/navCompta";
 import { getSession, hasPermission } from "@/lib/auth";
 import { chargerEtatParTauxCpt, LIBELLE_PRIMES_REMBOURSEES_CPT, prisma } from "backend";
 
@@ -25,7 +26,7 @@ function moisDemande(brut: string | undefined, maintenant: Date): string {
  */
 export default async function EtatParTauxPage({ searchParams }: { searchParams: Promise<{ mois?: string }> }) {
   const session = await getSession();
-  if (!session || !hasPermission(session, "cpt.consulter")) redirect("/?error=acces_refuse_compta");
+  if (!session || !peutAccederRubriqueCompta("tca", (p) => hasPermission(session, p))) redirect("/?error=acces_refuse_compta");
   const mois = moisDemande((await searchParams).mois, new Date());
   const e = await chargerEtatParTauxCpt(prisma, mois);
   const exporter = (format: "csv" | "xlsx") => `/api/compta/export/tca?mois=${mois.slice(0, 7)}&format=${format}`;

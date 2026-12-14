@@ -126,7 +126,7 @@ const repPhoto = await (await contexte(COMPTABLE)).request.get(`${B}${lienPhoto}
 verifier("1. la photo se consulte (image/png)", repPhoto.status() === 200 && repPhoto.headers()["content-type"] === "image/png");
 
 // ---------- 2. Comptes sans droit : grisé avec la raison ----------
-for (const [email, nom] of [[DIRECTION, "Direction"], [COMMERCIAL, "Commercial"], [RFCRH, "RFCRH"]]) {
+for (const [email, nom] of [[COMMERCIAL, "Commercial"], [RFCRH, "RFCRH"]]) {
   const q = await ouvrir(email);
   const boutons = [
     q.locator('[data-form-saisie="CHEQUE"] button[type="submit"]'),
@@ -209,7 +209,7 @@ verifier("4. la remise BORD-1 est « retrouvée »", (await p.locator('[data-rem
 // ---------- 5. Rapprochement à la main ----------
 const tardive = p.locator('[data-remises-ouvertes] [data-remise-etat="NON_RETROUVEE"]');
 verifier("5. la remise créditée tard reste signalée, avec la ligne proposée", (await tardive.count()) === 1 && (await tardive.locator("[data-candidate]").count()) === 1);
-for (const [email, nom] of [[RFCRH, "RFCRH"], [DIRECTION, "Direction"]]) {
+for (const [email, nom] of [[RFCRH, "RFCRH"]]) {
   const x = await ouvrir(email);
   verifier(`5. ${nom} : rapprochement visible mais grisé avec la raison`, (await x.locator("[data-rapprocher]").first().isDisabled()) && (await x.locator("[data-candidate] [data-raison]").first().innerText()).includes("réservées"));
   await x.close();

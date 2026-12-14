@@ -28,7 +28,7 @@ describe("rolesCibles : cohérence", () => {
   it("le catalogue compte 75 permissions et 14 rôles", () => {
     expect(PERMISSIONS_CATALOGUE).toHaveLength(75);
     expect(ROLES_CIBLES).toHaveLength(14);
-    expect(ROLES_CIBLES.reduce((n, r) => n + r.permissions.length, 0)).toBe(113);
+    expect(ROLES_CIBLES.reduce((n, r) => n + r.permissions.length, 0)).toBe(114);
   });
 
   it("aucun couple interdit n'est porté", () => {

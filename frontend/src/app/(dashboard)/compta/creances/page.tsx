@@ -7,6 +7,7 @@ import { PaginationCpt } from "@/components/compta/Pagination";
 import { VARIANTE_ETAT_ECHEANCE_CPT } from "@/components/compta/libellesCreances";
 import { formaterDateCpt, formaterMontantCpt } from "@/components/compta/libellesProduction";
 import { Badge, Button, Input, PageHeader, Select, StatCard } from "@/components/ui";
+import { peutAccederRubriqueCompta } from "@/components/layout/navCompta";
 import { getSession, hasPermission } from "@/lib/auth";
 import {
   chargerEtatCreancesCpt,
@@ -35,7 +36,7 @@ const TH = "px-3 py-2";
  */
 export default async function CreancesPage({ searchParams }: { searchParams: Promise<RechercheCreancesBruteCpt> }) {
   const session = await getSession();
-  if (!session || !hasPermission(session, "cpt.consulter")) redirect("/?error=acces_refuse_compta");
+  if (!session || !peutAccederRubriqueCompta("creances", (p) => hasPermission(session, p))) redirect("/?error=acces_refuse_compta");
 
   const recherche = await searchParams;
   const partenaires = await listerPartenairesFiltreCreancesCpt(prisma);

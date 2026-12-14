@@ -104,7 +104,8 @@ describe("Gestion Compta — rôles de départ (profils du cahier §2, provisoir
   it("le comptable (stagiaire) ne valide ni ne paramètre ; la production ne valide pas un rattachement", () => {
     for (const k of CPT_PERMISSIONS_DECISION) {
       expect(cles("Comptable"), `Comptable ${k}`).not.toContain(k);
-      expect(cles("Production"), `Production ${k}`).not.toContain(k);
+      // Exception décidée (guide utilisateur) : la production marque traitées les anomalies détectées (C-98).
+      if (k !== "cpt.traiter_anomalie") expect(cles("Production"), `Production ${k}`).not.toContain(k);
       expect(cles("Commercial"), `Commercial ${k}`).not.toContain(k);
     }
     expect(cles("Comptable")).not.toContain("cpt.parametrer");

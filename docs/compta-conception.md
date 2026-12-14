@@ -243,7 +243,7 @@ Source unique : `backend/src/cptPermissions.ts`. Un test de synchronisation (pat
 | `cpt.preparer_ecritures` | Exports Odoo et liste des non comptabilisés | | | ✓ | ✓ | |
 | `cpt.relancer` | Relances et promesses de paiement | ✓ | ✓ | ✓ | | |
 | `cpt.cloturer_periode` | Clôturer un mois | | | ✓ | | |
-| `cpt.traiter_anomalie` | Traiter une anomalie détectée (C-99) | | | ✓ | | |
+| `cpt.traiter_anomalie` | Traiter une anomalie détectée (C-99) ; Production aussi, selon le guide utilisateur | ✓ | | ✓ | | |
 | `cpt.trancher_litige` | Trancher un litige (DG) | | | | | ✓ |
 | `cpt.annuler_rattachement` | Annuler un rattachement validé (C-83, C-84, C-96) ; jamais le validateur ni le confirmateur | | | | | ✓ |
 | `cpt.mettre_en_service` | Mettre le module en service (**module technique `systeme`**, DG seul) | | | | | ✓* |

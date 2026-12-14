@@ -23,6 +23,7 @@ import {
 } from "./cptFormatImport";
 import { CptImportLectureError, detecterTypeTableurCpt, lireClasseur, type TypeTableurCpt } from "./cptImportLecture";
 import { CHAMPS_PRODUCTION_CPT } from "./cptProduction";
+import { CHAMPS_RELEVE_CPT, verifierFormatReleveCpt, type ChampReleve } from "./cptReleve";
 
 // ---------- 1. Aperçu d'un fichier ----------
 
@@ -180,17 +181,29 @@ export interface PropositionFormatProduction {
   champsObligatoiresManquants: string[];
 }
 
-/** Suggère l'association de chaque colonne du fichier. Un champ n'est proposé qu'une fois (la première colonne qui lui ressemble). */
-export function proposerFormatProduction(enTetes: readonly string[], echantillon: readonly (readonly string[])[]): PropositionFormatProduction {
+interface ChampAssociable {
+  champ: string;
+  libelle: string;
+  type: "texte" | "date" | "montant";
+  obligatoire: boolean;
+}
+
+/** Suggestion générique : un champ n'est proposé qu'une fois (la première colonne qui lui ressemble). */
+function proposerAssociations(
+  champs: readonly ChampAssociable[],
+  champParForme: ReadonlyMap<string, string>,
+  enTetes: readonly string[],
+  echantillon: readonly (readonly string[])[]
+): PropositionFormatProduction {
   const pris = new Set<string>();
   const colonnes: ColonneProposee[] = [];
   enTetes.forEach((entete, index) => {
     if (entete.trim() === "") return;
-    const candidat = CHAMP_PAR_FORME.get(formeSuggestion(entete)) ?? null;
+    const candidat = champParForme.get(formeSuggestion(entete)) ?? null;
     const champ = candidat !== null && !pris.has(candidat) ? candidat : null;
     if (champ) pris.add(champ);
     const valeurs = echantillon.map((ligne) => ligne[index] ?? "");
-    const definition = champ ? CHAMPS_PRODUCTION_CPT.find((c) => c.champ === champ) : undefined;
+    const definition = champ ? champs.find((c) => c.champ === champ) : undefined;
     colonnes.push({
       index,
       entete: entete.trim(),
@@ -201,8 +214,52 @@ export function proposerFormatProduction(enTetes: readonly string[], echantillon
   });
   return {
     colonnes,
-    champsObligatoiresManquants: CHAMPS_PRODUCTION_CPT.filter((c) => c.obligatoire && !pris.has(c.champ)).map((c) => c.libelle),
+    champsObligatoiresManquants: champs.filter((c) => c.obligatoire && !pris.has(c.champ)).map((c) => c.libelle),
   };
+}
+
+/** Suggère l'association de chaque colonne du fichier. Un champ n'est proposé qu'une fois (la première colonne qui lui ressemble). */
+export function proposerFormatProduction(enTetes: readonly string[], echantillon: readonly (readonly string[])[]): PropositionFormatProduction {
+  return proposerAssociations(CHAMPS_PRODUCTION_CPT, CHAMP_PAR_FORME, enTetes, echantillon);
+}
+
+// ---------- 2 bis. Relevés ----------
+
+/** Autres écritures courantes d'un en-tête de relevé, par champ interne (en plus du libellé du champ lui-même). */
+const SYNONYMES_RELEVE: Record<string, string[]> = {
+  reference: ["reference", "identifiant de transaction", "id transaction", "transaction id", "n transaction", "numero de transaction", "ref", "n operation", "numero d operation", "identifiant"],
+  dateValeur: ["date", "horodatage", "date de valeur", "date valeur", "date operation", "date de l operation", "date et heure", "date transaction"],
+  montant: ["montant", "montant brut", "brut", "montant de la transaction", "somme"],
+  credit: ["credit", "montant credit", "entree", "entrees", "encaissement"],
+  debit: ["debit", "montant debit", "sortie", "sorties", "decaissement"],
+  frais: ["frais", "frais retenus", "commission", "frais de transaction"],
+  net: ["net", "montant net", "solde net"],
+  typeSource: ["type", "type de transaction", "type transaction", "nature", "nature de l operation", "type d operation"],
+  payeur: ["contrepartie", "payeur", "nom", "nom de la contrepartie", "expediteur", "tireur", "client", "emetteur", "beneficiaire"],
+  telephone: ["telephone", "tel", "numero de telephone", "mobile", "telephone de la contrepartie", "numero"],
+  referenceClient: ["reference client", "ref client", "reference du client", "reference paiement", "motif"],
+  libelle: ["libelle", "description", "details", "detail", "intitule", "libelle de l operation"],
+  sessionPaiement: ["identifiant de session", "session", "session de paiement", "id session", "identifiant de session api"],
+};
+
+const CHAMP_RELEVE_PAR_FORME: ReadonlyMap<string, string> = (() => {
+  const table = new Map<string, string>();
+  for (const c of CHAMPS_RELEVE_CPT) {
+    const formes = [c.libelle, ...(SYNONYMES_RELEVE[c.champ] ?? [])].map(formeSuggestion);
+    for (const f of formes) if (f && !table.has(f)) table.set(f, c.champ);
+  }
+  return table;
+})();
+
+/**
+ * Suggère l'association des colonnes d'un relevé. Le montant (colonne signée, ou crédit et/ou débit) n'est pas « obligatoire » champ par
+ * champ : `construireDefinitionReleve` exige l'un des trois.
+ */
+export function proposerFormatReleve(enTetes: readonly string[], echantillon: readonly (readonly string[])[]): PropositionFormatProduction {
+  const proposition = proposerAssociations(CHAMPS_RELEVE_CPT, CHAMP_RELEVE_PAR_FORME, enTetes, echantillon);
+  const aUnMontant = proposition.colonnes.some((c) => c.champ === "montant" || c.champ === "credit" || c.champ === "debit");
+  if (!aUnMontant) proposition.champsObligatoiresManquants.push("Montant (colonne signée, ou crédit et débit)");
+  return proposition;
 }
 
 // ---------- 3. Définition finale ----------
@@ -215,18 +272,17 @@ export interface ChoixColonneProduction {
   formatDate?: string | null;
 }
 
-/**
- * Transforme le choix de l'utilisateur en définition de format valide. Le type et le caractère obligatoire de chaque colonne
- * viennent du bordereau (`CHAMPS_PRODUCTION_CPT`), jamais de l'écran. Renvoie TOUTES les erreurs d'un coup.
- */
-export function construireDefinitionProduction(ligneEntete: number, choix: readonly ChoixColonneProduction[]): ResultatValidationFormat {
+function construireDefinition(
+  champs: readonly ChampAssociable[],
+  choix: readonly ChoixColonneProduction[]
+): { erreurs: string[]; colonnes: ColonneFormatCpt[]; associes: Set<string> } {
   const erreurs: string[] = [];
   const colonnes: ColonneFormatCpt[] = [];
   const enteteDuChamp = new Map<string, string>();
 
   for (const c of choix) {
     if (!c.champ) continue;
-    const definition = CHAMPS_PRODUCTION_CPT.find((d) => d.champ === c.champ);
+    const definition = champs.find((d) => d.champ === c.champ);
     if (!definition) {
       erreurs.push(`Colonne « ${c.entete} » : champ inconnu « ${c.champ} ».`);
       continue;
@@ -249,9 +305,32 @@ export function construireDefinitionProduction(ligneEntete: number, choix: reado
     colonnes.push(colonne);
   }
 
-  for (const d of CHAMPS_PRODUCTION_CPT) {
+  for (const d of champs) {
     if (d.obligatoire && !enteteDuChamp.has(d.champ)) erreurs.push(`« ${d.libelle} » est obligatoire : associez-lui une colonne du fichier.`);
   }
+  return { erreurs, colonnes, associes: new Set(enteteDuChamp.keys()) };
+}
+
+/**
+ * Transforme le choix de l'utilisateur en définition de format valide. Le type et le caractère obligatoire de chaque colonne
+ * viennent du bordereau (`CHAMPS_PRODUCTION_CPT`), jamais de l'écran. Renvoie TOUTES les erreurs d'un coup.
+ */
+export function construireDefinitionProduction(ligneEntete: number, choix: readonly ChoixColonneProduction[]): ResultatValidationFormat {
+  const { erreurs, colonnes } = construireDefinition(CHAMPS_PRODUCTION_CPT, choix);
   if (erreurs.length > 0) return { ok: false, erreurs };
   return validerDefinitionFormat({ ligneEntete, colonnes });
+}
+
+/**
+ * Même chose pour un relevé : champs de `CHAMPS_RELEVE_CPT`, puis `verifierFormatReleveCpt` (référence, date et un montant — colonne
+ * signée, ou crédit et/ou débit — sont indispensables).
+ */
+export function construireDefinitionReleve(ligneEntete: number, choix: readonly ChoixColonneProduction[]): ResultatValidationFormat {
+  const { erreurs, colonnes } = construireDefinition(CHAMPS_RELEVE_CPT as readonly ChampReleve[], choix);
+  if (erreurs.length > 0) return { ok: false, erreurs };
+  const valide = validerDefinitionFormat({ ligneEntete, colonnes });
+  if (!valide.ok) return valide;
+  const problemes = verifierFormatReleveCpt(valide.definition);
+  if (problemes.length > 0) return { ok: false, erreurs: problemes };
+  return valide;
 }

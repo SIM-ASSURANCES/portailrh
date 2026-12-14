@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Icon } from "@/components/icons";
 import { Button, Card, Input, Select } from "@/components/ui";
 
-import { apercuFormatProductionAction, creerFormatProductionAction } from "./actions";
+import { apercuFormatProductionAction, apercuFormatReleveAction, creerFormatProductionAction, creerFormatReleveAction } from "./actions";
 
 import type { ColonneProposee } from "backend";
 
@@ -28,7 +28,18 @@ interface Choix {
  * colonne à un champ du bordereau (suggérée, toujours modifiable), ordre des dates, nom. Rien n'est enregistré avant « Enregistrer ».
  * Le serveur revérifie tout : droit, associations, champs obligatoires, ordre des dates.
  */
-export function NouveauFormatProduction({ champs, formatsDate }: { champs: ChampBordereau[]; formatsDate: string[] }) {
+export function NouveauFormatProduction({
+  champs,
+  formatsDate,
+  typesReleve,
+}: {
+  champs: ChampBordereau[];
+  formatsDate: string[];
+  /** Fourni = mode « relevé » : l'utilisateur choisit d'abord le type de relevé, les champs sont ceux d'un relevé. */
+  typesReleve?: { type: string; libelle: string }[];
+}) {
+  const estReleve = typesReleve !== undefined;
+  const [typeReleve, setTypeReleve] = useState(typesReleve?.[0]?.type ?? "");
   const router = useRouter();
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -54,7 +65,7 @@ export function NouveauFormatProduction({ champs, formatsDate }: { champs: Champ
 
   async function lire(id: string) {
     setErreur(null);
-    const r = await apercuFormatProductionAction(id, ligne);
+    const r = await (estReleve ? apercuFormatReleveAction : apercuFormatProductionAction)(id, ligne);
     if (r.status === "error") {
       setColonnes(null);
       setErreur(r.message);
@@ -105,19 +116,22 @@ export function NouveauFormatProduction({ champs, formatsDate }: { champs: Champ
   const datesSansOrdre = colonnes
     ? colonnes.filter((c) => defChamp(choix[c.index]?.champ ?? "")?.type === "date" && !(choix[c.index]?.formatDate ?? "")).map((c) => c.entete)
     : [];
+  // Relevé : le montant est soit une colonne signée, soit crédit et/ou débit.
+  const montantManquant = estReleve && !associes.some((v) => v === "montant" || v === "credit" || v === "debit");
   const nomValide = nom.trim().length >= 3;
-  const peutEnregistrer = colonnes !== null && manquants.length === 0 && doublons.length === 0 && datesSansOrdre.length === 0 && nomValide && ligneValide;
+  const peutEnregistrer = colonnes !== null && manquants.length === 0 && !montantManquant && doublons.length === 0 && datesSansOrdre.length === 0 && nomValide && ligneValide;
 
   function enregistrer() {
     if (!colonnes) return;
     setErreur(null);
     startTransition(async () => {
-      const r = await creerFormatProductionAction({
+      const entree = {
         nom,
         ligneEntete: ligne,
         parDefaut,
         choix: colonnes.map((c) => ({ entete: c.entete, champ: choix[c.index]?.champ || null, formatDate: choix[c.index]?.formatDate || null })),
-      });
+      };
+      const r = estReleve ? await creerFormatReleveAction(typeReleve, entree) : await creerFormatProductionAction(entree);
       if (r.status === "error") {
         setErreur(r.message);
         toast.error(r.message);
@@ -137,14 +151,27 @@ export function NouveauFormatProduction({ champs, formatsDate }: { champs: Champ
   return (
     <Card className="space-y-5">
       <div>
-        <h2 data-nouveau-format-production className="text-base font-bold text-foreground">
-          Nouveau format de bordereau de production
+        <h2 {...(estReleve ? { "data-nouveau-format-releve": "" } : { "data-nouveau-format-production": "" })} className="text-base font-bold text-foreground">
+          {estReleve ? "Nouveau format de relevé" : "Nouveau format de bordereau de production"}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Déposez un fichier d&apos;exemple (.xlsx, .xls ou .csv) : les colonnes sont associées aux champs du bordereau, vous corrigez au besoin. Un
-          fichier d&apos;exemple n&apos;importe aucun contrat.
+          {estReleve
+            ? "Choisissez le type de relevé, puis déposez un fichier d'exemple (.xlsx, .xls ou .csv) : les colonnes sont associées aux champs d'un relevé, vous corrigez au besoin. Un fichier d'exemple n'importe aucune ligne."
+            : "Déposez un fichier d'exemple (.xlsx, .xls ou .csv) : les colonnes sont associées aux champs du bordereau, vous corrigez au besoin. Un fichier d'exemple n'importe aucun contrat."}
         </p>
       </div>
+
+      {estReleve && (
+        <div className="w-72">
+          <Select
+            aria-label="Type de relevé"
+            value={typeReleve}
+            onChange={(e) => setTypeReleve(e.target.value)}
+            options={typesReleve.map((t) => ({ value: t.type, label: t.libelle }))}
+            disabled={depotEnCours || enCours}
+          />
+        </div>
+      )}
 
       <div className="flex flex-wrap items-end gap-4">
         <div className="w-48">
@@ -205,7 +232,7 @@ export function NouveauFormatProduction({ champs, formatsDate }: { champs: Champ
                 <tr>
                   <th className="px-3 py-2">Colonne du fichier</th>
                   <th className="px-3 py-2">Exemples</th>
-                  <th className="px-3 py-2">Champ du bordereau</th>
+                  <th className="px-3 py-2">{estReleve ? "Champ du relevé" : "Champ du bordereau"}</th>
                   <th className="px-3 py-2">Ordre de la date</th>
                 </tr>
               </thead>
@@ -219,7 +246,7 @@ export function NouveauFormatProduction({ champs, formatsDate }: { champs: Champ
                       <td className="max-w-64 truncate px-3 py-2 text-muted-foreground">{c.echantillon.filter((v) => v !== "").slice(0, 3).join(" · ") || "—"}</td>
                       <td className="px-3 py-2">
                         <Select
-                          aria-label={`Champ du bordereau pour la colonne ${c.entete}`}
+                          aria-label={`${estReleve ? "Champ du relevé" : "Champ du bordereau"} pour la colonne ${c.entete}`}
                           value={choisi.champ}
                           onChange={(e) => modifier(c.index, { champ: e.target.value })}
                           options={[
@@ -248,6 +275,7 @@ export function NouveauFormatProduction({ champs, formatsDate }: { champs: Champ
           </div>
 
           <ul className="space-y-1 text-sm" data-format-controles>
+            {montantManquant && <li className="text-danger">Associez le montant : une colonne signée, ou les colonnes crédit et/ou débit.</li>}
             {manquants.length > 0 && <li className="text-danger">Champs obligatoires sans colonne : {manquants.join(", ")}.</li>}
             {doublons.length > 0 && <li className="text-danger">Un même champ est associé à plusieurs colonnes.</li>}
             {datesSansOrdre.length > 0 && <li className="text-danger">Choisissez l&apos;ordre de la date : {datesSansOrdre.join(", ")}.</li>}
@@ -256,7 +284,7 @@ export function NouveauFormatProduction({ champs, formatsDate }: { champs: Champ
 
           <div className="flex flex-wrap items-end gap-4">
             <div className="min-w-64 flex-1">
-              <Input name="nomFormat" label="Nom du format" required value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Ex. Bordereau Courtier A 2027" maxLength={80} disabled={enCours} />
+              <Input name="nomFormat" label="Nom du format" required value={nom} onChange={(e) => setNom(e.target.value)} placeholder={estReleve ? "Ex. Relevé Wave Business 2027" : "Ex. Bordereau Courtier A 2027"} maxLength={80} disabled={enCours} />
             </div>
             <label className="flex items-center gap-2 pb-2 text-sm text-foreground">
               <input type="checkbox" checked={parDefaut} onChange={(e) => setParDefaut(e.target.checked)} disabled={enCours} data-format-par-defaut />
