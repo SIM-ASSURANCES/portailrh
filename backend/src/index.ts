@@ -147,6 +147,7 @@ export * from "./cptContratAbsent";
 export * from "./cptMiseEnService";
 export * from "./cptVerificationService";
 export { CPT_PERMISSIONS_DEPOT_PIECE_JOINTE, CPT_ROLES_DEPART, CPT_PERMISSIONS_DG } from "./cptPermissions";
+export { ROLES_CIBLES } from "./rolesCibles";
 export { CPT_PARAMETRES, chargerParametresCpt, modifierParametreCpt, type CptParametresValeurs } from "./cptParametres";
 export { ecrireAudit as ecrireAuditCpt, type CptAuditEntree } from "./cptAudit";
 // Services et responsables (circuit de validation des demandes, 2026-10-06).

@@ -1,13 +1,16 @@
 import { Badge, PageHeader } from "@/components/ui";
 import { prisma, ensureFeedbackModuleAndPermission } from "backend";
 
-import { GROUPES_COMPTA, profilsDeDepartCompta } from "./groupesCompta";
+import { rolesDestinatairesFeedback, rolesPortant, THEMES_MODULES } from "./themesModules";
 
 import { PermissionToggle } from "./PermissionToggle";
 import { PeutEtreBeneficiaireToggle } from "./PeutEtreBeneficiaireToggle";
 import { PeutRecevoirFeedbackToggle } from "./PeutRecevoirFeedbackToggle";
 import { RoleCreateForm } from "./RoleCreateForm";
 import { RolesListe } from "./RolesListe";
+
+/** Première lettre en majuscule (le préfixe retiré d'un libellé laisse parfois une minuscule). */
+const majuscule = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export default async function AdminRolesPage() {
   // Garantit uniquement l'EXISTENCE du Module/Permission FeedbackApp (pour
@@ -40,13 +43,13 @@ export default async function AdminRolesPage() {
   );
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8 px-6 py-10">
+    <div className="w-full space-y-8 px-6 py-10">
       <PageHeader
         title="Rôles"
         description="Cocher ou décocher les permissions accordées à chaque rôle, groupées par module."
       />
 
-      <section className="space-y-3">
+      <section className="max-w-4xl space-y-3">
         <h2 className="text-lg font-semibold text-foreground">Nouveau rôle</h2>
         <RoleCreateForm />
       </section>
@@ -99,33 +102,37 @@ export default async function AdminRolesPage() {
               {standardModules.length === 0 ? (
                 <p className="mt-4 text-sm text-muted-foreground">Aucun module.</p>
               ) : (
-                <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(21rem,1fr))] items-start gap-4">
                   {standardModules.map((module_) => (
-                    <div key={module_.id} className="space-y-2">
-                      <h3 className="text-sm font-medium text-muted-foreground">
+                    <div key={module_.id} className="space-y-3 rounded-xl border border-border bg-surface p-4">
+                      <h3 className="border-b border-border pb-2 text-sm font-bold text-foreground">
                         {module_.label}
                       </h3>
                       <div className="space-y-1">
-                        {module_.key === "compta"
+                        {THEMES_MODULES[module_.key]
                           ? [
-                              ...GROUPES_COMPTA.map((g) => ({ titre: g.titre, permissions: module_.permissions.filter((p) => g.cles.includes(p.key)) })),
+                              ...THEMES_MODULES[module_.key].groupes.map((g) => ({
+                                titre: g.titre,
+                                // Ordre de la liste du thème (et non l'ordre alphabétique des libellés).
+                                permissions: g.cles.flatMap((cle) => module_.permissions.filter((p) => p.key === cle)),
+                              })),
                               {
                                 titre: "Autres",
-                                permissions: module_.permissions.filter((p) => !GROUPES_COMPTA.some((g) => g.cles.includes(p.key))),
+                                permissions: module_.permissions.filter((p) => !THEMES_MODULES[module_.key].groupes.some((g) => g.cles.includes(p.key))),
                               },
                             ]
                               .filter((g) => g.permissions.length > 0)
                               .map((g) => (
-                                <div key={g.titre} data-groupe-compta={g.titre} className="space-y-1 pt-1">
-                                  <p className="text-xs font-semibold uppercase text-muted-foreground">{g.titre}</p>
+                                <div key={g.titre} data-groupe-module={g.titre} data-groupe-compta={module_.key === "compta" ? g.titre : undefined} className="space-y-0.5 pt-2">
+                                  <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">{g.titre}</p>
                                   {g.permissions.map((permission) => (
                                     <PermissionToggle
                                       key={permission.id}
                                       roleId={role.id}
                                       permissionId={permission.id}
-                                      label={permission.label.replace(/^Gestion Compta : /, "")}
+                                      label={majuscule(THEMES_MODULES[module_.key].prefixeLibelle ? permission.label.replace(THEMES_MODULES[module_.key].prefixeLibelle!, "") : permission.label)}
                                       defaultChecked={grantedIds.has(permission.id)}
-                                      profils={profilsDeDepartCompta(permission.key)}
+                                      profils={THEMES_MODULES[module_.key].profils(permission.key)}
                                     />
                                   ))}
                                 </div>
@@ -153,27 +160,36 @@ export default async function AdminRolesPage() {
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   Gestion de la réception des avis et des droits de modération pour ce rôle.
                 </p>
-                <div className="mt-3 grid grid-cols-1 gap-4 rounded-lg border border-border bg-surface p-4 sm:grid-cols-2">
-                  <PeutRecevoirFeedbackToggle
-                    roleId={role.id}
-                    defaultChecked={role.peutRecevoirFeedback}
-                  />
-                  {feedbackModererPermission ? (
-                    <PermissionToggle
+                <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(21rem,1fr))] gap-x-8 gap-y-4 rounded-xl border border-border bg-surface p-4">
+                  <div data-groupe-module="Réception des avis" className="space-y-1">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">Réception des avis</p>
+                    <PeutRecevoirFeedbackToggle
                       roleId={role.id}
-                      permissionId={feedbackModererPermission.id}
-                      label="Peut modérer les feedbacks"
-                      defaultChecked={grantedIds.has(feedbackModererPermission.id)}
+                      defaultChecked={role.peutRecevoirFeedback}
+                      profils={rolesDestinatairesFeedback()}
                     />
-                  ) : null}
-                  {feedbackVoirDetailsPermission ? (
-                    <PermissionToggle
-                      roleId={role.id}
-                      permissionId={feedbackVoirDetailsPermission.id}
-                      label={feedbackVoirDetailsPermission.label}
-                      defaultChecked={grantedIds.has(feedbackVoirDetailsPermission.id)}
-                    />
-                  ) : null}
+                  </div>
+                  <div data-groupe-module="Modération et détails" className="space-y-1">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">Modération et détails</p>
+                    {feedbackModererPermission ? (
+                      <PermissionToggle
+                        roleId={role.id}
+                        permissionId={feedbackModererPermission.id}
+                        label="Peut modérer les feedbacks"
+                        defaultChecked={grantedIds.has(feedbackModererPermission.id)}
+                        profils={rolesPortant(feedbackModererPermission.key)}
+                      />
+                    ) : null}
+                    {feedbackVoirDetailsPermission ? (
+                      <PermissionToggle
+                        roleId={role.id}
+                        permissionId={feedbackVoirDetailsPermission.id}
+                        label={feedbackVoirDetailsPermission.label}
+                        defaultChecked={grantedIds.has(feedbackVoirDetailsPermission.id)}
+                        profils={rolesPortant(feedbackVoirDetailsPermission.key)}
+                      />
+                    ) : null}
+                  </div>
                 </div>
               </div>
             </>
