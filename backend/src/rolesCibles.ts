@@ -9,7 +9,6 @@
  *
  * Aucune règle métier ici : ces listes sont celles du seed, déplacées telles quelles (même ordre, mêmes clés).
  */
-import { ENC_MODULE_KEY, ENC_PERMISSIONS, ENC_PERMISSION_MISE_EN_SERVICE, ENC_ROLES_DEPART } from "./encPermissions";
 import { MODULE_CONGES_KEY, MODULE_CONGES_LABEL, PERMISSIONS_CONGES, permissionsCongePourCles } from "./congesPermissions";
 import {
   CPT_MODULE_KEY,
@@ -25,7 +24,6 @@ export type CleModule =
   | "pointage"
   | "feedback"
   | "systeme"
-  | typeof ENC_MODULE_KEY
   | typeof MODULE_CONGES_KEY
   | typeof CPT_MODULE_KEY;
 
@@ -34,13 +32,12 @@ export interface ModuleCatalogue {
   label: string;
 }
 
-/** Les 6 modules, avec le libellé que le seed leur donne (affiché dans /admin/roles, sauf « Système » qui y est masqué). */
+/** Les modules, avec le libellé que le seed leur donne (affiché dans /admin/roles, sauf « Système » qui y est masqué). */
 export const MODULES_CATALOGUE: readonly ModuleCatalogue[] = [
   { key: "tresorerie", label: "Gestion des demandes et trésorerie" },
   { key: "pointage", label: "Pointage RH" },
   { key: "feedback", label: "FeedbackApp" },
   { key: "systeme", label: "Système" },
-  { key: ENC_MODULE_KEY, label: "Encaissements, taxes et commissions" },
   { key: MODULE_CONGES_KEY, label: MODULE_CONGES_LABEL },
   { key: CPT_MODULE_KEY, label: CPT_MODULE_LABEL },
 ];
@@ -104,8 +101,6 @@ export const PERMISSIONS_CATALOGUE: readonly PermissionCatalogue[] = [
     label: "Réinitialiser les données de test avant mise en production (usage unique)",
     moduleKey: "systeme",
   },
-  ...ENC_PERMISSIONS.map((e): PermissionCatalogue => ({ key: e.key, label: e.label, moduleKey: ENC_MODULE_KEY })),
-  { ...ENC_PERMISSION_MISE_EN_SERVICE, moduleKey: "systeme" },
   ...PERMISSIONS_CONGES.map((c): PermissionCatalogue => ({ key: c.key, label: c.label, moduleKey: MODULE_CONGES_KEY })),
   // Gestion Compta (source unique : cptPermissions.ts). La mise en service va au module technique « systeme ».
   ...CPT_PERMISSIONS.map((c): PermissionCatalogue => ({ key: c.key, label: c.label, moduleKey: CPT_MODULE_KEY })),
@@ -194,8 +189,6 @@ const ROLES_BASE: RoleBase[] = [
       "feedback.voir_details",
       // Réinitialisation à usage unique : DG SEUL (jamais Admin, jamais héritée d'estAdmin).
       "systeme.reinitialiser",
-      // Mise en service du module Encaissements : même modèle, DG seul.
-      ENC_PERMISSION_MISE_EN_SERVICE.key,
       // Gestion Compta : le DG est un SUPERVISEUR (consulte, tranche les litiges, met en service), il ne saisit rien.
       ...CPT_PERMISSIONS_DG,
     ],
@@ -245,16 +238,6 @@ const ROLES_BASE: RoleBase[] = [
       "treso.declarer_retour",
     ],
   },
-  ...ENC_ROLES_DEPART.map(
-    (r): RoleBase => ({
-      name: r.name,
-      description: r.description,
-      estAdmin: false,
-      peutEtreBeneficiaireDelegation: false,
-      peutRecevoirFeedback: true,
-      permissionsBase: [...r.permissions],
-    })
-  ),
   // Gestion Compta : un rôle par profil du cahier SIM-XX-XX (§2), provisoires et modifiables dans /admin/roles.
   ...CPT_ROLES_DEPART.map(
     (r): RoleBase => ({
@@ -268,7 +251,7 @@ const ROLES_BASE: RoleBase[] = [
   ),
 ];
 
-/** Rôles cibles (6 rôles du portail puis les 3 rôles Encaissements), Congés compris. */
+/** Rôles cibles (6 rôles du portail puis les rôles de départ de Gestion Compta), Congés compris. */
 export const ROLES_CIBLES: readonly RoleCible[] = ROLES_BASE.map(({ permissionsBase, ...role }) => ({
   ...role,
   // Congés : même règle que la migration (permission sœur), jamais un nom de rôle ; un rôle estAdmin ne reçoit que le droit de demande.

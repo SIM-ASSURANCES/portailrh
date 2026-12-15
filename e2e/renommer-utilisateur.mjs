@@ -32,7 +32,7 @@ await q(
    VALUES ('e2e-nom-l1', 'Article nom', 'Article nom', 1, 50000, 'e2e-nom-d1', 'e2e-nom-cat', 'motif', 'EN_ATTENTE') ON CONFLICT (id) DO NOTHING`
 );
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.E2E_CHROMIUM ? { executablePath: process.env.E2E_CHROMIUM } : {});
 const erreursJs = [];
 async function connecter(email, viewport = { width: 1280, height: 900 }) {
   const ctx = await browser.newContext({ viewport, extraHTTPHeaders: { "x-forwarded-for": "10.9.9.9" } });

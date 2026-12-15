@@ -20,7 +20,6 @@
 export const PREFIXES_RETOUR_INTERNES: readonly string[] = [
   "/pointage",
   "/treso",
-  "/encaissements",
   "/admin",
   "/delegations",
   "/feedback",

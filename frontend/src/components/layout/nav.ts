@@ -149,8 +149,6 @@ export interface NavFlags {
   canRecevoirFeedback?: boolean;
   /** `feedback.moderer` : active l'accès à "Modération feedbacks" (RH & DG). */
   canModererFeedback?: boolean;
-  /** `enc.consulter` : affiche la branche "Encaissements" (revérifié côté serveur par `encaissements/layout.tsx`). */
-  canConsulterEncaissements?: boolean;
   /** `cpt.consulter` : affiche la branche « Gestion Compta » (revérifié côté serveur par `compta/layout.tsx`). */
   canConsulterCompta?: boolean;
   /** Clés (`navCompta.ts`) des rubriques de Gestion Compta visibles par ce compte, calculées côté serveur avec `hasPermission`. */
@@ -265,7 +263,6 @@ export function getNavBranches({
   canConsulterHistorique,
   canRecevoirFeedback,
   canModererFeedback,
-  canConsulterEncaissements,
   canConsulterCompta = false,
   comptaRubriques = [],
   demandesServiceAValider = null,
@@ -525,19 +522,6 @@ export function getNavBranches({
               } satisfies NavGroup,
             ]
           : []),
-      ],
-    },
-    // Module Encaissements (voir docs/encaissements-conception.md) : branche masquée sans `enc.consulter`.
-    {
-      key: "encaissements",
-      label: "Encaissements",
-      icon: "briefcase",
-      groups: [
-        {
-          items: canConsulterEncaissements
-            ? [{ label: "Accueil", href: "/encaissements", icon: "layout-grid", exact: true } satisfies NavItem]
-            : [],
-        },
       ],
     },
     // Module Gestion Compta (voir docs/compta-conception.md) : branche masquée sans `cpt.consulter`.

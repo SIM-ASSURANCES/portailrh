@@ -185,10 +185,10 @@ Penser aussi à vérifier sur `/admin/notifications` que les responsables de ser
 
 **À faire AVANT de déployer cette version en production.**
 
-1. **Neutraliser les comptes de test** (`admin@simassurances.test`, `dg@`, `finance@`, `rh@`, `collaborateur@`, `assistant-finance@`, `responsable-*@`, `enc-*@`…, tous les
+1. **Neutraliser les comptes de test** (`admin@simassurances.test`, `dg@`, `finance@`, `rh@`, `collaborateur@`, `assistant-finance@`, `responsable-*@`, `compta-*@`…, tous les
    `*@simassurances.test`) : **les DÉSACTIVER** dans `/admin/users` (connexion refusée, sessions en cours coupées, historique intact, réversible) — **jamais les supprimer**.
    Raison : le rôle Admin reçoit la permission `pointage.reinitialiser` (migration `20261014120000`) ; un compte Admin au mot de passe de test connu pourrait **purger le
-   Pointage**. Le rôle DG reçoit déjà `systeme.reinitialiser` et `enc.mettre_en_service` : même consigne.
+   Pointage**. Le rôle DG reçoit déjà `systeme.reinitialiser` et `cpt.mettre_en_service` : même consigne.
 2. **Ou démarrer avec `PLANIFICATEUR_ACTIF=false`** (variable de l'onglet Environment de Dokploy) tant que ces comptes ne sont pas neutralisés, puis supprimer la variable (ou la
    passer à `true`) et redéployer. Sans planificateur, aucune relance ni absence automatique ne part, et la clôture initiale n'a pas lieu.
 3. **Premier passage du planificateur en production** : clôture initiale, une seule fois (marqueur `MarqueurUnique`), sans aucun envoi — justifications `EN_ATTENTE` d'avant le jour

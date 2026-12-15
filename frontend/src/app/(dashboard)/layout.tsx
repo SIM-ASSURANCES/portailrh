@@ -153,7 +153,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
       canPointer={hasPermission(session, "pointage.pointer")}
       canConsulterHistorique={hasPermission(session, "pointage.consulter_historique")}
       canModererFeedback={hasPermission(session, "feedback.moderer")}
-      canConsulterEncaissements={hasPermission(session, "enc.consulter")}
       canConsulterCompta={hasPermission(session, "cpt.consulter")}
       comptaRubriques={rubriquesComptaVisibles((permission) => hasPermission(session, permission))}
       demandesServiceAValider={demandesServiceAValider}

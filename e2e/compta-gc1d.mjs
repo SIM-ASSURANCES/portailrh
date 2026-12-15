@@ -66,16 +66,13 @@ const AUTORISES = [
   ["Compta – Direction", "compta-direction@simassurances.test", RUBRIQUES.direction],
   ["DG (superviseur)", "dg@simassurances.test", ["Tableaux de bord", "Référentiels", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Partenaires", "Anomalies", "Litiges", "Mise en service"]],
 ];
-const encaissements = (await db.query(`SELECT email FROM "User" WHERE email LIKE 'enc-%' ORDER BY email LIMIT 1`)).rows[0]?.email;
 const REFUSES = [
   ["Collaborateur", "collaborateur@simassurances.test"],
   ["Finance", "finance@simassurances.test"],
   ["RH", "rh@simassurances.test"],
   ["Assistant Finance", "assistant-finance@simassurances.test"],
   ["Admin", "admin@simassurances.test"],
-  ...(encaissements ? [["Encaissements", encaissements]] : []),
 ];
-verifier("0. un compte Encaissements existe pour tester l'indépendance des modules", !!encaissements);
 
 // Le menu latéral : l'invitation aux notifications push est aussi un <aside>, affiché 1,5 s après le chargement.
 const MENU = 'aside:not([aria-label*="notifications push"])';

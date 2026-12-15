@@ -40,7 +40,6 @@ async function main() {
   console.log("=== Réinitialisation avant mise en production ===");
   console.log(`Mode : ${args.appliquer ? "RÉEL (--appliquer)" : "SIMULATION (aucune écriture)"}`);
   console.log(`Verrou de réinitialisation : ${sim.verrouActif ? "ACTIF (une purge a déjà eu lieu)" : "libre"}`);
-  console.log(`Module Encaissements : ${sim.encEnService ? "EN SERVICE → conservé en entier" : "pas encore en service → données de test purgées"}`);
   console.log("\nLignes qui seraient supprimées (table du schéma Prisma → nombre) :");
   for (const [table, n] of Object.entries(sim.decompte)) console.log(`  ${table.padEnd(34)} ${String(n).padStart(8)}`);
   console.log(`  ${"TOTAL".padEnd(34)} ${String(Object.values(sim.decompte).reduce((a, b) => a + b, 0)).padStart(8)}`);

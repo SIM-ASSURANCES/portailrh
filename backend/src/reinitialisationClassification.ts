@@ -80,21 +80,6 @@ export const CLASSIFICATION_TABLES: Record<string, ClassementTable> = {
   ReinitialisationSysteme: C("verrou et audit de la réinitialisation globale"),
   ReinitialisationPointage: C("audit des purges du Pointage seul"),
   PointageMiseEnService: C("verrou de mise en service du Pointage"),
-  // ---- Encaissements
-  EncMiseEnService: C("verrou de mise en service du module : s'il existe, TOUT le module est conservé (triggers d'immuabilité)"),
-  EncParametre: C("paramètres du module"),
-  EncBranche: C("branches"),
-  EncBeneficiaireHonoraires: C("bénéficiaire des honoraires daté"),
-  EncPartenaire: C("partenaires et parts d'accessoires (configuration ; ceux créés par un import de test sont à contrôler à la main)"),
-  EncTauxControle: C("taux de contrôle"),
-  EncSequence: P("compteurs PAI : remis à zéro (recréés à la demande) — seulement avant la mise en service d'Encaissements"),
-  EncAudit: P("audit du module — supprimable seulement avant la mise en service d'Encaissements"),
-  EncPieceJointe: P("fichiers déposés (imports de test) — seulement avant la mise en service d'Encaissements"),
-  EncImport: P("imports de test — seulement avant la mise en service d'Encaissements"),
-  EncContrat: P("contrats importés pour test — seulement avant la mise en service d'Encaissements"),
-  EncContratMot: P("index de recherche des contrats (supprimé avec eux)"),
-  EncEncaissement: P("encaissements de test — seulement avant la mise en service d'Encaissements"),
-  EncSignalement: P("signalements d'import de test — seulement avant la mise en service d'Encaissements"),
   // ---- Gestion Compta (docs/compta-conception.md §8.3) : TOUTES conservées par la purge globale. Le module est indépendant
   // et a sa propre remise à zéro avant sa mise en service (lot GC-11, même précédent que la purge du Pointage seul) ;
   // la purge globale n'est donc jamais modifiée pour lui.

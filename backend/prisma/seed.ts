@@ -7,10 +7,7 @@ dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import bcrypt from "bcryptjs";
-import { ENC_ROLES_DEPART } from "../src/encPermissions";
 import { MODULES_CATALOGUE, PERMISSIONS_CATALOGUE, ROLES_CIBLES } from "../src/rolesCibles";
-import { ENC_PARAMETRES } from "../src/encParametres";
-import { ENC_BENEFICIAIRE_HONORAIRES_INITIAL } from "../src/encReferentiels";
 import { CPT_ROLES_DEPART } from "../src/cptPermissions";
 import { CPT_PARAMETRES } from "../src/cptParametres";
 
@@ -21,12 +18,6 @@ const SALT_ROUNDS = 10;
 const TEST_PASSWORD = "password123";
 
 async function main() {
-  // Module Encaissements : une base mise en service ne se reseede JAMAIS (audit et séquences verrouillés par trigger).
-  // Refus AVANT toute suppression, pour ne rien effacer à moitié.
-  if ((await prisma.encMiseEnService.count()) > 0) {
-    throw new Error("Module Encaissements mis en service sur cette base : seed refusé, aucune donnée supprimée.");
-  }
-
   // Module Gestion Compta : même règle (audit, séquences et période clôturée verrouillés par trigger après la mise en service).
   if ((await prisma.cptMiseEnService.count()) > 0) {
     throw new Error("Module Gestion Compta mis en service sur cette base : seed refusé, aucune donnée supprimée.");
@@ -61,16 +52,6 @@ async function main() {
   await prisma.absence.deleteMany();
   await prisma.jourFerie.deleteMany();
   await prisma.parametrageHoraire.deleteMany();
-  // Module Encaissements (socle technique) : relations vers User en RESTRICT, à vider avant les comptes.
-  await prisma.encAudit.deleteMany();
-  await prisma.encPieceJointe.deleteMany();
-  await prisma.encSequence.deleteMany();
-  await prisma.encParametre.deleteMany();
-  // Module Encaissements (paramètres V2) : EncTauxControle référence EncPartenaire, donc supprimé avant lui.
-  await prisma.encTauxControle.deleteMany();
-  await prisma.encPartenaire.deleteMany();
-  await prisma.encBeneficiaireHonoraires.deleteMany();
-  await prisma.encBranche.deleteMany();
   // Module Gestion Compta (socle technique) : relations vers User, à vider avant les comptes.
   await prisma.cptAudit.deleteMany();
   await prisma.cptPieceJointe.deleteMany();
@@ -105,8 +86,6 @@ async function main() {
   const roleAdmin = rolesParNom["Admin"];
   const roleRH = rolesParNom["RH"];
   const roleAssistantFinance = rolesParNom["Assistant Finance"];
-  // Module Encaissements (voir docs/encaissements-conception.md §4) : 3 rôles de départ, modifiables ensuite.
-  const rolesEncaissements = ENC_ROLES_DEPART.map((r) => rolesParNom[r.name]);
   // Module Gestion Compta (voir docs/compta-conception.md §4) : 5 rôles de départ, modifiables ensuite.
   const rolesCompta = CPT_ROLES_DEPART.map((r) => rolesParNom[r.name]);
 
@@ -225,11 +204,6 @@ async function main() {
       serviceId: serviceByName["Marketing"].id,
     },
     { fullName: "Assistant Finance Test", email: "assistant-finance@simassurances.test", roleId: roleAssistantFinance.id, serviceId: serviceByName["Finance"].id },
-    // Module Encaissements : un compte de test par rôle de départ, JAMAIS en production (l'image fixe
-    // NODE_ENV=production, y compris pour le service `init` qui exécute ce seed au premier déploiement).
-    ...(process.env.NODE_ENV === "production"
-      ? []
-      : ENC_ROLES_DEPART.map((r, i) => ({ ...r.compteTest, roleId: rolesEncaissements[i].id, serviceId: serviceByName["Finance"].id }))),
     // Module Gestion Compta : un compte de test par rôle de départ, mêmes règles (jamais en production).
     ...(process.env.NODE_ENV === "production"
       ? []
@@ -355,24 +329,9 @@ async function main() {
     `Paramétrage horaire créé : ${parametrageHoraire.heureDebutMatin}-${parametrageHoraire.heureFinMatin} / ${parametrageHoraire.heureDebutApresMidi}-${parametrageHoraire.heureFinApresMidi}`
   );
 
-  // Module Encaissements : paramètres par défaut (source unique : src/encParametres.ts, aussi posés par la migration).
-  await prisma.encParametre.createMany({ data: ENC_PARAMETRES.map((p) => ({ cle: p.cle, valeur: p.defaut })) });
-  console.log(`Paramètres Encaissements : ${ENC_PARAMETRES.length}`);
-
   // Gestion Compta : paramètres par défaut (source unique : src/cptParametres.ts, aussi posés par la migration).
   await prisma.cptParametre.createMany({ data: CPT_PARAMETRES.map((p) => ({ cle: p.cle, valeur: p.defaut })) });
   console.log(`Paramètres Gestion Compta : ${CPT_PARAMETRES.length}`);
-
-  // Bénéficiaire des honoraires (CDC §3.6) : NOVELIA, posé une seule fois — `creeParId` nul (aucun utilisateur réel à
-  // cet instant, seul cas où ce champ est nul), même valeur que la migration corrective
-  // `20260930000000_encaissements_parametres_v2` (source unique : ENC_BENEFICIAIRE_HONORAIRES_INITIAL, encReferentiels.ts).
-  await prisma.encBeneficiaireHonoraires.create({
-    data: {
-      nom: ENC_BENEFICIAIRE_HONORAIRES_INITIAL.nom,
-      dateDebut: new Date(ENC_BENEFICIAIRE_HONORAIRES_INITIAL.dateDebut),
-    },
-  });
-  console.log(`Bénéficiaire des honoraires initial : ${ENC_BENEFICIAIRE_HONORAIRES_INITIAL.nom}`);
 
   console.log("\n=== Résumé du seed ===");
   console.log(`Rôles : ${createdUsers.length === 5 ? 5 : "?"}`);

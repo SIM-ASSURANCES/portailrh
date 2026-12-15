@@ -45,7 +45,7 @@ await q(`INSERT INTO "JustificationPointage"(id, "pointageId", statut, "updatedA
 await q(`INSERT INTO "PlageAbsenceAutorisee"(id, date, "heureDebut", "heureFin", source, "userId") VALUES ('plr-1', $1, '00:00', '23:59', 'CONGE', $2)`, [aujourdhui(0, 0), compta]);
 await q(`INSERT INTO "Absence"(id, date, statut, "userId", "updatedAt") VALUES ('ar-1', $1, 'A_CONTROLER', $2, now())`, [aujourdhui(0, 0), technique]);
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.E2E_CHROMIUM ? { executablePath: process.env.E2E_CHROMIUM } : {});
 const erreursJs = [];
 const ctx = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": "10.9.9.9" }, viewport: { width: 1280, height: 1000 } });
 const p = await ctx.newPage();

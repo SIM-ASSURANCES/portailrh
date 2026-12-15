@@ -69,7 +69,7 @@ export default async function ReinitialisationPage() {
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 sm:py-10">
       <PageHeader
         title="Remise à zéro de mise en production"
-        description="Supprime TOUTES les données de test (Trésorerie, Pointage RH, Congés, FeedbackApp, Encaissements non mis en service, journaux, signatures d'actions) et conserve la configuration. Trois étapes, dans l'ordre, une seule fois."
+        description="Supprime TOUTES les données de test (Trésorerie, Pointage RH, Congés, FeedbackApp, journaux, signatures d'actions) et conserve la configuration. Trois étapes, dans l'ordre, une seule fois."
       />
 
       {verrou ? (
@@ -88,8 +88,7 @@ export default async function ReinitialisationPage() {
           <p>
             Supprimés : demandes, articles, règlements, retours (caisse, exceptionnels, externes), remboursements, journaux de caisse et de
             banque (le solde d&apos;ouverture est à ressaisir ensuite), pièces jointes (et leurs fichiers), confirmations de dépassement, actions
-            signées, pointages, justifications, corrections, absences, demandes de congé, feedbacks, données de test d&apos;Encaissements (si
-            le module n&apos;est pas encore en service), journaux techniques et les notifications et historiques liés. Conservés : comptes, rôles,
+            signées, pointages, justifications, corrections, absences, demandes de congé, feedbacks, journaux techniques et les notifications et historiques liés. Conservés : comptes, rôles,
             permissions, délégations, services et responsables, catégories, objets, budgets et seuils validés, paramètres, signatures enrôlées,
             horaires, jours fériés, jetons de notification, audit d&apos;administration, verrous. Une fois la remise à zéro faite, la fonction est
             verrouillée définitivement.

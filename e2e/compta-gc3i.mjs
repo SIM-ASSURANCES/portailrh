@@ -79,9 +79,9 @@ await p.close();
 
 // ---------- 2. Fichier d'exemple : suggestions ----------
 p = await ouvrir(RFCRH);
-await p.locator('input[name="ligneEntete"]').fill("2");
-await p.locator("input[data-format-fichier]").setInputFiles({ name: "exemple.csv", mimeType: "text/csv", buffer: EXEMPLE });
-await p.locator("[data-format-colonnes]").waitFor({ timeout: 20000 });
+await p.locator('input[name="ligneEntete"]').first().fill("2");
+await p.locator("input[data-format-fichier]").first().setInputFiles({ name: "exemple.csv", mimeType: "text/csv", buffer: EXEMPLE });
+await p.locator("[data-format-colonnes]").first().waitFor({ timeout: 20000 });
 const selecteur = (entete, n = 0) => p.locator(`[data-format-colonne="${entete}"] select`).nth(n);
 verifier("2. « N° Police » → numPolice (ponctuation)", (await selecteur("N° Police").inputValue()) === "numPolice");
 verifier("2. « Désignation du produit » : aucune suggestion hasardeuse", (await selecteur("Désignation du produit").inputValue()) === "");
@@ -89,17 +89,17 @@ verifier("2. « Apporteur » → partenaire (synonyme)", (await selecteur("Appor
 verifier("2. « Date d'échéance » → dateEcheance (accent)", (await selecteur("Date d'échéance").inputValue()) === "dateEcheance");
 verifier("2. « Observations » ignorée", (await selecteur("Observations").inputValue()) === "");
 verifier("2. les dates 03/04/2027 sont ambiguës : l'ordre n'est PAS deviné", (await selecteur("Date d'effet", 1).inputValue()) === "");
-verifier("2. le bouton Enregistrer est grisé (produit, ordre des dates, nom manquants)", await p.locator("[data-format-enregistrer]").isDisabled());
-const controles = (await p.locator("[data-format-controles]").innerText()).replace(/\s+/g, " ");
+verifier("2. le bouton Enregistrer est grisé (produit, ordre des dates, nom manquants)", await p.locator("[data-format-enregistrer]").first().isDisabled());
+const controles = (await p.locator("[data-format-controles]").first().innerText()).replace(/\s+/g, " ");
 verifier("2. les contrôles disent ce qui manque", /Champs obligatoires sans colonne/.test(controles) && /ordre de la date/.test(controles), controles);
 
 // ---------- 3. Compléter puis enregistrer ----------
 await selecteur("Désignation du produit").selectOption("produit");
 await selecteur("Date d'effet", 1).selectOption("JJ/MM/AAAA");
 await selecteur("Date d'échéance", 1).selectOption("JJ/MM/AAAA");
-await p.locator('input[name="nomFormat"]').fill("Bordereau Courtier A");
-verifier("3. tout est renseigné : « Associations complètes » et bouton dégrisé", /Associations complètes/.test(await p.locator("[data-format-controles]").innerText()) && !(await p.locator("[data-format-enregistrer]").isDisabled()));
-await p.locator("[data-format-enregistrer]").click();
+await p.locator('input[name="nomFormat"]').first().fill("Bordereau Courtier A");
+verifier("3. tout est renseigné : « Associations complètes » et bouton dégrisé", /Associations complètes/.test(await p.locator("[data-format-controles]").first().innerText()) && !(await p.locator("[data-format-enregistrer]").first().isDisabled()));
+await p.locator("[data-format-enregistrer]").first().click();
 await p.locator('[data-format-nom="Bordereau Courtier A"]').waitFor({ timeout: 20000 });
 const cree = (await db.query(`SELECT id, "ligneEntete", "parDefaut", actif, colonnes FROM "CptFormatImport" WHERE nom = 'Bordereau Courtier A'`)).rows[0];
 verifier("3. en base : ligne d'en-têtes 2, actif, PAS par défaut (le standard l'est déjà)", cree?.ligneEntete === 2 && cree.actif === true && cree.parDefaut === false, JSON.stringify(cree && { l: cree.ligneEntete, d: cree.parDefaut }));

@@ -400,7 +400,7 @@ const mise = (await q(`SELECT "creeAt" FROM "MarqueurUnique" WHERE cle='signatur
   verifier("5c. reçu de règlement : PDF généré (200)", r.status() === 200 && (r.headers()["content-type"] ?? "").includes("pdf"));
   const pdf = join(dossier, "recu.pdf");
   writeFileSync(pdf, await r.body());
-  const t = net(execFileSync("pdftotext", ["-layout", pdf, "-"]).toString());
+  const t = net(execFileSync("pdftotext", ["-enc", "UTF-8", "-layout", pdf, "-"]).toString("utf8"));
   verifier("5c. reçu : bloc « Validations et signatures » avec nom, fonction et date", t.toLowerCase().includes("validations et signatures") && t.includes(nomFinance) && t.includes(nomAssistant) && t.includes(nomRespCommercial));
   const iService = t.indexOf("Validation du responsable de service");
   const iFinance = t.indexOf("Validation de la Finance");

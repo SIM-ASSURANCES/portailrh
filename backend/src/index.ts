@@ -64,12 +64,6 @@ export * from "./reinitialisationEtapes";
 export * from "./reinitialisationEtapesDb";
 export * from "./comptesDeTest";
 
-// Module Encaissements : socle technique (séquences, audit, paramètres, permissions). Le moteur de calcul
-// (encCalcul.ts) n'est pas réexporté ici : il est importé directement là où il sert.
-export * from "./encSequence";
-export * from "./encAudit";
-export * from "./encParametres";
-export * from "./encPermissions";
 export * from "./congesPermissions";
 export * from "./congesCalcul";
 export * from "./circuitConge";
@@ -80,19 +74,9 @@ export * from "./congesPointage";
 export * from "./congesVueEnsemble";
 export * from "./congesVueEnsembleDb";
 export * from "./congesRappels";
-export * from "./encReferentiels";
-// F1 (import mensuel du fichier de production) : lecture (4a), règles (4b), application en base (4c) — encCalcul.ts,
-// lui, reste non réexporté (importé directement là où il sert, commentaire ci-dessus).
-export * from "./encImportLecture";
-export * from "./encImportRegles";
-export * from "./encImportApplication";
-// F2 (recherche, fiche police) — commit 5a.
-export * from "./encRecherche";
-export * from "./encSituation";
 // Gestion Compta (GC-1f) : formats d'import, lecture de tableurs, exports CSV. Les noms sont tous suffixés ou préfixés
-// « Cpt » / « CPT_ » pour ne jamais entrer en collision avec ceux d'Encaissements. `cptAudit` et `cptParametres` ne sont
-// PAS réexportés en bloc : ils ont les mêmes noms qu'`encAudit` et `encParametres` (`ecrireAudit`, `assemblerParametres`…),
-// d'où des ré-exports nommés.
+// « Cpt » / « CPT_ » pour ne pas entrer en collision avec d'autres modules. `cptAudit` et `cptParametres` ne sont PAS réexportés en bloc
+// (`ecrireAudit`, `assemblerParametres`…) : ré-exports nommés.
 export * from "./cptFormatImport";
 export * from "./cptImportLecture";
 export * from "./cptExportCsv";
@@ -184,11 +168,6 @@ export * from "./circuitReprise";
 export * from "./circuitEvenementsDb";
 export * from "./circuitRepriseDb";
 export * from "./circuitNotifications";
-// Onglet « À vérifier » (traitement des signalements) — commit 5b.
-export * from "./encSignalements";
-export * from "./encConfirmation";
-export * from "./encConfirmationLot";
-export * from "./encSaisie";
 
 // Règles de permissions (extraites de `frontend/src/lib/auth.ts`, voir
 // `permissions.ts` pour le détail du raisonnement).

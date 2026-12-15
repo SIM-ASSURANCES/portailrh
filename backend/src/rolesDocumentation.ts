@@ -69,21 +69,6 @@ export const DESCRIPTIONS: Readonly<Record<string, string>> = {
   "conges.valider_rh": "Valider un congé à l'étape RH et enregistrer un congé pour un salarié. Non délégable, lue sur le rôle.",
   "conges.annuler": "Annuler un congé, même déjà commencé (demandeur : seulement avant le début, sans cette permission).",
   "conges.consulter_tous": "Consulter les congés de tous les employés et les exporter.",
-  // Encaissements
-  "enc.consulter": "Encaissements : consulter les polices, le registre, les signalements et exporter.",
-  "enc.importer_production": "Encaissements : déposer le fichier de production et la reprise ; télécharger les fichiers importés.",
-  "enc.annuler_contrat": "Encaissements : annuler un contrat. Sert aussi à reconnaître un import de l'Équipe technique.",
-  "enc.saisir_encaissement": "Encaissements : saisir un versement depuis la fiche d'une police.",
-  "enc.confirmer_paiement": "Encaissements : confirmer ou marquer « non reçu » les paiements, ligne par ligne ou par lot ; importer un relevé.",
-  "enc.corriger_encaissement":
-    "Encaissements : corriger ou contre-passer un encaissement. Aucun écran ne l'utilise encore (prévu au lot 4 du module).",
-  "enc.gerer_non_identifie":
-    "Encaissements : gérer l'argent non identifié (affecter, classer hors prime). Aucun écran ne l'utilise encore.",
-  "enc.marquer_paye":
-    "Encaissements : marquer payés taxes, commissions, honoraires et accessoires. Aucun écran ne l'utilise encore (prévu au lot 4).",
-  "enc.parametrer": "Encaissements : paramétrer branches, honoraires, partage des accessoires et taux de contrôle.",
-  "enc.mettre_en_service":
-    "Encaissements : mettre le module en service (remise à zéro à usage unique). Aucun écran ne l'utilise encore. DG seul.",
   // Gestion Compta (module indépendant ; aucune de ces permissions n'est délégable : le module n'est pas dans MODULES_DELEGABLES)
   "cpt.consulter": "Gestion Compta : consulter les référentiels (sauf les conventions), contrats, encaissements et rattachements, et exporter.",
   "cpt.consulter_remuneration":
@@ -124,7 +109,6 @@ export const PERMISSIONS_DG_SEUL: readonly { cle: string; raison: string }[] = [
   { cle: "treso.approuver_validation_complete", raison: "verrou de clôture : si la Finance la porte, elle approuve ce qu'elle clôture" },
   { cle: "treso.decider_dg", raison: "étape DG du circuit de validation" },
   { cle: "systeme.reinitialiser", raison: "remise à zéro globale à usage unique" },
-  { cle: "enc.mettre_en_service", raison: "mise en service du module Encaissements (usage unique)" },
   { cle: "cpt.mettre_en_service", raison: "mise en service du module Gestion Compta (usage unique)" },
 ];
 
@@ -225,7 +209,7 @@ export interface PointAValider {
 export const POINTS_A_VALIDER: readonly PointAValider[] = [
   {
     id: "V1",
-    titre: "Pointage des équipes Finance, Assistant Finance, DG et Encaissements",
+    titre: "Pointage des équipes Finance, Assistant Finance et DG",
     texte:
       "Ces rôles ne portent ni `pointage.pointer` ni `pointage.consulter_historique`. Si leurs membres doivent pointer, créer un rôle combiné ou cocher ces deux permissions sur le rôle. Le code ne décide pas qui pointe ; c'est une décision d'organisation.",
   },
@@ -234,12 +218,6 @@ export const POINTS_A_VALIDER: readonly PointAValider[] = [
     titre: "Compte Admin : `feedback.moderer` et `pointage.reinitialiser`",
     texte:
       "Le rôle Admin porte ces deux permissions par décision datée (17/09/2026 et 14/10/2026), contrairement à la règle « Admin sans permission métier ». Conséquence : tout compte du rôle Admin peut modérer FeedbackApp et purger le Pointage tant qu'il n'est pas en service. À confirmer, ou à décocher dans /admin/roles.",
-  },
-  {
-    id: "V3",
-    titre: "Permissions Encaissements sans écran",
-    texte:
-      "`enc.corriger_encaissement`, `enc.gerer_non_identifie`, `enc.marquer_paye` et `enc.mettre_en_service` ne sont lues par aucun écran à ce jour (lots 3 et 4 du module non livrés). Elles sont cochées sur Encaissements – Finance (les trois premières) et sur le DG (la dernière) d'après le cahier des charges ; rien ne dépend d'elles tant que les écrans n'existent pas.",
   },
   {
     id: "V4",
@@ -257,7 +235,7 @@ export const POINTS_A_VALIDER: readonly PointAValider[] = [
     id: "V6",
     titre: "Un seul rôle par compte et rôles combinés",
     texte:
-      "Un compte n'a qu'un rôle. Une personne qui cumule des fonctions (ex. Finance et RH, Encaissements et Collaborateur) exige un rôle combiné créé dans /admin/roles. Éviter les combinaisons qui contournent la séparation des tâches : `treso.decider_finance` avec `treso.decider_dg`, ou `treso.decider_finance` avec `treso.effectuer_reglement`. Le code applique la règle « deux personnes » par compte, mais un rôle combiné rend la séparation fragile.",
+      "Un compte n'a qu'un rôle. Une personne qui cumule des fonctions (ex. Finance et RH) exige un rôle combiné créé dans /admin/roles. Éviter les combinaisons qui contournent la séparation des tâches : `treso.decider_finance` avec `treso.decider_dg`, ou `treso.decider_finance` avec `treso.effectuer_reglement`. Le code applique la règle « deux personnes » par compte, mais un rôle combiné rend la séparation fragile.",
   },
   {
     id: "V7",
@@ -272,12 +250,6 @@ export const POINTS_A_VALIDER: readonly PointAValider[] = [
       "La RH décide l'étape RH des congés (`conges.valider_rh`, `conges.annuler`). Le DG n'y décide qu'en repli, quand aucun autre compte RH n'existe (point ouvert O1 du module Congés, provisoire). À confirmer.",
   },
   {
-    id: "V9",
-    titre: "Rôles Encaissements",
-    texte:
-      "Trois rôles de départ (Équipe technique : consulter, importer la production, annuler un contrat ; Finance : tout le reste sauf l'annulation de contrat ; Consultation : consulter seulement). Le DG n'a aucune permission `enc.*` hormis `enc.mettre_en_service` : il ne consulte pas le module Encaissements avec son rôle actuel. Si le DG ou une autre personne doit y accéder, créer un rôle combiné. À confirmer.",
-  },
-  {
     id: "V10",
     titre: "Permissions attribuées par la migration sur une production déjà seedée",
     texte:
@@ -285,13 +257,12 @@ export const POINTS_A_VALIDER: readonly PointAValider[] = [
   },
 ];
 
-const ORDRE_MODULES: CleModule[] = ["tresorerie", "pointage", "conges", "encaissements", "compta", "feedback", "systeme"];
+const ORDRE_MODULES: CleModule[] = ["tresorerie", "pointage", "conges", "compta", "feedback", "systeme"];
 
 const TITRE_MODULE: Record<string, string> = {
   tresorerie: "Trésorerie",
   pointage: "Pointage",
   conges: "Congés",
-  encaissements: "Encaissements",
   compta: "Gestion Compta",
   feedback: "Feedback",
   systeme: "Système",
@@ -393,7 +364,7 @@ export function genererDocRoles(): string {
   o.push("2. Dans `/admin/roles`, ouvrir chaque rôle et cocher ou décocher pour que la section du rôle ci-dessous soit respectée exactement. Chaque case s'applique tout de suite (pas de bouton « Enregistrer »).");
   o.push("3. Lire les encadrés « Permissions réservées » et « Vérifier avant de cocher » avant de commencer.");
   o.push("");
-  o.push("Les permissions du module « Système » (`systeme.reinitialiser`, `enc.mettre_en_service`, `cpt.mettre_en_service`) n'apparaissent **pas** dans `/admin/roles` : elles sont posées par le seed ou la migration et ne se cochent pas à la main.");
+  o.push("Les permissions du module « Système » (`systeme.reinitialiser`, `cpt.mettre_en_service`) n'apparaissent **pas** dans `/admin/roles` : elles sont posées par le seed ou la migration et ne se cochent pas à la main.");
   o.push("");
   o.push(`Total : **${PERMISSIONS_CATALOGUE.length} permissions** réparties ainsi : ${ORDRE_MODULES.filter((c) => comptes[c]).map((c) => `${titreModule(c)} ${comptes[c]}`).join(", ")}.`);
   o.push("");
@@ -429,7 +400,7 @@ export function genererDocRoles(): string {
   // Rôles
   o.push("## Rôles");
   o.push("");
-  o.push("Tous les rôles du seed (6 rôles du portail puis les 3 rôles Encaissements). « Responsable de service » n'est pas un rôle (voir point V7).");
+  o.push("Tous les rôles du seed (6 rôles du portail puis les rôles de départ de Gestion Compta). « Responsable de service » n'est pas un rôle (voir point V7).");
   o.push("");
   for (const role of ROLES_CIBLES) o.push(sectionRole(role));
 
@@ -467,11 +438,11 @@ export function genererDocRoles(): string {
   o.push("Vérifié le 2026-10-22 sur deux bases jetables : (1) toutes les migrations seules ; (2) une simulation de production (seed du 2026-09-17, puis toutes les migrations). Résultat :");
   o.push("");
   o.push("- Les **76 attributions rôle ↔ permission** de la simulation de production sont **identiques** à celles d'une base neuve seedée (donc à ce document), sauf ce qui suit.");
-  o.push("- **Rôles créés par le seed seulement** : Collaborateur, Finance, DG, Admin, RH. Aucune migration ne les crée : sur une base vide migrée sans seed, ils n'existent pas. Les rôles **Assistant Finance** et **Encaissements** (3) sont créés par des migrations (et par le seed).");
+  o.push("- **Rôles créés par le seed seulement** : Collaborateur, Finance, DG, Admin, RH. Aucune migration ne les crée : sur une base vide migrée sans seed, ils n'existent pas. Le rôle **Assistant Finance** est créé par des migrations (et par le seed).");
   o.push("- **Permissions créées par le seed seulement** : les 8 permissions `pointage.*` d'origine (le module Pointage est posé par le seed). `pointage.reinitialiser` est créée par migration à condition que le module `pointage` existe ; les 43 autres permissions sont créées par des migrations.");
   o.push("- **Libellés** : identiques entre le seed et les migrations pour les 43 permissions créées par les deux.");
   o.push("- **Non modifié par les migrations** : `treso.approuver_validation_complete` n'est jamais retirée à Finance ou Admin si une ancienne base la leur avait donnée (voir « Permissions réservées »).");
-  o.push("- **Libellé de module** : le module Congés s'appelle « Congés » ; le module Trésorerie « Gestion des demandes et trésorerie » ; Encaissements « Encaissements, taxes et commissions ».");
+  o.push("- **Libellé de module** : le module Congés s'appelle « Congés » ; le module Trésorerie « Gestion des demandes et trésorerie » .");
   o.push("");
 
   // Tableau

@@ -199,8 +199,7 @@ Corriger tous les « À CORRIGER » sauf ceux qui concernent explicitement les c
 
 Ce que fait la purge (tableau complet en annexe A) : supprime **toutes les données de test** — demandes, articles, règlements, retours, remboursements, retours exceptionnels et externes,
 journaux de caisse et de banque, pièces jointes (et leurs fichiers), confirmations de dépassement, réorientations et reprises (portées par l'historique), actions signées, notifications de
-Trésorerie/RH/Pointage, historiques liés, pointages, justifications, corrections, absences et plages d'absence, demandes de congé et de permission (avec leur historique et leurs notifications), feedbacks, journaux techniques, et les données de test d'Encaissements
-(seulement tant que le module n'est pas mis en service). Elle **conserve** les comptes, rôles, permissions, délégations, services et responsables, catégories et objets, budgets et seuils validés
+Trésorerie/RH/Pointage, historiques liés, pointages, justifications, corrections, absences et plages d'absence, demandes de congé et de permission (avec leur historique et leurs notifications), feedbacks, journaux techniques. Elle **conserve** les comptes, rôles, permissions, délégations, services et responsables, catégories et objets, budgets et seuils validés
 (avec leur historique de validation), paramètres (dont la date de catégorisation), **signatures enrôlées**, horaires, jours fériés, jetons de notification et l'audit d'administration.
 
 ### 5.1 Simulation
@@ -236,7 +235,6 @@ La sauvegarde JSON ne contient **pas** les fichiers de `uploads/` (seulement leu
 - La numérotation `DEM-AAAA-NNNNNN` **repart de 1**.
 - Les **tâches planifiées** repartent proprement : la détection des absences ne remonte jamais avant le lendemain de la purge (la date est enregistrée à l'audit) — **aucune variable
   `SYSTEM_START_DATE` à régler**.
-- Un partenaire ou une branche d'Encaissements créé(e) par un import de test est **conservé(e)** (configuration) : à contrôler à la main dans `/encaissements/branches` et les partenaires.
 - Le compte du DG qui a lancé la purge ne peut plus être supprimé (il figure à l'audit).
 
 ### 5.4 Comptes de test
@@ -380,14 +378,6 @@ aucune table de données métier ne peut être oubliée quand un lot en ajoute u
 | `Demande` | **purgée** | demandes (avec chronomètres, motifs d'échange, circuit) |
 | `DemandeConge` | **purgée** | demandes de congé et de permission (données de test), avec leurs plages, leur historique (entité `DemandeConge`) et leurs notifications (catégorie RH) ; aucun paramètre de congés en base (ni solde ni jours par an), `JourFerie` conservé |
 | `DepenseLigne` | **purgée** | dépenses détaillées |
-| `EncAudit` | **purgée** | audit du module — supprimable seulement avant la mise en service d'Encaissements |
-| `EncContrat` | **purgée** | contrats importés pour test — seulement avant la mise en service d'Encaissements |
-| `EncContratMot` | **purgée** | index de recherche des contrats (supprimé avec eux) |
-| `EncEncaissement` | **purgée** | encaissements de test — seulement avant la mise en service d'Encaissements |
-| `EncImport` | **purgée** | imports de test — seulement avant la mise en service d'Encaissements |
-| `EncPieceJointe` | **purgée** | fichiers déposés (imports de test) — seulement avant la mise en service d'Encaissements |
-| `EncSequence` | **purgée** | compteurs PAI : remis à zéro (recréés à la demande) — seulement avant la mise en service d'Encaissements |
-| `EncSignalement` | **purgée** | signalements d'import de test — seulement avant la mise en service d'Encaissements |
 | `ExecutionTache` | **purgée** | historique d'exécution du planificateur (hors empreinte : réécrit en continu) |
 | `Feedback` | **purgée** | avis FeedbackApp |
 | `JournalBanque` | **purgée** | traçabilité des mouvements banque |
@@ -416,12 +406,6 @@ aucune table de données métier ne peut être oubliée quand un lot en ajoute u
 | `CptPeriode` | conservée | périodes comptables de Gestion Compta : une période clôturée est définitive (trigger) ; vidées par la remise à zéro du module avant sa mise en service (GC-11) |
 | `CptPieceJointe` | conservée | pièces jointes de Gestion Compta : remise à zéro propre au module (lot GC-11) |
 | `CptSequence` | conservée | compteurs de numérotation de Gestion Compta : remise à zéro propre au module (lot GC-11) |
-| `EncBeneficiaireHonoraires` | conservée | bénéficiaire des honoraires daté |
-| `EncBranche` | conservée | branches |
-| `EncMiseEnService` | conservée | verrou de mise en service du module : s'il existe, TOUT le module est conservé (triggers d'immuabilité) |
-| `EncParametre` | conservée | paramètres du module |
-| `EncPartenaire` | conservée | partenaires et parts d'accessoires (configuration ; ceux créés par un import de test sont à contrôler à la main) |
-| `EncTauxControle` | conservée | taux de contrôle |
 | `FcmToken` | conservée | jetons push des appareils |
 | `JourFerie` | conservée | jours fériés |
 | `MarqueurUnique` | conservée | repères uniques (signatures.mise_en_service, pointage.cloture_initiale…) |

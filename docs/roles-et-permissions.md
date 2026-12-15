@@ -10,9 +10,9 @@
 2. Dans `/admin/roles`, ouvrir chaque rôle et cocher ou décocher pour que la section du rôle ci-dessous soit respectée exactement. Chaque case s'applique tout de suite (pas de bouton « Enregistrer »).
 3. Lire les encadrés « Permissions réservées » et « Vérifier avant de cocher » avant de commencer.
 
-Les permissions du module « Système » (`systeme.reinitialiser`, `enc.mettre_en_service`, `cpt.mettre_en_service`) n'apparaissent **pas** dans `/admin/roles` : elles sont posées par le seed ou la migration et ne se cochent pas à la main.
+Les permissions du module « Système » (`systeme.reinitialiser`, `cpt.mettre_en_service`) n'apparaissent **pas** dans `/admin/roles` : elles sont posées par le seed ou la migration et ne se cochent pas à la main.
 
-Total : **75 permissions** réparties ainsi : Trésorerie 27, Pointage 9, Congés 4, Encaissements 9, Gestion Compta 21, Feedback 2, Système 3.
+Total : **65 permissions** réparties ainsi : Trésorerie 27, Pointage 9, Congés 4, Gestion Compta 21, Feedback 2, Système 2.
 
 ## Permissions réservées
 
@@ -22,7 +22,6 @@ Total : **75 permissions** réparties ainsi : Trésorerie 27, Pointage 9, Congé
 > - `treso.approuver_validation_complete` — verrou de clôture : si la Finance la porte, elle approuve ce qu'elle clôture.
 > - `treso.decider_dg` — étape DG du circuit de validation.
 > - `systeme.reinitialiser` — remise à zéro globale à usage unique.
-> - `enc.mettre_en_service` — mise en service du module Encaissements (usage unique).
 > - `cpt.mettre_en_service` — mise en service du module Gestion Compta (usage unique).
 >
 > **Couples INTERDITS (jamais sur le même rôle) :**
@@ -60,7 +59,7 @@ Ne sont **jamais délégables** (même cochées, l'octroi est impossible) : `tre
 
 ## Rôles
 
-Tous les rôles du seed (6 rôles du portail puis les 3 rôles Encaissements). « Responsable de service » n'est pas un rôle (voir point V7).
+Tous les rôles du seed (6 rôles du portail puis les rôles de départ de Gestion Compta). « Responsable de service » n'est pas un rôle (voir point V7).
 
 ### Collaborateur
 
@@ -130,7 +129,7 @@ Direction générale.
 - Accès à la console d'administration (« Administrateur », fixé à la création) : **non**
 - Peut être bénéficiaire d'une délégation : **non**
 - Peut recevoir un feedback (FeedbackApp) : **oui**
-- Nombre de permissions à cocher : **20**
+- Nombre de permissions à cocher : **19**
 
 **Trésorerie** (7)
 
@@ -164,10 +163,9 @@ Direction générale.
 - [ ] `feedback.moderer` — Modérer les messages de FeedbackApp (masquer, rétablir, avec un motif tracé) et exporter. Les avis sur les conditions de travail demandent en plus `feedback.voir_details`.
 - [ ] `feedback.voir_details` — FeedbackApp : voir les vrais noms des destinataires et lire les avis sur les conditions de travail (écran de modération et export, avec `feedback.moderer`). RH et DG seuls, jamais le rôle Admin. L'auteur d'un avis reste anonyme.
 
-**Système** (3)
+**Système** (2)
 
 - [ ] `systeme.reinitialiser` — Remise à zéro globale de mise en production (écran « Réinitialisation »), usage unique. DG seul, jamais déléguée, jamais cochable dans /admin/roles.
-- [ ] `enc.mettre_en_service` — Encaissements : mettre le module en service (remise à zéro à usage unique). Aucun écran ne l'utilise encore. DG seul.
 - [ ] `cpt.mettre_en_service` — Gestion Compta : mettre le module en service (remise à zéro à usage unique). Aucun écran ne l'utilise encore. DG seul.
 
 ### Admin
@@ -241,54 +239,6 @@ Exécute les règlements/décaissements et réceptionne les retours de caisse (s
 **Congés** (1)
 
 - [ ] `conges.soumettre` — Demander un congé et consulter les siens.
-
-### Encaissements – Équipe technique
-
-Produit et importe le fichier de production, annule un contrat, consulte les signalements.
-
-- Accès à la console d'administration (« Administrateur », fixé à la création) : **non**
-- Peut être bénéficiaire d'une délégation : **non**
-- Peut recevoir un feedback (FeedbackApp) : **oui**
-- Nombre de permissions à cocher : **3**
-
-**Encaissements** (3)
-
-- [ ] `enc.consulter` — Encaissements : consulter les polices, le registre, les signalements et exporter.
-- [ ] `enc.importer_production` — Encaissements : déposer le fichier de production et la reprise ; télécharger les fichiers importés.
-- [ ] `enc.annuler_contrat` — Encaissements : annuler un contrat. Sert aussi à reconnaître un import de l'Équipe technique.
-
-### Encaissements – Finance
-
-Importe la production, appelle une police, saisit/confirme/corrige/contre-passe un encaissement, gère l'argent non identifié, marque payés taxes/commissions/honoraires/accessoires, paramètre le module, exporte.
-
-- Accès à la console d'administration (« Administrateur », fixé à la création) : **non**
-- Peut être bénéficiaire d'une délégation : **non**
-- Peut recevoir un feedback (FeedbackApp) : **oui**
-- Nombre de permissions à cocher : **8**
-
-**Encaissements** (8)
-
-- [ ] `enc.consulter` — Encaissements : consulter les polices, le registre, les signalements et exporter.
-- [ ] `enc.importer_production` — Encaissements : déposer le fichier de production et la reprise ; télécharger les fichiers importés.
-- [ ] `enc.saisir_encaissement` — Encaissements : saisir un versement depuis la fiche d'une police.
-- [ ] `enc.confirmer_paiement` — Encaissements : confirmer ou marquer « non reçu » les paiements, ligne par ligne ou par lot ; importer un relevé.
-- [ ] `enc.corriger_encaissement` — Encaissements : corriger ou contre-passer un encaissement. Aucun écran ne l'utilise encore (prévu au lot 4 du module).
-- [ ] `enc.gerer_non_identifie` — Encaissements : gérer l'argent non identifié (affecter, classer hors prime). Aucun écran ne l'utilise encore.
-- [ ] `enc.marquer_paye` — Encaissements : marquer payés taxes, commissions, honoraires et accessoires. Aucun écran ne l'utilise encore (prévu au lot 4).
-- [ ] `enc.parametrer` — Encaissements : paramétrer branches, honoraires, partage des accessoires et taux de contrôle.
-
-### Encaissements – Consultation
-
-Consultation et export, aucune modification.
-
-- Accès à la console d'administration (« Administrateur », fixé à la création) : **non**
-- Peut être bénéficiaire d'une délégation : **non**
-- Peut recevoir un feedback (FeedbackApp) : **oui**
-- Nombre de permissions à cocher : **1**
-
-**Encaissements** (1)
-
-- [ ] `enc.consulter` — Encaissements : consulter les polices, le registre, les signalements et exporter.
 
 ### Compta – Production
 
@@ -388,37 +338,32 @@ Un responsable de service est désigné dans **Admin > Services** (champ respons
 
 ## Synthèse : nombre de permissions par rôle et par module
 
-| Rôle | Trésorerie | Pointage | Congés | Encaissements | Gestion Compta | Feedback | Système | Total |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Collaborateur | 2 | 2 | 1 | 0 | 0 | 0 | 0 | 5 |
-| Finance | 22 | 0 | 1 | 0 | 0 | 0 | 0 | 23 |
-| DG | 7 | 3 | 2 | 0 | 3 | 2 | 3 | 20 |
-| Admin | 0 | 1 | 0 | 0 | 0 | 1 | 0 | 2 |
-| RH | 0 | 8 | 4 | 0 | 0 | 2 | 0 | 14 |
-| Assistant Finance | 5 | 0 | 1 | 0 | 0 | 0 | 0 | 6 |
-| Encaissements – Équipe technique | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 3 |
-| Encaissements – Finance | 0 | 0 | 0 | 8 | 0 | 0 | 0 | 8 |
-| Encaissements – Consultation | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 1 |
-| Compta – Production | 0 | 0 | 0 | 0 | 5 | 0 | 0 | 5 |
-| Compta – Commercial | 0 | 0 | 0 | 0 | 4 | 0 | 0 | 4 |
-| Compta – RFCRH | 0 | 0 | 0 | 0 | 15 | 0 | 0 | 15 |
-| Compta – Comptable | 0 | 0 | 0 | 0 | 4 | 0 | 0 | 4 |
-| Compta – Direction | 0 | 0 | 0 | 0 | 4 | 0 | 0 | 4 |
-| **Catalogue** | 27 | 9 | 4 | 9 | 21 | 2 | 3 | 75 |
+| Rôle | Trésorerie | Pointage | Congés | Gestion Compta | Feedback | Système | Total |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Collaborateur | 2 | 2 | 1 | 0 | 0 | 0 | 5 |
+| Finance | 22 | 0 | 1 | 0 | 0 | 0 | 23 |
+| DG | 7 | 3 | 2 | 3 | 2 | 2 | 19 |
+| Admin | 0 | 1 | 0 | 0 | 1 | 0 | 2 |
+| RH | 0 | 8 | 4 | 0 | 2 | 0 | 14 |
+| Assistant Finance | 5 | 0 | 1 | 0 | 0 | 0 | 6 |
+| Compta – Production | 0 | 0 | 0 | 5 | 0 | 0 | 5 |
+| Compta – Commercial | 0 | 0 | 0 | 4 | 0 | 0 | 4 |
+| Compta – RFCRH | 0 | 0 | 0 | 15 | 0 | 0 | 15 |
+| Compta – Comptable | 0 | 0 | 0 | 4 | 0 | 0 | 4 |
+| Compta – Direction | 0 | 0 | 0 | 4 | 0 | 0 | 4 |
+| **Catalogue** | 27 | 9 | 4 | 21 | 2 | 2 | 65 |
 
 ## À VALIDER PAR LE DG
 
 Cas où le code ne tranche pas : une décision de l'organisation est nécessaire avant de régler la production.
 
-- **À VALIDER PAR LE DG — V1. Pointage des équipes Finance, Assistant Finance, DG et Encaissements.** Ces rôles ne portent ni `pointage.pointer` ni `pointage.consulter_historique`. Si leurs membres doivent pointer, créer un rôle combiné ou cocher ces deux permissions sur le rôle. Le code ne décide pas qui pointe ; c'est une décision d'organisation.
+- **À VALIDER PAR LE DG — V1. Pointage des équipes Finance, Assistant Finance et DG.** Ces rôles ne portent ni `pointage.pointer` ni `pointage.consulter_historique`. Si leurs membres doivent pointer, créer un rôle combiné ou cocher ces deux permissions sur le rôle. Le code ne décide pas qui pointe ; c'est une décision d'organisation.
 - **À VALIDER PAR LE DG — V2. Compte Admin : `feedback.moderer` et `pointage.reinitialiser`.** Le rôle Admin porte ces deux permissions par décision datée (17/09/2026 et 14/10/2026), contrairement à la règle « Admin sans permission métier ». Conséquence : tout compte du rôle Admin peut modérer FeedbackApp et purger le Pointage tant qu'il n'est pas en service. À confirmer, ou à décocher dans /admin/roles.
-- **À VALIDER PAR LE DG — V3. Permissions Encaissements sans écran.** `enc.corriger_encaissement`, `enc.gerer_non_identifie`, `enc.marquer_paye` et `enc.mettre_en_service` ne sont lues par aucun écran à ce jour (lots 3 et 4 du module non livrés). Elles sont cochées sur Encaissements – Finance (les trois premières) et sur le DG (la dernière) d'après le cahier des charges ; rien ne dépend d'elles tant que les écrans n'existent pas.
 - **À VALIDER PAR LE DG — V4. Qui accède à l'Accueil Finance.** L'Assistant Finance n'a pas `treso.voir_dashboard_finance` : il n'a donc pas d'« Accueil Finance » (seulement « Accueil »). Le DG et la Finance l'ont. Décision de permission, pas de libellé : à confirmer.
 - **À VALIDER PAR LE DG — V5. Congés des rôles estAdmin.** Un rôle « Administrateur » (`estAdmin`) ne reçoit que `conges.soumettre`. `conges.valider_rh`, `conges.annuler` et `conges.consulter_tous` se cochent à la main ; ils ne doivent pas l'être pour un compte technique. Vérifier quels comptes de la production portent un rôle `estAdmin` : ils pourront demander un congé.
-- **À VALIDER PAR LE DG — V6. Un seul rôle par compte et rôles combinés.** Un compte n'a qu'un rôle. Une personne qui cumule des fonctions (ex. Finance et RH, Encaissements et Collaborateur) exige un rôle combiné créé dans /admin/roles. Éviter les combinaisons qui contournent la séparation des tâches : `treso.decider_finance` avec `treso.decider_dg`, ou `treso.decider_finance` avec `treso.effectuer_reglement`. Le code applique la règle « deux personnes » par compte, mais un rôle combiné rend la séparation fragile.
+- **À VALIDER PAR LE DG — V6. Un seul rôle par compte et rôles combinés.** Un compte n'a qu'un rôle. Une personne qui cumule des fonctions (ex. Finance et RH) exige un rôle combiné créé dans /admin/roles. Éviter les combinaisons qui contournent la séparation des tâches : `treso.decider_finance` avec `treso.decider_dg`, ou `treso.decider_finance` avec `treso.effectuer_reglement`. Le code applique la règle « deux personnes » par compte, mais un rôle combiné rend la séparation fragile.
 - **À VALIDER PAR LE DG — V7. Responsable de service.** « Responsable de service » n'est pas un rôle : il est désigné dans Admin > Services (`Service.responsableId`) et n'a besoin d'aucune permission pour valider l'étape Service, décider les justifications de pointage de son équipe et les congés de son service. Les comptes responsables du seed portent le rôle Collaborateur. À confirmer qu'aucun rôle dédié n'est voulu.
 - **À VALIDER PAR LE DG — V8. Rôle RH et DG sur les congés.** La RH décide l'étape RH des congés (`conges.valider_rh`, `conges.annuler`). Le DG n'y décide qu'en repli, quand aucun autre compte RH n'existe (point ouvert O1 du module Congés, provisoire). À confirmer.
-- **À VALIDER PAR LE DG — V9. Rôles Encaissements.** Trois rôles de départ (Équipe technique : consulter, importer la production, annuler un contrat ; Finance : tout le reste sauf l'annulation de contrat ; Consultation : consulter seulement). Le DG n'a aucune permission `enc.*` hormis `enc.mettre_en_service` : il ne consulte pas le module Encaissements avec son rôle actuel. Si le DG ou une autre personne doit y accéder, créer un rôle combiné. À confirmer.
 - **À VALIDER PAR LE DG — V10. Permissions attribuées par la migration sur une production déjà seedée.** La production n'est plus re-seedée : seules les migrations y ajoutent des permissions, en les donnant aux rôles qui portent la permission « sœur ». Si un rôle de la production a été modifié à la main depuis le premier seed (cases cochées ou décochées dans /admin/roles), il peut différer de ce document. Comparer avec `roles-et-permissions-base.md` (script `lister-roles-permissions.ts`) avant de cocher.
 
 ## Écarts entre le seed et les migrations
@@ -426,11 +371,11 @@ Cas où le code ne tranche pas : une décision de l'organisation est nécessaire
 Vérifié le 2026-10-22 sur deux bases jetables : (1) toutes les migrations seules ; (2) une simulation de production (seed du 2026-09-17, puis toutes les migrations). Résultat :
 
 - Les **76 attributions rôle ↔ permission** de la simulation de production sont **identiques** à celles d'une base neuve seedée (donc à ce document), sauf ce qui suit.
-- **Rôles créés par le seed seulement** : Collaborateur, Finance, DG, Admin, RH. Aucune migration ne les crée : sur une base vide migrée sans seed, ils n'existent pas. Les rôles **Assistant Finance** et **Encaissements** (3) sont créés par des migrations (et par le seed).
+- **Rôles créés par le seed seulement** : Collaborateur, Finance, DG, Admin, RH. Aucune migration ne les crée : sur une base vide migrée sans seed, ils n'existent pas. Le rôle **Assistant Finance** est créé par des migrations (et par le seed).
 - **Permissions créées par le seed seulement** : les 8 permissions `pointage.*` d'origine (le module Pointage est posé par le seed). `pointage.reinitialiser` est créée par migration à condition que le module `pointage` existe ; les 43 autres permissions sont créées par des migrations.
 - **Libellés** : identiques entre le seed et les migrations pour les 43 permissions créées par les deux.
 - **Non modifié par les migrations** : `treso.approuver_validation_complete` n'est jamais retirée à Finance ou Admin si une ancienne base la leur avait donnée (voir « Permissions réservées »).
-- **Libellé de module** : le module Congés s'appelle « Congés » ; le module Trésorerie « Gestion des demandes et trésorerie » ; Encaissements « Encaissements, taxes et commissions ».
+- **Libellé de module** : le module Congés s'appelle « Congés » ; le module Trésorerie « Gestion des demandes et trésorerie » .
 
 ## Tableau des permissions
 
@@ -476,15 +421,6 @@ Vérifié le 2026-10-22 sur deux bases jetables : (1) toutes les migrations seul
 | `conges.valider_rh` | Congés | Valider un congé (étape RH), enregistrer un congé pour un salarié | Valider un congé à l'étape RH et enregistrer un congé pour un salarié. Non délégable, lue sur le rôle. | RH |
 | `conges.annuler` | Congés | Annuler un congé, même commencé | Annuler un congé, même déjà commencé (demandeur : seulement avant le début, sans cette permission). | RH |
 | `conges.consulter_tous` | Congés | Consulter les congés de tous les employés et les exporter | Consulter les congés de tous les employés et les exporter. | DG, RH |
-| `enc.consulter` | Encaissements, taxes et commissions | Encaissements : consulter et exporter | Encaissements : consulter les polices, le registre, les signalements et exporter. | Encaissements – Équipe technique, Encaissements – Finance, Encaissements – Consultation |
-| `enc.importer_production` | Encaissements, taxes et commissions | Encaissements : importer le fichier de production | Encaissements : déposer le fichier de production et la reprise ; télécharger les fichiers importés. | Encaissements – Équipe technique, Encaissements – Finance |
-| `enc.annuler_contrat` | Encaissements, taxes et commissions | Encaissements : annuler un contrat (écran ou import) | Encaissements : annuler un contrat. Sert aussi à reconnaître un import de l'Équipe technique. | Encaissements – Équipe technique |
-| `enc.saisir_encaissement` | Encaissements, taxes et commissions | Encaissements : saisir un encaissement (fiche police, paiement pour plusieurs contrats) | Encaissements : saisir un versement depuis la fiche d'une police. | Encaissements – Finance |
-| `enc.confirmer_paiement` | Encaissements, taxes et commissions | Encaissements : confirmer les paiements du fichier technique, importer un relevé, les frais des opérateurs | Encaissements : confirmer ou marquer « non reçu » les paiements, ligne par ligne ou par lot ; importer un relevé. | Encaissements – Finance |
-| `enc.corriger_encaissement` | Encaissements, taxes et commissions | Encaissements : corriger ou contre-passer un encaissement | Encaissements : corriger ou contre-passer un encaissement. Aucun écran ne l'utilise encore (prévu au lot 4 du module). | Encaissements – Finance |
-| `enc.gerer_non_identifie` | Encaissements, taxes et commissions | Encaissements : gérer l'argent non identifié (affecter, classer hors prime) | Encaissements : gérer l'argent non identifié (affecter, classer hors prime). Aucun écran ne l'utilise encore. | Encaissements – Finance |
-| `enc.marquer_paye` | Encaissements, taxes et commissions | Encaissements : marquer payés (et décocher) taxes, commissions, honoraires et accessoires | Encaissements : marquer payés taxes, commissions, honoraires et accessoires. Aucun écran ne l'utilise encore (prévu au lot 4). | Encaissements – Finance |
-| `enc.parametrer` | Encaissements, taxes et commissions | Encaissements : paramétrer les honoraires, le partage des accessoires, les taux de contrôle et les branches | Encaissements : paramétrer branches, honoraires, partage des accessoires et taux de contrôle. | Encaissements – Finance |
 | `cpt.consulter` | Gestion Compta | Gestion Compta : consulter et exporter | Gestion Compta : consulter les référentiels (sauf les conventions), contrats, encaissements et rattachements, et exporter. | DG, Compta – Production, Compta – Commercial, Compta – RFCRH, Compta – Comptable, Compta – Direction |
 | `cpt.consulter_remuneration` | Gestion Compta | Gestion Compta : voir la rémunération des partenaires | Gestion Compta : voir la rémunération des partenaires (rubrique « Partenaires », relevés et leurs exports, onglet Conventions). Aucune permission d'écriture ne l'implique. | DG, Compta – RFCRH, Compta – Direction |
 | `cpt.importer_production` | Gestion Compta | Gestion Compta : importer le bordereau de production | Gestion Compta : déposer le bordereau de production et traiter ses anomalies. | Compta – Production, Compta – Comptable |
@@ -509,5 +445,4 @@ Vérifié le 2026-10-22 sur deux bases jetables : (1) toutes les migrations seul
 | `feedback.moderer` | FeedbackApp | Modérer les messages FeedbackApp | Modérer les messages de FeedbackApp (masquer, rétablir, avec un motif tracé) et exporter. Les avis sur les conditions de travail demandent en plus `feedback.voir_details`. | DG, Admin, RH |
 | `feedback.voir_details` | FeedbackApp | Voir les destinataires et les avis sur les conditions de travail (FeedbackApp) | FeedbackApp : voir les vrais noms des destinataires et lire les avis sur les conditions de travail (écran de modération et export, avec `feedback.moderer`). RH et DG seuls, jamais le rôle Admin. L'auteur d'un avis reste anonyme. | DG, RH |
 | `systeme.reinitialiser` | Système | *(non affichée : module Système)* | Remise à zéro globale de mise en production (écran « Réinitialisation »), usage unique. DG seul, jamais déléguée, jamais cochable dans /admin/roles. | DG |
-| `enc.mettre_en_service` | Système | *(non affichée : module Système)* | Encaissements : mettre le module en service (remise à zéro à usage unique). Aucun écran ne l'utilise encore. DG seul. | DG |
 | `cpt.mettre_en_service` | Système | *(non affichée : module Système)* | Gestion Compta : mettre le module en service (remise à zéro à usage unique). Aucun écran ne l'utilise encore. DG seul. | DG |

@@ -16,7 +16,7 @@ const userId = async (email) => (await q(`SELECT id FROM "User" WHERE email = $1
 
 const resultats = [];
 const verifier = (nom, ok, detail = "") => resultats.push(`${ok ? "OK " : "KO "} ${nom}${detail ? ` — ${detail}` : ""}`);
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.E2E_CHROMIUM ? { executablePath: process.env.E2E_CHROMIUM } : {});
 const erreursJs = [];
 
 async function connecter(email) {

@@ -52,7 +52,6 @@ interface AppShellProps {
   canConsulterHistorique?: boolean;
   /** `feedback.moderer` : ajoute "Modération Feedbacks" (RH & DG). */
   canModererFeedback?: boolean;
-  canConsulterEncaissements?: boolean;
   /** Voir `NavFlags.canConsulterCompta`. */
   canConsulterCompta?: boolean;
   /** Voir `NavFlags.comptaRubriques`. */
@@ -104,7 +103,6 @@ export function AppShell({
   canPointer = false,
   canConsulterHistorique = false,
   canModererFeedback = false,
-  canConsulterEncaissements = false,
   canConsulterCompta = false,
   comptaRubriques = [],
   demandesServiceAValider = null,
@@ -215,7 +213,6 @@ export function AppShell({
         canPointer={canPointer}
         canConsulterHistorique={canConsulterHistorique}
         canModererFeedback={canModererFeedback}
-        canConsulterEncaissements={canConsulterEncaissements}
         canConsulterCompta={canConsulterCompta}
         comptaRubriques={comptaRubriques}
         demandesServiceAValider={demandesServiceAValider}

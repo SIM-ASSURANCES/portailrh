@@ -22,8 +22,6 @@ import {
  * `docs/mise-en-production.md`, § 10) : `UPDATE "ReinitialisationSysteme" SET verrou = 'LEVE-' || id WHERE verrou = 'REINITIALISATION'`.
  *
  * Ordre de suppression : enfants avant parents, d'après les clés étrangères du schéma. Une seule transaction sérialisable.
- * Le module Encaissements n'est purgé QUE s'il n'est pas encore mis en service (`EncMiseEnService` absente) : ses triggers
- * d'immuabilité l'interdisent ensuite, et ses données sont alors réelles.
  */
 
 /** Valeur du verrou actif ; une valeur différente (levée par SQL) ne bloque plus. */
@@ -45,11 +43,8 @@ const parId = { orderBy: { id: "asc" as const } };
 /**
  * Lit EXACTEMENT les lignes qui seront supprimées. Sert à la fois à la sauvegarde JSON et à la purge (qui relit
  * dans sa propre transaction et refuse si l'empreinte diffère de celle de la sauvegarde).
- * Les tables du module Encaissements sont vides ici si le module est déjà en service (`encEnService`) : il n'est alors pas purgé.
  */
 export async function chargerJeuxReinitialisation(db: Db) {
-  const encEnService = (await db.encMiseEnService.count()) > 0;
-
   // Trésorerie (ordre de suppression)
   const remboursementRetour = await db.remboursementRetour.findMany(parId);
   const journalBanque = await db.journalBanque.findMany(parId);
@@ -97,15 +92,6 @@ export async function chargerJeuxReinitialisation(db: Db) {
   // Techniques (hors empreinte : réécrites en continu)
   const executionTache = await db.executionTache.findMany(parId);
   const journalTechnique = await db.journalTechnique.findMany(parId);
-  // Encaissements : seulement avant la mise en service du module
-  const encSignalement = encEnService ? [] : await db.encSignalement.findMany(parId);
-  const encEncaissement = encEnService ? [] : await db.encEncaissement.findMany(parId);
-  const encContrat = encEnService ? [] : await db.encContrat.findMany(parId);
-  const encImport = encEnService ? [] : await db.encImport.findMany(parId);
-  const encPieceJointe = encEnService ? [] : await db.encPieceJointe.findMany(parId);
-  const encAudit = encEnService ? [] : await db.encAudit.findMany(parId);
-  const encSequence = encEnService ? [] : await db.encSequence.findMany({ orderBy: { cle: "asc" } });
-
   return {
     remboursementRetour,
     journalBanque,
@@ -136,19 +122,12 @@ export async function chargerJeuxReinitialisation(db: Db) {
     actionSignee,
     executionTache,
     journalTechnique,
-    encSignalement,
-    encEncaissement,
-    encContrat,
-    encImport,
-    encPieceJointe,
-    encAudit,
-    encSequence,
   };
 }
 
 export type JeuxReinitialisation = Awaited<ReturnType<typeof chargerJeuxReinitialisation>>;
 
-/** JSON stable : les BigInt (ex. `EncAudit.id`) ne se sérialisent pas nativement, ils sont écrits en texte. */
+/** JSON stable : les BigInt (ex. `CptAudit.id`) ne se sérialisent pas nativement, ils sont écrits en texte. */
 const enTexteLesBigInt = (_cle: string, valeur: unknown) => (typeof valeur === "bigint" ? valeur.toString() : valeur);
 
 /** Empreinte SHA-256 des seuls jeux « métier » (voir `TABLES_HORS_EMPREINTE_REINITIALISATION`). */
@@ -186,9 +165,9 @@ export async function exigerVerrouLibre(db: Pick<Prisma.TransactionClient, "rein
   if (info) throw new ReinitialisationError(messageVerrouActif({ effectueeAt: info.effectueeAt, par: info.effectueePar.fullName }));
 }
 
-/** Fichiers de `uploads/` référencés par les pièces jointes qui seront supprimées (Trésorerie et Encaissements). */
+/** Fichiers de `uploads/` référencés par les pièces jointes qui seront supprimées (Trésorerie). */
 export function urlsFichiersAPurger(jeux: JeuxReinitialisation): string[] {
-  return [...jeux.pieceJointe.map((p) => p.url), ...jeux.encPieceJointe.map((p) => p.url)];
+  return jeux.pieceJointe.map((p) => p.url);
 }
 
 /** Sauvegarde : jeux complets + méta, et empreinte (calculée sur les seuls jeux métier, pas sur la méta horodatée). */
@@ -222,7 +201,6 @@ export async function simulerReinitialisation() {
   return {
     decompte: decompterJeux(jeux),
     fichiers: urlsFichiersAPurger(jeux).length,
-    encEnService: (await prisma.encMiseEnService.count()) > 0,
     verrouActif: false, // le verrou actif a été refusé plus haut
     empreinte: calculerEmpreinte(jeux),
     jeux,
@@ -250,7 +228,6 @@ export async function executerReinitialisation({
         );
       }
       const urlsFichiers = urlsFichiersAPurger(jeux);
-      const encEnService = (await tx.encMiseEnService.count()) > 0;
       const d: Record<string, number> = {};
 
       // ---- Trésorerie : enfants avant parents
@@ -296,19 +273,6 @@ export async function executerReinitialisation({
       // ---- Techniques
       d.executionTache = (await tx.executionTache.deleteMany()).count;
       d.journalTechnique = (await tx.journalTechnique.deleteMany()).count;
-
-      // ---- Encaissements : jamais une fois le module en service (triggers d'immuabilité, données réelles)
-      if (!encEnService) {
-        d.encSignalement = (await tx.encSignalement.deleteMany()).count;
-        // Contre-passation (clé étrangère sur soi-même, RESTRICT) : détachée avant la suppression de masse.
-        await tx.encEncaissement.updateMany({ data: { contrePasseId: null } });
-        d.encEncaissement = (await tx.encEncaissement.deleteMany()).count;
-        d.encContrat = (await tx.encContrat.deleteMany()).count; // EncContratMot en cascade
-        d.encImport = (await tx.encImport.deleteMany()).count;
-        d.encPieceJointe = (await tx.encPieceJointe.deleteMany()).count;
-        d.encAudit = (await tx.encAudit.deleteMany()).count;
-        d.encSequence = (await tx.encSequence.deleteMany()).count;
-      }
 
       // ---- Flag définitif + journal d'audit (jamais purgé) ; le verrou unique fait échouer une exécution concurrente
       const ligne = await tx.reinitialisationSysteme.create({

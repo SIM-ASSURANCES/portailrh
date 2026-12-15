@@ -216,11 +216,11 @@ verifier("1. infobulle (title) = libellé complet sur chaque entrée du menu", O
   const recu = await f.request.get(`${B}/api/treso/reglements/${PREF}rA/recu`);
   const pdf = join(dossier, "recu.pdf");
   writeFileSync(pdf, await recu.body());
-  const t = net(execFileSync("pdftotext", ["-layout", pdf, "-"]).toString());
+  const t = net(execFileSync("pdftotext", ["-enc", "UTF-8", "-layout", pdf, "-"]).toString("utf8"));
   verifier("3. reçu PDF : « Demande créée le 1 septembre 2026 », « Livraison prévue le 15/12/2026 », « Géré le 05/10/2026 (réglé) »", recu.status() === 200 && /Demande créée le\s+0?1(er)? septembre 2026/i.test(t) && /Livraison prévue le\s+15\/12\/2026/.test(t) && /Géré le\s+05\/10\/2026 \(réglé\)/.test(t), t.slice(0, 400));
   const bon = await f.request.get(`${B}/api/treso/reglements/${PREF}rA/bon-de-caisse`);
   writeFileSync(join(dossier, "bon.pdf"), await bon.body());
-  const tb = net(execFileSync("pdftotext", ["-layout", join(dossier, "bon.pdf"), "-"]).toString());
+  const tb = net(execFileSync("pdftotext", ["-enc", "UTF-8", "-layout", join(dossier, "bon.pdf"), "-"]).toString("utf8"));
   verifier("3. bon de caisse : « Demande créée le » et « Livraison prévue le » (document minimal, sans « Géré le »)", bon.status() === 200 && /Demande créée le/.test(tb) && /Livraison prévue le/.test(tb) && !/Géré le/.test(tb), tb.slice(0, 300));
   await f.goto(`${B}/treso/finance/reporting`);
   const rep = net(await f.locator("body").innerText());

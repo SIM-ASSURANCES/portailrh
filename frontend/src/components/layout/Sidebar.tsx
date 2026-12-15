@@ -65,7 +65,6 @@ interface SidebarProps {
   canConsulterHistorique?: boolean;
   /** `feedback.moderer` : ajoute "Modération Feedbacks" (RH & DG). */
   canModererFeedback?: boolean;
-  canConsulterEncaissements?: boolean;
   /** Voir `NavFlags.canConsulterCompta`. */
   canConsulterCompta?: boolean;
   /** Voir `NavFlags.comptaRubriques`. */
@@ -140,7 +139,6 @@ export function Sidebar({
   canPointer = false,
   canConsulterHistorique = false,
   canModererFeedback = false,
-  canConsulterEncaissements = false,
   canConsulterCompta = false,
   comptaRubriques = [],
   demandesServiceAValider = null,
@@ -173,7 +171,6 @@ export function Sidebar({
     canConsulterHistorique,
     canRecevoirFeedback,
     canModererFeedback,
-    canConsulterEncaissements,
     canConsulterCompta,
     comptaRubriques,
     demandesServiceAValider,

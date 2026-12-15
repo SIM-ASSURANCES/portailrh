@@ -64,7 +64,7 @@ await q(`INSERT INTO "Absence"(id, date, statut, "userId", "updatedAt") VALUES (
 await pointage({ uid: resp, type: "ARRIVEE", heure: jourDuMois(1, 9, 0), retard: 75 });
 await pointage({ uid: techResp, type: "ARRIVEE", heure: jourDuMois(1, 9, 5), retard: 80 });
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.E2E_CHROMIUM ? { executablePath: process.env.E2E_CHROMIUM } : {});
 const erreursJs = [];
 async function connecter(email, viewport) {
   const ctx = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": "10.9.9.9" }, ...(viewport ? { viewport } : {}) });
