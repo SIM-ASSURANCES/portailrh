@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import {
   ACTION_HISTORIQUE_JUSTIFICATION,
+  ROUTE_A_DECIDER,
   messageDecisionJustification,
   prisma,
   refusDecideur,
@@ -92,7 +93,7 @@ async function deciderJustification(
     category: "POINTAGE",
   });
 
-  revalidatePath("/pointage/justifications");
+  revalidatePath(ROUTE_A_DECIDER);
   revalidatePath(`/pointage/justifier/${justification.pointage.id}`);
   publishDataChanged();
   return { status: "success", message: statut === "ACCEPTEE" ? "Justification acceptée." : "Justification rejetée." };

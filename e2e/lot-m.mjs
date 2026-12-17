@@ -379,7 +379,7 @@ const MOTIF_DG_KO = "Rejeté : montant disproportionné";
     ["dg@simassurances.test", `/treso/dg/${D1}`],
     ["finance@simassurances.test", "/treso/finance/budgets"],
     ["finance@simassurances.test", "/treso/finance/demandes"],
-    ["rh@simassurances.test", "/pointage/justifications"],
+    ["rh@simassurances.test", "/pointage/a-decider"],
   ];
   for (const [email, url] of pages) {
     const p = await ouvrir(email);

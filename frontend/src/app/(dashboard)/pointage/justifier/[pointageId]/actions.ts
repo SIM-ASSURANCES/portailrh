@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import {
   ACTION_HISTORIQUE_JUSTIFICATION,
+  ROUTE_A_DECIDER,
   messageSoumissionJustification,
   prisma,
   transitionJustification,
@@ -75,7 +76,7 @@ export async function soumettreJustificationAction(pointageId: string, motif: st
 
   revalidatePath(`/pointage/justifier/${pointageId}`);
   revalidatePath("/pointage/historique");
-  revalidatePath("/pointage/justifications");
+  revalidatePath(ROUTE_A_DECIDER);
   publishDataChanged();
   return { status: "success", message: "Justification envoyée." };
 }

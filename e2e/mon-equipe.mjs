@@ -86,7 +86,7 @@ let valeursEquipe;
 {
   const { ctx, p } = await connecter("responsable-commercial@simassurances.test");
   // La branche Pointage du menu ne s'ouvre que sur une page du Pointage.
-  await p.goto(`${B}/pointage/justifications`);
+  await p.goto(`${B}/pointage/a-decider`);
   verifier("Menu « Mon équipe » visible pour le responsable", (await p.locator('a[href="/pointage/mon-equipe"]').count()) > 0);
   const rep = await p.goto(`${B}/pointage/mon-equipe?${periode}`);
   verifier("Mon équipe : 200 pour le responsable", rep.status() === 200);
@@ -95,7 +95,7 @@ let valeursEquipe;
   verifier("Mon équipe : le responsable ne se voit pas lui-même", !corps.includes("Responsable Commercial Test") || !(await p.locator(`[data-membre="${resp}"]`).count()));
   verifier("Mon équipe : aucune ligne pour le responsable ni pour un autre service", (await p.locator(`[data-membre="${resp}"], [data-membre="${techResp}"]`).count()) === 0);
   verifier("Aujourd'hui : section présente, 2 lignes de membres", (await p.locator('[data-section="aujourdhui"] tr[data-membre]').count()) === 2);
-  verifier("À décider : lien vers les justifications", (await p.locator('a[href="/pointage/justifications"]').count()) > 0);
+  verifier("À décider : lien vers la file unifiée", (await p.locator('a[href="/pointage/a-decider"]').count()) > 0);
 
   const lire = async (uid) => ({
     retards: Number(await p.locator(`[data-membre-periode="${uid}"] [data-col="retards"]`).innerText()),

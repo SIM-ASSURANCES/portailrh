@@ -9,6 +9,10 @@
 export const REDIRECTIONS_POINTAGE = [
   // L'export d'abord : adresse d'API, distincte des pages.
   { source: "/api/conges/export", destination: "/api/pointage/conges/export", permanent: true },
-  // Toutes les pages : /conges, /conges/nouvelle, /conges/a-decider, /conges/toutes, /conges/saisie-rh, /conges/<id>, /conges/<id>/modifier.
+  // La file « À décider » est UNIQUE depuis le lot 5 : les trois anciennes files (justifications, congés) y mènent. Avant le joker /conges.
+  { source: "/pointage/justifications", destination: "/pointage/a-decider", permanent: true },
+  { source: "/pointage/conges/a-decider", destination: "/pointage/a-decider", permanent: true },
+  { source: "/conges/a-decider", destination: "/pointage/a-decider", permanent: true },
+  // Toutes les autres pages : /conges, /conges/nouvelle, /conges/a-decider, /conges/toutes, /conges/saisie-rh, /conges/<id>, /conges/<id>/modifier.
   { source: "/conges/:path*", destination: "/pointage/conges/:path*", permanent: true },
 ];

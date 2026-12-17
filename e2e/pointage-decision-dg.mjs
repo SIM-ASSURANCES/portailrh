@@ -57,7 +57,7 @@ async function justifier(email, pointageId, motif) {
 }
 
 const notifs = async (uid, depuis) =>
-  (await q(`SELECT count(*)::int n FROM "Notification" WHERE "userId" = $1 AND "createdAt" >= $2 AND lien = '/pointage/justifications'`, [uid, depuis]))[0].n;
+  (await q(`SELECT count(*)::int n FROM "Notification" WHERE "userId" = $1 AND "createdAt" >= $2 AND lien = '/pointage/a-decider'`, [uid, depuis]))[0].n;
 
 const rh = await userId("rh@simassurances.test");
 const dg = await userId("dg@simassurances.test");
@@ -71,9 +71,11 @@ verifier("seed : un seul compte RH actif", nbRH === 1, String(nbRH));
 // ── Menu du DG avant tout : file vide, jamais décidé → menu absent (l'écran reste accessible en repli) ─────────
 {
   const d = await connecter("dg@simassurances.test");
-  await d.p.goto(`${B}/pointage/justifications`);
-  verifier("DG, file vide : menu « Justifications » absent", (await d.p.locator('aside nav a[href="/pointage/justifications"]').count()) === 0);
-  verifier("DG, file vide : écran toujours accessible", d.p.url().includes("/pointage/justifications"), d.p.url());
+  await d.p.goto(`${B}/pointage/a-decider`);
+  // Depuis la fusion, UNE entrée « À décider » : le DG, responsable du service « Direction DG », la garde pour ses congés (condition d'avant inchangée) ;
+  // c'est la SECTION « Justifications » qui reste absente tant que sa file est vide.
+  verifier("DG, file de justifications vide : aucune section Justifications", (await d.p.locator('[data-section="justifications"]').count()) === 0);
+  verifier("DG, file vide : écran toujours accessible", d.p.url().includes("/pointage/a-decider"), d.p.url());
   await d.ctx.close();
 }
 
@@ -95,15 +97,16 @@ verifier("seed : un seul compte RH actif", nbRH === 1, String(nbRH));
 
   // assistant-finance@ (ni RH, ni DG, ni responsable de service) : écran refusé.
   const f = await connecter("assistant-finance@simassurances.test");
-  await f.p.goto(`${B}/pointage/justifications`);
-  verifier("assistant-finance@ : écran de décision refusé", !f.p.url().includes("/pointage/justifications"), f.p.url());
+  await f.p.goto(`${B}/pointage/a-decider`);
+  verifier("assistant-finance@ : écran de décision refusé", !f.p.url().includes("/pointage/a-decider"), f.p.url());
   await f.ctx.close();
 
   // Le DG ouvre l'écran (menu présent), voit le repli et accepte.
   const d = await connecter("dg@simassurances.test");
-  await d.p.goto(`${B}/pointage/justifications`);
-  verifier("DG : écran de décision accessible", d.p.url().includes("/pointage/justifications"), d.p.url());
-  verifier("DG, file non vide : menu « Justifications » présent", (await d.p.locator('aside nav a[href="/pointage/justifications"]').count()) > 0);
+  await d.p.goto(`${B}/pointage/a-decider`);
+  verifier("DG : écran de décision accessible", d.p.url().includes("/pointage/a-decider"), d.p.url());
+  verifier("DG, file non vide : entrée « À décider » du menu présente", (await d.p.locator('aside nav a[href="/pointage/a-decider"]').count()) > 0);
+  verifier("DG, file non vide : section Justifications présente", (await d.p.locator('[data-section="justifications"]').count()) === 1);
   verifier("DG : carte « décision DG »", (await d.p.locator("body").innerText()).includes("décision DG (aucun autre compte RH)"));
   await d.p.getByRole("button", { name: "Accepter" }).first().click();
   await d.p.locator('[data-sonner-toast][data-type="success"]').first().waitFor();
@@ -121,9 +124,9 @@ verifier("seed : un seul compte RH actif", nbRH === 1, String(nbRH));
   verifier("DG non notifié hors repli", (await notifs(dg, debut)) === 0);
   verifier("RH non notifiée hors repli", (await notifs(rh, debut)) === 0);
   const d = await connecter("dg@simassurances.test");
-  await d.p.goto(`${B}/pointage/justifications`);
+  await d.p.goto(`${B}/pointage/a-decider`);
   verifier("DG : ne voit pas la justification d'un collaborateur ordinaire", !(await d.p.locator("body").innerText()).includes("Embouteillage"));
-  verifier("DG, file vide mais déjà décidé : menu présent", (await d.p.locator('aside nav a[href="/pointage/justifications"]').count()) > 0);
+  verifier("DG, file vide mais déjà décidé : entrée de menu et onglet « Justifications traitées » présents", (await d.p.locator('aside nav a[href="/pointage/a-decider"]').count()) > 0 && (await d.p.getByRole("link", { name: "Justifications traitées" }).count()) === 1);
   await d.ctx.close();
 }
 

@@ -6605,7 +6605,7 @@ rémunération des partenaires, clôture, comptabilité Odoo en lot 2). Document
 > `lib/pointage/conges/*` (frontend). **Lot 4 fait** : les écrans de congés sont sous `/pointage/conges/**` et l'export sous `/api/pointage/conges/export` ;
 > toutes les adresses viennent de `backend/src/pointageRoutes.ts` (`ROUTES_CONGES`, `routeConge(id)`…, plus aucune adresse `/conges` écrite à la main : test) ; les ANCIENNES adresses
 > redirigent en 308 (liste dans `frontend/redirections-pointage.mjs`, lue par `next.config.ts`, conservée indéfiniment) ; `/conges` est ajouté aux préfixes de retour après connexion
-> (`cheminRetour.ts`). La file « À décider » des congés est provisoirement `/pointage/conges/a-decider` ; la file unifiée `/pointage/a-decider` et le menu fusionné : lot 5, **pas encore fait**.
+> (`cheminRetour.ts`). **Lot 5 fait** : une seule branche de menu « Pointage de Présence » (plus de branche « Congés »), UNE file « À décider » `/pointage/a-decider` (sections Justifications et Congés ; `/pointage/justifications` et les anciennes files congés y redirigent ; compteur = somme ; section vide masquée), jours de congé en lecture seule dans « Mon historique ». Tâches, réinitialisation, journal et documentation : lot 6, **pas encore fait**.
 
 La RH a son propre logiciel de congés (décision du 19/10). Le portail sert seulement à **demander** un congé, le **faire valider** (responsable du
 service, puis RH) et **ne compter aucune absence** pendant le congé. **Retirés** : soldes, types de congé, date d'embauche, pièces jointes,

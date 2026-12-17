@@ -11,7 +11,10 @@ const verifier = (nom, ok, detail = "") => resultats.push(`${ok ? "OK " : "KO "}
 const cas = [
   ["/conges", "/pointage/conges"],
   ["/conges/nouvelle", "/pointage/conges/nouvelle"],
-  ["/conges/a-decider", "/pointage/conges/a-decider"],
+  ["/conges/a-decider", "/pointage/a-decider"],
+  ["/pointage/conges/a-decider", "/pointage/a-decider"],
+  ["/pointage/justifications", "/pointage/a-decider"],
+  ["/pointage/justifications?onglet=traitees", "/pointage/a-decider?onglet=traitees"],
   ["/conges/toutes?onglet=toutes&page=2&statut=VALIDEE", "/pointage/conges/toutes?onglet=toutes&page=2&statut=VALIDEE"],
   ["/conges/saisie-rh", "/pointage/conges/saisie-rh"],
   ["/conges/cm9abc123", "/pointage/conges/cm9abc123"],
@@ -42,11 +45,11 @@ const erreursJs = [];
   await p.goto(`${B}/conges/a-decider`);
   await p.waitForURL((u) => u.pathname.startsWith("/login"));
   const retour = new URL(p.url()).searchParams.get("callbackUrl") ?? "";
-  verifier("ancien lien sans session : /login garde la nouvelle adresse comme retour", /\/pointage\/conges\/a-decider$/.test(retour), retour);
+  verifier("ancien lien sans session : /login garde la nouvelle adresse comme retour", /\/pointage\/a-decider$/.test(retour), retour);
   await p.fill('input[name="email"]', "rh@simassurances.test");
   await p.fill('input[name="password"]', "password123");
   await Promise.all([p.waitForURL((u) => !u.pathname.startsWith("/login")), p.click('button[type="submit"]')]);
-  verifier("après connexion : retour sur /pointage/conges/a-decider", new URL(p.url()).pathname === "/pointage/conges/a-decider", new URL(p.url()).pathname);
+  verifier("après connexion : retour sur /pointage/a-decider", new URL(p.url()).pathname === "/pointage/a-decider", new URL(p.url()).pathname);
 
   // 4) Connecté : l'ancienne adresse redirige vers l'écran, sans boucle, et l'export répond à sa nouvelle adresse.
   await p.goto(`${B}/conges/toutes?onglet=toutes`);

@@ -97,7 +97,7 @@ verifier("Route absences sans secret : 401", (await appel("/api/cron/absences", 
   await attendre(1500);
   const n = async (uid, lien) =>
     (await q(`SELECT count(*)::int n FROM "Notification" WHERE "userId" = $1 AND "createdAt" >= $2 AND lien LIKE $3`, [uid, depuis, lien]))[0].n;
-  verifier("Invariant : le responsable du service est alerté (1)", (await n(resp, "/pointage/justifications")) === 1);
+  verifier("Invariant : le responsable du service est alerté (1)", (await n(resp, "/pointage/a-decider")) === 1);
   verifier("Invariant : AUCUNE notification de retard pour rh@", (await n(rh, "/pointage/%")) === 0);
   verifier("Invariant : aucune notification pour le DG", (await n(dg, "/pointage/%")) === 0);
   verifier("Le collaborateur reçoit sa demande de justification", (await n(collab, "/pointage/justifier/%")) === 1);

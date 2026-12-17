@@ -70,7 +70,7 @@ const PAGES = {
     ["Solde d'ouverture / caisse", "/treso/finance/solde-ouverture"],
   ],
   "dg@simassurances.test": [["Étape DG", "/treso/dg"], ["Accueil Finance (DG)", "/treso/finance"]],
-  "responsable-commercial@simassurances.test": [["Mon service", "/treso/service"], ["Mon équipe", "/pointage/mon-equipe"], ["Justifications", "/pointage/justifications"]],
+  "responsable-commercial@simassurances.test": [["Mon service", "/treso/service"], ["Mon équipe", "/pointage/mon-equipe"], ["À décider", "/pointage/a-decider"]],
   "rh@simassurances.test": [["Présence du jour (RH)", "/pointage/rh/presence"], ["Reporting pointage (RH)", "/pointage/rh/reporting"], ["Absences (RH)", "/pointage/rh/absences"], ["Pointages (RH)", "/pointage/rh/pointages"], ["Corrections (RH)", "/pointage/rh/corrections"]],
   "admin@simassurances.test": [["Console admin", "/admin"], ["Utilisateurs", "/admin/users"], ["Journal technique", "/admin/journal-technique"]],
 };

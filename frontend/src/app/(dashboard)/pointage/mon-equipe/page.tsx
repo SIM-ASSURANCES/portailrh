@@ -1,4 +1,4 @@
-import { ROUTES_CONGES } from "backend/client";
+import { ROUTE_A_DECIDER, ROUTES_CONGES } from "backend/client";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { format } from "date-fns";
@@ -93,7 +93,7 @@ export default async function MonEquipePage({ searchParams }: { searchParams: Pr
           tone="info"
           label="Justifications à décider"
           value={aDecider ?? 0}
-          href="/pointage/justifications"
+          href={ROUTE_A_DECIDER}
         />
       </div>
 

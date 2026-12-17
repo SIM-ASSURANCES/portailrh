@@ -280,7 +280,7 @@ let demandeId2 = null;
     a.p
   );
 
-  await allerA(a.p, `${B}/pointage/conges/a-decider`);
+  await allerA(a.p, `${B}/pointage/a-decider`);
   const presentDansSaPropreFile = (await a.p.locator(`a[href="/pointage/conges/${demandeId2}"]`).count()) > 0;
   await verifier(
     "2.b",
@@ -292,7 +292,7 @@ let demandeId2 = null;
   await a.ctx.close();
 
   const b = await connecter("rh@simassurances.test");
-  await allerA(b.p, `${B}/pointage/conges/a-decider`);
+  await allerA(b.p, `${B}/pointage/a-decider`);
   const presentDansFileRH = (await b.p.locator(`a[href="/pointage/conges/${demandeId2}"]`).count()) > 0;
   await verifier(
     "2.c",
@@ -336,7 +336,7 @@ let demandeIdAttenteResp = null;
 
   // Vérifications par le DG
   const dg = await connecter("dg@simassurances.test");
-  await allerA(dg.p, `${B}/pointage/conges/a-decider`);
+  await allerA(dg.p, `${B}/pointage/a-decider`);
   const dgVoitDemandeRH = (await dg.p.locator(`a[href="/pointage/conges/${demandeId3}"]`).count()) > 0;
   await verifier(
     "3.a",
@@ -414,7 +414,7 @@ let demandeId4 = null;
   await m.ctx.close();
 
   const adm = await connecter("admin@simassurances.test");
-  await allerA(adm.p, `${B}/pointage/conges/a-decider`);
+  await allerA(adm.p, `${B}/pointage/a-decider`);
   const adminVoitDansFile = (await adm.p.locator(`a[href="/pointage/conges/${demandeId4}"]`).count()) > 0;
   await verifier(
     "4.a",
@@ -1183,7 +1183,7 @@ let demandeId14 = null;
 }
 
 // ── Scénario 15 ──────────────────────────────────────────────────────────────────────────────────────
-// Largeur 390 px : /pointage/conges, /pointage/conges/nouvelle, /pointage/conges/a-decider, /pointage/conges/toutes, /pointage/conges/<id>,
+// Largeur 390 px : /pointage/conges, /pointage/conges/nouvelle, /pointage/a-decider, /pointage/conges/toutes, /pointage/conges/<id>,
 // /pointage/conges/saisie-rh → aucune page ne défile horizontalement (document.documentElement.scrollWidth <= 390).
 {
   const col = await connecter("collaborateur@simassurances.test", { width: 390, height: 844 });
@@ -1192,7 +1192,7 @@ let demandeId14 = null;
   const pagesATester = [
     { p: col.p, url: `${B}/pointage/conges`, code: "15.a", nom: "/pointage/conges" },
     { p: col.p, url: `${B}/pointage/conges/nouvelle`, code: "15.b", nom: "/pointage/conges/nouvelle" },
-    { p: rh.p, url: `${B}/pointage/conges/a-decider`, code: "15.c", nom: "/pointage/conges/a-decider" },
+    { p: rh.p, url: `${B}/pointage/a-decider`, code: "15.c", nom: "/pointage/a-decider" },
     { p: rh.p, url: `${B}/pointage/conges/toutes`, code: "15.d", nom: "/pointage/conges/toutes" },
     { p: col.p, url: `${B}/pointage/conges/${demandeId1}`, code: "15.e", nom: `/pointage/conges/${demandeId1}` },
     { p: rh.p, url: `${B}/pointage/conges/saisie-rh`, code: "15.f", nom: "/pointage/conges/saisie-rh" },

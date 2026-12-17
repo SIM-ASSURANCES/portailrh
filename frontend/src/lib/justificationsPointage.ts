@@ -5,6 +5,7 @@
 // (quelques retards par jour) : la file d'un décideur est filtrée en code.
 
 import {
+  ROUTE_A_DECIDER,
   comptesActifsAvecPermission,
   destinatairesDecideur,
   prisma,
@@ -30,7 +31,7 @@ export async function notifierDecideurJustification(
   collaborateurId: string,
   m: Pick<MessageJustification, "titre" | "message">
 ) {
-  const commun = { titre: m.titre, message: m.message, lien: "/pointage/justifications", priority: "IMPORTANT" as const, category: "POINTAGE" as const };
+  const commun = { titre: m.titre, message: m.message, lien: ROUTE_A_DECIDER, priority: "IMPORTANT" as const, category: "POINTAGE" as const };
   const dest = destinatairesDecideur(decideur, collaborateurId);
   if (dest.type === "COMPTE") {
     await notify({ userId: dest.userId, ...commun });

@@ -1,4 +1,4 @@
-import { ROUTES_CONGES } from "backend/client";
+import { ROUTE_A_DECIDER, ROUTES_CONGES } from "backend/client";
 import type { IconName } from "@/components/icons";
 
 import { RUBRIQUES_COMPTA } from "./navCompta";
@@ -272,6 +272,11 @@ export function getNavBranches({
   canVoirMonEquipe = false,
   congesNav = null,
 }: NavFlags): NavBranch[] {
+  // File « À décider » unifiée : visible si l'une des deux files (justifications, congés) l'était, compteur = somme des deux.
+  const aDeciderTotal =
+    justificationsADecider === null && (congesNav?.aDecider ?? null) === null
+      ? null
+      : (justificationsADecider ?? 0) + (congesNav?.aDecider ?? 0);
   const branches: NavBranch[] = [
     {
       key: "achat",
@@ -428,19 +433,22 @@ export function getNavBranches({
           items: [
             ...(canPointer ? [{ label: "Pointer", href: "/pointage/pointer", icon: "qr-code" } satisfies NavItem] : []),
             ...(canConsulterHistorique ? [{ label: "Mon historique", href: "/pointage/historique", icon: "book-text" } satisfies NavItem] : []),
-            ...(justificationsADecider !== null
+            // Congés (fusion, lot 5) : chaque entrée garde SA condition d'affichage d'avant.
+            ...(congesNav?.soumettre
               ? [
-                  {
-                    label: "Justifications",
-                    href: "/pointage/justifications",
-                    icon: "check-circle",
-                    compteur: justificationsADecider,
-                  } satisfies NavItem,
+                  { label: "Mes congés", href: ROUTES_CONGES.mesConges, icon: "calendar", exact: true } satisfies NavItem,
+                  { label: "Nouvelle demande de congé", href: ROUTES_CONGES.nouvelle, icon: "plus-circle" } satisfies NavItem,
                 ]
+              : []),
+            // UNE seule entrée « À décider » : la file unifiée (justifications + congés). Visible dès que l'une des deux l'était ; compteur = somme.
+            ...(aDeciderTotal !== null
+              ? [{ label: "À décider", href: ROUTE_A_DECIDER, icon: "check-circle", compteur: aDeciderTotal } satisfies NavItem]
               : []),
             ...(canVoirMonEquipe
               ? [{ label: "Mon équipe", href: "/pointage/mon-equipe", icon: "users" } satisfies NavItem]
               : []),
+            ...(congesNav?.toutes ? [{ label: "Toutes les demandes de congé", href: ROUTES_CONGES.toutes, icon: "file-text" } satisfies NavItem] : []),
+            ...(congesNav?.saisieRH ? [{ label: "Saisir un congé", href: ROUTES_CONGES.saisieRH, icon: "plus-circle" } satisfies NavItem] : []),
           ],
         },
         ...(canAccessPointageRH
@@ -456,33 +464,6 @@ export function getNavBranches({
               } satisfies NavGroup,
             ]
           : []),
-      ],
-    },
-    // Congés : branche masquée sans accès (mêmes conditions que le layout du module).
-    {
-      key: "conges",
-      label: "Congés",
-      icon: "calendar",
-      groups: [
-        {
-          items: congesNav
-            ? [
-                ...(congesNav.soumettre
-                  ? [
-                      { label: "Mes congés", href: ROUTES_CONGES.mesConges, icon: "calendar", exact: true } satisfies NavItem,
-                      { label: "Nouvelle demande", href: ROUTES_CONGES.nouvelle, icon: "plus-circle" } satisfies NavItem,
-                    ]
-                  : []),
-                ...(congesNav.aDecider !== null
-                  ? [{ label: "À décider", href: ROUTES_CONGES.aDecider, icon: "check-circle", compteur: congesNav.aDecider } satisfies NavItem]
-                  : []),
-                ...(congesNav.toutes ? [{ label: "Toutes les demandes", href: ROUTES_CONGES.toutes, icon: "file-text" } satisfies NavItem] : []),
-                ...(congesNav.saisieRH
-                  ? [{ label: "Saisir un congé", href: ROUTES_CONGES.saisieRH, icon: "plus-circle" } satisfies NavItem]
-                  : []),
-              ]
-            : [],
-        },
       ],
     },
     {
@@ -544,8 +525,9 @@ export function getNavBranches({
     },
   ];
 
-  // Un responsable de service sans permission `pointage.*` garde la branche pour ses justifications à traiter.
-  if (!hasPointageAccess && justificationsADecider === null) {
+  // Un responsable de service sans permission `pointage.*` garde la branche pour ses justifications et ses congés à décider ; un compte qui n'a que
+  // des droits de congés (demander, décider, consulter) aussi : il n'y a plus qu'UNE branche, « Pointage de Présence ».
+  if (!hasPointageAccess && justificationsADecider === null && congesNav === null) {
     branches.splice(
       branches.findIndex((b) => b.key === "pointage"),
       1

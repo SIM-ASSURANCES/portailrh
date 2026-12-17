@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error — module JavaScript sans déclaration, lu par next.config.ts
 import { REDIRECTIONS_POINTAGE } from "../../frontend/redirections-pointage.mjs";
-import { ROUTE_CONGES, ROUTES_CONGES, routeConge, routeCongeModifier, routeCongesToutes, routeExportConges } from "./pointageRoutes";
+import { ROUTE_A_DECIDER, ROUTE_CONGES, ROUTES_CONGES, routeConge, routeCongeModifier, routeCongesToutes, routeExportConges } from "./pointageRoutes";
 
 // Fusion Pointage/Congés, lot 4 : toutes les adresses du module sont centralisées, les anciennes adresses redirigent.
 
@@ -26,9 +26,12 @@ function rediriger(adresse: string): string | null {
 }
 
 describe("adresses du module Pointage (congés compris)", () => {
-  it("tous les écrans de congés sont sous /pointage/conges, l'export sous /api/pointage/conges", () => {
+  it("les écrans de congés sont sous /pointage/conges, l'export sous /api/pointage/conges, la file de décision est la file unifiée", () => {
     expect(ROUTE_CONGES).toBe("/pointage/conges");
+    expect(ROUTE_A_DECIDER).toBe("/pointage/a-decider");
+    expect(ROUTES_CONGES.aDecider).toBe(ROUTE_A_DECIDER);
     for (const [nom, adresse] of Object.entries(ROUTES_CONGES)) {
+      if (nom === "aDecider") continue;
       expect(adresse.startsWith(nom === "export" ? "/api/pointage/conges/" : "/pointage/conges"), nom).toBe(true);
     }
     expect(routeConge("abc")).toBe("/pointage/conges/abc");
@@ -49,7 +52,9 @@ describe("redirections des anciennes adresses (une par une)", () => {
   it.each([
     ["/conges", ROUTES_CONGES.mesConges],
     ["/conges/nouvelle", ROUTES_CONGES.nouvelle],
-    ["/conges/a-decider", ROUTES_CONGES.aDecider],
+    ["/conges/a-decider", ROUTE_A_DECIDER],
+    ["/pointage/conges/a-decider", ROUTE_A_DECIDER],
+    ["/pointage/justifications", ROUTE_A_DECIDER],
     ["/conges/toutes", ROUTES_CONGES.toutes],
     ["/conges/saisie-rh", ROUTES_CONGES.saisieRH],
     ["/conges/cm9abc123", routeConge("cm9abc123")],
@@ -60,14 +65,14 @@ describe("redirections des anciennes adresses (une par une)", () => {
   });
 
   it("les adresses du Pointage d'origine ne sont jamais redirigées (le QR code imprimé reste valable)", () => {
-    for (const a of ["/pointage", "/pointage/pointer", "/pointage/qr", "/pointage/historique", "/pointage/justifications", "/pointage/mon-equipe", "/pointage/rh/presence", "/pointage/justifier/abc", "/api/pointage/stream", "/api/pointage/rh/reporting/export"]) {
+    for (const a of ["/pointage", "/pointage/pointer", "/pointage/qr", "/pointage/historique", ROUTE_A_DECIDER, "/pointage/mon-equipe", "/pointage/rh/presence", "/pointage/justifier/abc", "/api/pointage/stream", "/api/pointage/rh/reporting/export"]) {
       expect(rediriger(a), a).toBeNull();
     }
   });
 
   it("un préfixe voisin n'est pas redirigé ; aucune boucle (la destination n'est jamais elle-même redirigée)", () => {
     expect(rediriger("/congesx")).toBeNull();
-    for (const a of ["/conges", "/conges/a-decider", "/conges/x/modifier", "/api/conges/export"]) {
+    for (const a of ["/conges", "/conges/a-decider", "/conges/x/modifier", "/api/conges/export", "/pointage/conges/a-decider", "/pointage/justifications"]) {
       expect(rediriger(rediriger(a)!), a).toBeNull();
     }
   });
