@@ -28,7 +28,7 @@ export function rolesDestinatairesFeedback(): string[] {
 const GROUPES_POINTAGE: ThemeModule["groupes"] = [
   { titre: "Mon pointage", cles: ["pointage.pointer", "pointage.consulter_historique"] },
   { titre: "Suivi des équipes", cles: ["pointage.consulter_tous", "pointage.voir_dashboard_rh", "pointage.voir_reporting"] },
-  { titre: "Corrections et paramétrage", cles: ["pointage.pointage_exceptionnel", "pointage.corriger_pointage", "pointage.gerer_horaires"] },
+  { titre: "Corrections et paramétrage", cles: ["pointage.pointage_exceptionnel", "pointage.corriger_pointage", "pointage.gerer_horaires", "pointage.gerer_jours_feries"] },
   { titre: "Congés — demande", cles: ["pointage.demander_conge"] },
   { titre: "Congés — décision RH", cles: ["pointage.valider_conge", "pointage.annuler_conge"] },
   { titre: "Congés — consultation", cles: ["pointage.consulter_conges"] },

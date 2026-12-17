@@ -16,7 +16,7 @@ type JourFerieDb = {
   libelle: string;
 };
 
-export function CalendrierClient({ initialJoursFeries }: { initialJoursFeries: JourFerieDb[] }) {
+export function CalendrierClient({ initialJoursFeries, peutGerer }: { initialJoursFeries: JourFerieDb[]; peutGerer: boolean }) {
   const [jours, setJours] = useState<JourFerieDb[]>(initialJoursFeries);
   const [loading, setLoading] = useState(false);
 
@@ -128,7 +128,7 @@ export function CalendrierClient({ initialJoursFeries }: { initialJoursFeries: J
           </div>
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || !peutGerer}
             className="inline-flex h-[38px] items-center justify-center rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 disabled:opacity-50"
           >
             <Plus className="h-4 w-4 sm:mr-2" />
@@ -138,7 +138,7 @@ export function CalendrierClient({ initialJoursFeries }: { initialJoursFeries: J
 
         <button
           onClick={handleGenerate}
-          disabled={loading}
+          disabled={loading || !peutGerer}
           className="inline-flex h-[38px] items-center justify-center rounded-md bg-white px-4 py-2 text-sm font-semibold text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 disabled:opacity-50"
         >
           <Wand2 className="h-4 w-4 mr-2 text-indigo-500" />
@@ -168,7 +168,8 @@ export function CalendrierClient({ initialJoursFeries }: { initialJoursFeries: J
                 </div>
                 <button
                   onClick={(e) => handleDelete(jour.id, e)}
-                  className="p-2 text-rose-500 hover:bg-rose-50 rounded-md transition-colors"
+                  disabled={!peutGerer}
+                  className="p-2 text-rose-500 hover:bg-rose-50 rounded-md transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                   title="Supprimer ce jour férié"
                 >
                   <Trash2 className="h-5 w-5" />

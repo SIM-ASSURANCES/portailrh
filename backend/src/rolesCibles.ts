@@ -9,7 +9,7 @@
  *
  * Aucune règle métier ici : ces listes sont celles du seed, déplacées telles quelles (même ordre, mêmes clés).
  */
-import { MODULE_POINTAGE_KEY, MODULE_POINTAGE_LABEL, PERMISSIONS_CONGES, permissionsCongePourCles } from "./pointagePermissions";
+import { MODULE_POINTAGE_KEY, MODULE_POINTAGE_LABEL, PERMISSIONS_CONGES, PERMISSION_JOURS_FERIES, permissionsCongePourCles, permissionsJoursFeriesPourCles } from "./pointagePermissions";
 import {
   CPT_MODULE_KEY,
   CPT_MODULE_LABEL,
@@ -102,6 +102,7 @@ export const PERMISSIONS_CATALOGUE: readonly PermissionCatalogue[] = [
   },
   // Congés (source unique : pointagePermissions.ts), rangés sous le module « pointage ».
   ...PERMISSIONS_CONGES.map((c): PermissionCatalogue => ({ key: c.key, label: c.label, moduleKey: MODULE_POINTAGE_KEY })),
+  { key: PERMISSION_JOURS_FERIES.key, label: PERMISSION_JOURS_FERIES.label, moduleKey: MODULE_POINTAGE_KEY },
   // Gestion Compta (source unique : cptPermissions.ts). La mise en service va au module technique « systeme ».
   ...CPT_PERMISSIONS.map((c): PermissionCatalogue => ({ key: c.key, label: c.label, moduleKey: CPT_MODULE_KEY })),
   { ...CPT_PERMISSION_MISE_EN_SERVICE, moduleKey: "systeme" },
@@ -255,7 +256,11 @@ const ROLES_BASE: RoleBase[] = [
 export const ROLES_CIBLES: readonly RoleCible[] = ROLES_BASE.map(({ permissionsBase, ...role }) => ({
   ...role,
   // Congés : même règle que la migration (permission sœur), jamais un nom de rôle ; un rôle estAdmin ne reçoit que le droit de demande.
-  permissions: [...permissionsBase, ...permissionsCongePourCles(permissionsBase, role.estAdmin)],
+  permissions: [
+    ...permissionsBase,
+    ...permissionsCongePourCles(permissionsBase, role.estAdmin),
+    ...permissionsJoursFeriesPourCles(permissionsBase, role.estAdmin),
+  ],
 }));
 
 export const NOMS_ROLES_PORTAIL = ["Admin", "DG", "Finance", "Assistant Finance", "RH", "Collaborateur"] as const;

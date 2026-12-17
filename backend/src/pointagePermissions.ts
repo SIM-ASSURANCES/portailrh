@@ -15,7 +15,7 @@
 export const MODULE_POINTAGE_KEY = "pointage";
 export const MODULE_POINTAGE_LABEL = "Pointage RH";
 
-/** Les 13 permissions du module. Aucune clé littérale `"pointage.xxx"` ni `"conges.xxx"` n'est à écrire ailleurs pour les 4 de congés. */
+/** Les 14 permissions du module. Aucune clé littérale `"pointage.xxx"` ni `"conges.xxx"` n'est à écrire ailleurs pour les 4 de congés. */
 export const POINTAGE_PERM = {
   // Pointage (clés d'origine, inchangées)
   pointer: "pointage.pointer",
@@ -27,6 +27,8 @@ export const POINTAGE_PERM = {
   voirDashboardRh: "pointage.voir_dashboard_rh",
   voirReporting: "pointage.voir_reporting",
   reinitialiser: "pointage.reinitialiser",
+  // Calendrier des jours fériés (créée au lot 2 de la fusion : le code la citait sans qu'elle existe nulle part)
+  gererJoursFeries: "pointage.gerer_jours_feries",
   // Congés (anciennement `conges.soumettre`, `conges.valider_rh`, `conges.annuler`, `conges.consulter_tous`)
   demanderConge: "pointage.demander_conge",
   validerConge: "pointage.valider_conge",
@@ -83,6 +85,18 @@ export const PERMISSIONS_CONGES: readonly PermissionConge[] = [
   },
 ];
 
+/**
+ * Gérer le calendrier des jours fériés (ajouter, supprimer). Avant la fusion, l'écran vérifiait `pointage.voir_dashboard_rh` : la
+ * migration 20261217100000 donne la nouvelle permission aux rôles qui portent cette permission sœur, donc personne ne perd ce droit.
+ * Un rôle `estAdmin` ne la reçoit pas automatiquement (à cocher à la main), comme les droits de décision des congés.
+ */
+export const PERMISSION_JOURS_FERIES = {
+  key: POINTAGE_PERM.gererJoursFeries,
+  label: "Gérer le calendrier des jours fériés",
+  module: MODULE_POINTAGE_KEY,
+  soeurs: [POINTAGE_PERM.voirDashboardRh],
+} as const;
+
 /** Droits de DEMANDE : les seuls qu'un rôle `estAdmin` reçoit (décider et consulter tout lui restent à cocher à la main). */
 export const PERMISSIONS_CONGES_DEMANDE: readonly string[] = [POINTAGE_PERM.demanderConge];
 
@@ -110,4 +124,11 @@ export function permissionsCongePourCles(clesDuRole: Iterable<string>, estAdmin 
   return PERMISSIONS_CONGES.filter((p) => p.soeurs.some((s) => portees.has(s)))
     .map((p) => p.key)
     .filter((k) => !estAdmin || PERMISSIONS_CONGES_DEMANDE.includes(k));
+}
+
+/** `pointage.gerer_jours_feries` si le rôle porte une permission sœur (même règle que la migration) ; jamais pour un rôle `estAdmin`. */
+export function permissionsJoursFeriesPourCles(clesDuRole: Iterable<string>, estAdmin = false): string[] {
+  if (estAdmin) return [];
+  const portees = new Set(clesDuRole);
+  return PERMISSION_JOURS_FERIES.soeurs.some((s) => portees.has(s)) ? [PERMISSION_JOURS_FERIES.key] : [];
 }

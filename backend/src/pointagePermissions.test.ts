@@ -57,11 +57,11 @@ describe("Pointage (Congés compris) — source unique et migrations synchronis�
     expect([...tablesTouchees].sort()).toEqual(["Module", "Permission"]);
   });
 
-  it("les 13 permissions sont toutes sous le module `pointage` ; plus aucun module `conges`", () => {
+  it("les 14 permissions sont toutes sous le module `pointage` ; plus aucun module `conges`", () => {
     expect(MODULES_CATALOGUE.map((m) => m.key)).not.toContain("conges");
     const duModule = PERMISSIONS_CATALOGUE.filter((p) => p.moduleKey === MODULE_POINTAGE_KEY).map((p) => p.key);
     expect(new Set(duModule)).toEqual(new Set(Object.values(POINTAGE_PERM)));
-    expect(duModule).toHaveLength(13);
+    expect(duModule).toHaveLength(14);
     expect(PERMISSIONS_CATALOGUE.filter((p) => p.key.startsWith("conges."))).toEqual([]);
   });
 
@@ -72,7 +72,7 @@ describe("Pointage (Congés compris) — source unique et migrations synchronis�
       "pointage.annuler_conge",
       "pointage.consulter_conges",
     ]);
-    expect(new Set(Object.values(POINTAGE_PERM)).size).toBe(13);
+    expect(new Set(Object.values(POINTAGE_PERM)).size).toBe(14);
   });
 
   it("aucune permission de congé n'est délégable (décision D5), ni la purge du Pointage", () => {
@@ -127,8 +127,6 @@ const CITENT_LES_ANCIENNES_CLES = new Set(["pointagePermissions.ts", "pointagePe
 
 /** Clés `pointage.*` entre guillemets qui ne sont pas des permissions (clé d'un marqueur unique, `clotureInitiale.ts`). */
 const NON_PERMISSIONS = new Set(["pointage.cloture_initiale"]);
-/** Permissions citées par le code mais inexistantes : voir le test « DETTE CONNUE ». */
-const DETTE_CONNUE = new Set(["pointage.gerer_jours_feries"]);
 
 describe("Pointage (Congés compris) — clés de permission dans le code", () => {
   const racine = path.resolve(__dirname, "../..");
@@ -155,19 +153,15 @@ describe("Pointage (Congés compris) — clés de permission dans le code", () =
     for (const f of sources) {
       const texte = readFileSync(f, "utf8");
       for (const m of texte.matchAll(/["'`](pointage\.[a-z_]+)["'`]/g)) {
-        if (!clesValides.has(m[1]) && !NON_PERMISSIONS.has(m[1]) && !DETTE_CONNUE.has(m[1])) fautes.push(`${path.relative(racine, f)} : ${m[1]}`);
+        if (!clesValides.has(m[1]) && !NON_PERMISSIONS.has(m[1])) fautes.push(`${path.relative(racine, f)} : ${m[1]}`);
       }
     }
     expect(fautes).toEqual([]);
   });
 
-  it("DETTE CONNUE (antérieure à la fusion) : une permission citée par le code n'existe nulle part", () => {
-    // `pointage.gerer_jours_feries` est contrôlée par ajouterJoursFeriesBatch et supprimerJourFerie (pointage/rh/jours-feries/actions.ts) et
-    // décrite dans docs/POINTAGE_ARCHITECTURE.md, mais ni le seed ni aucune migration ne la crée : personne ne peut ajouter ni supprimer
-    // un jour férié depuis l'écran. Non corrigée par la fusion (aucun comportement modifié). Quand elle le sera (création de la permission
-    // ou autre garde), CE TEST échouera : retirer alors la clé de DETTE_CONNUE.
-    expect(clesValides.has("pointage.gerer_jours_feries")).toBe(false);
-    const citee = sources.some((f) => readFileSync(f, "utf8").includes('"pointage.gerer_jours_feries"'));
-    expect(citee).toBe(true);
+  it("la permission des jours fériés existe et c'est elle que vérifie l'écran du calendrier (ancienne dette soldée)", () => {
+    expect(clesValides.has("pointage.gerer_jours_feries")).toBe(true);
+    const actions = readFileSync(path.join(racine, "frontend/src/app/(dashboard)/pointage/rh/calendrier/actions.ts"), "utf8");
+    expect(actions).toContain("POINTAGE_PERM.gererJoursFeries");
   });
 });

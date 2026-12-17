@@ -26,10 +26,10 @@ describe("rolesCibles : cohérence", () => {
     }
   });
 
-  it("le catalogue compte 65 permissions et 11 rôles", () => {
-    expect(PERMISSIONS_CATALOGUE).toHaveLength(65);
+  it("le catalogue compte 66 permissions et 11 rôles", () => {
+    expect(PERMISSIONS_CATALOGUE).toHaveLength(66);
     expect(ROLES_CIBLES).toHaveLength(11);
-    expect(ROLES_CIBLES.reduce((n, r) => n + r.permissions.length, 0)).toBe(101);
+    expect(ROLES_CIBLES.reduce((n, r) => n + r.permissions.length, 0)).toBe(103);
   });
 
   it("aucun couple interdit n'est porté", () => {
@@ -83,7 +83,7 @@ describe("docs/roles-et-permissions.md", () => {
 
   it("le décompte par module est cohérent", () => {
     const total = Object.values(decompteCatalogueParModule()).reduce((a, b) => a + b, 0);
-    expect(total).toBe(65);
+    expect(total).toBe(66);
     const dg = ROLES_CIBLES.find((r) => r.name === "DG")!;
     expect(Object.values(decompteParModule(dg)).reduce((a, b) => a + b, 0)).toBe(dg.permissions.length);
   });

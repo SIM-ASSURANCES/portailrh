@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import { getJoursFeries } from "./actions";
 import { CalendrierClient } from "./CalendrierClient"; // Force TS refresh
 import { PageHeader } from "@/components/ui";
+import { getSession, hasPermission } from "@/lib/auth";
+import { POINTAGE_PERM } from "backend/client";
 
 export const metadata = {
   title: "Jours Fériés | SIM-Portail",
@@ -9,6 +11,8 @@ export const metadata = {
 
 export default async function CalendrierPage() {
   const joursFeries = await getJoursFeries();
+  const session = await getSession();
+  const peutGerer = !!session && hasPermission(session, POINTAGE_PERM.gererJoursFeries);
 
   return (
     <div className="mx-auto max-w-6xl space-y-8 px-4 py-6 sm:px-6 sm:py-8 font-sans">
@@ -19,8 +23,14 @@ export default async function CalendrierPage() {
         backLabel="Retour à la Boîte à Outils"
       />
 
+      {!peutGerer && (
+        <p className="rounded-md border border-border bg-muted px-4 py-3 text-sm text-foreground" data-jours-feries-lecture-seule>
+          Consultation en lecture seule : votre rôle ne permet pas de modifier le calendrier des jours fériés.
+        </p>
+      )}
+
       <Suspense fallback={<div className="h-64 bg-slate-50 rounded-lg animate-pulse" />}>
-        <CalendrierClient initialJoursFeries={joursFeries} />
+        <CalendrierClient initialJoursFeries={joursFeries} peutGerer={peutGerer} />
       </Suspense>
     </div>
   );

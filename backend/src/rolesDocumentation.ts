@@ -63,6 +63,7 @@ export const DESCRIPTIONS: Readonly<Record<string, string>> = {
   "pointage.gerer_horaires": "Régler les horaires de référence, la tolérance et la géolocalisation du bureau.",
   "pointage.voir_dashboard_rh": "Voir le tableau de bord RH (présences, retards, absences).",
   "pointage.voir_reporting": "Voir et exporter le reporting RH du pointage.",
+  "pointage.gerer_jours_feries": "Ajouter ou supprimer des jours fériés (ils ne comptent ni comme absences ni comme retards).",
   "pointage.reinitialiser": "Purger les données du Pointage avant sa mise en service, puis le mettre en service. Jamais délégable.",
   // Congés
   "pointage.demander_conge": "Demander un congé et consulter les siens.",
@@ -152,6 +153,11 @@ export const PERMISSIONS_RECENTES: readonly { lot: string; migration: string; cl
   { lot: "Lot J — budgets", migration: "20261023090000_budgets_parametrage", cles: ["treso.valider_budget"] },
   { lot: "Lot K — réorientation et reprise", migration: "20261026090000_circuit_reorientation_reprise", cles: ["treso.reorienter_demande"] },
   { lot: "Pointage — purge du Pointage seul", migration: "20261014120000_pointage_reinitialisation", cles: ["pointage.reinitialiser"] },
+  {
+    lot: "Pointage — calendrier des jours fériés",
+    migration: "20261217100000_pointage_gerer_jours_feries",
+    cles: ["pointage.gerer_jours_feries"],
+  },
   {
     lot: "Module Congés (fusionné dans Pointage)",
     migration: "20261217090000_fusion_conges_dans_pointage",

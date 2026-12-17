@@ -12,7 +12,7 @@
 
 Les permissions du module « Système » (`systeme.reinitialiser`, `cpt.mettre_en_service`) n'apparaissent **pas** dans `/admin/roles` : elles sont posées par le seed ou la migration et ne se cochent pas à la main.
 
-Total : **65 permissions** réparties ainsi : Trésorerie 27, Pointage (congés compris) 13, Gestion Compta 21, Feedback 2, Système 2.
+Total : **66 permissions** réparties ainsi : Trésorerie 27, Pointage (congés compris) 14, Gestion Compta 21, Feedback 2, Système 2.
 
 ## Permissions réservées
 
@@ -49,6 +49,7 @@ Ne sont **jamais délégables** (même cochées, l'octroi est impossible) : `tre
 > - **Lot J — budgets** — migration `20261023090000_budgets_parametrage` : `treso.valider_budget`.
 > - **Lot K — réorientation et reprise** — migration `20261026090000_circuit_reorientation_reprise` : `treso.reorienter_demande`.
 > - **Pointage — purge du Pointage seul** — migration `20261014120000_pointage_reinitialisation` : `pointage.reinitialiser`.
+> - **Pointage — calendrier des jours fériés** — migration `20261217100000_pointage_gerer_jours_feries` : `pointage.gerer_jours_feries`.
 > - **Module Congés (fusionné dans Pointage)** — migration `20261217090000_fusion_conges_dans_pointage` : `pointage.demander_conge`, `pointage.valider_conge`, `pointage.annuler_conge`, `pointage.consulter_conges`.
 > - **Module Gestion Compta** — migration `20261101110000_compta_permissions_roles` : `cpt.consulter`, `cpt.importer_production`, `cpt.saisir_contrat`, `cpt.importer_releves`, `cpt.identifier_encaissement`, `cpt.confirmer_rattachement`, `cpt.valider_rattachement`, `cpt.classer_pas_une_prime`, `cpt.declarer_tca`, `cpt.payer_tca`, `cpt.regler_partenaire`, `cpt.compenser`, `cpt.gerer_conventions`, `cpt.parametrer`, `cpt.preparer_ecritures`, `cpt.relancer`, `cpt.cloturer_periode`, `cpt.trancher_litige`, `cpt.mettre_en_service`.
 > - **Gestion Compta : lecture de la rémunération (Q10)** — migration `20261129090000_compta_consulter_remuneration` : `cpt.consulter_remuneration`.
@@ -126,7 +127,7 @@ Direction générale.
 - Accès à la console d'administration (« Administrateur », fixé à la création) : **non**
 - Peut être bénéficiaire d'une délégation : **non**
 - Peut recevoir un feedback (FeedbackApp) : **oui**
-- Nombre de permissions à cocher : **19**
+- Nombre de permissions à cocher : **20**
 
 **Trésorerie** (7)
 
@@ -138,13 +139,14 @@ Direction générale.
 - [ ] `treso.creer_demande` — Créer une demande d'achat (« Nouvelle demande ») et voir ses propres demandes.
 - [ ] `treso.declarer_retour` — Déclarer un retour de caisse sur ses propres demandes réglées (date et montant).
 
-**Pointage (congés compris)** (5)
+**Pointage (congés compris)** (6)
 
 - [ ] `pointage.consulter_tous` — Consulter les pointages de tous les employés (présence du jour).
 - [ ] `pointage.voir_dashboard_rh` — Voir le tableau de bord RH (présences, retards, absences).
 - [ ] `pointage.voir_reporting` — Voir et exporter le reporting RH du pointage.
 - [ ] `pointage.demander_conge` — Demander un congé et consulter les siens.
 - [ ] `pointage.consulter_conges` — Consulter les congés de tous les employés et les exporter.
+- [ ] `pointage.gerer_jours_feries` — Ajouter ou supprimer des jours fériés (ils ne comptent ni comme absences ni comme retards).
 
 **Gestion Compta** (3)
 
@@ -188,9 +190,9 @@ Gère le pointage, les retards, absences et reportings RH.
 - Accès à la console d'administration (« Administrateur », fixé à la création) : **non**
 - Peut être bénéficiaire d'une délégation : **non**
 - Peut recevoir un feedback (FeedbackApp) : **oui**
-- Nombre de permissions à cocher : **14**
+- Nombre de permissions à cocher : **15**
 
-**Pointage (congés compris)** (12)
+**Pointage (congés compris)** (13)
 
 - [ ] `pointage.pointer` — Pointer son arrivée et son départ (QR code, ordinateur, géolocalisation).
 - [ ] `pointage.consulter_historique` — Consulter son propre historique de pointage.
@@ -204,6 +206,7 @@ Gère le pointage, les retards, absences et reportings RH.
 - [ ] `pointage.valider_conge` — Valider un congé à l'étape RH et enregistrer un congé pour un salarié. Non délégable, lue sur le rôle.
 - [ ] `pointage.annuler_conge` — Annuler un congé, même déjà commencé (demandeur : seulement avant le début, sans cette permission).
 - [ ] `pointage.consulter_conges` — Consulter les congés de tous les employés et les exporter.
+- [ ] `pointage.gerer_jours_feries` — Ajouter ou supprimer des jours fériés (ils ne comptent ni comme absences ni comme retards).
 
 **Feedback** (2)
 
@@ -333,16 +336,16 @@ Un responsable de service est désigné dans **Admin > Services** (champ respons
 |---|---:|---:|---:|---:|---:|---:|
 | Collaborateur | 2 | 3 | 0 | 0 | 0 | 5 |
 | Finance | 22 | 1 | 0 | 0 | 0 | 23 |
-| DG | 7 | 5 | 3 | 2 | 2 | 19 |
+| DG | 7 | 6 | 3 | 2 | 2 | 20 |
 | Admin | 0 | 1 | 0 | 1 | 0 | 2 |
-| RH | 0 | 12 | 0 | 2 | 0 | 14 |
+| RH | 0 | 13 | 0 | 2 | 0 | 15 |
 | Assistant Finance | 5 | 1 | 0 | 0 | 0 | 6 |
 | Compta – Production | 0 | 0 | 5 | 0 | 0 | 5 |
 | Compta – Commercial | 0 | 0 | 4 | 0 | 0 | 4 |
 | Compta – RFCRH | 0 | 0 | 15 | 0 | 0 | 15 |
 | Compta – Comptable | 0 | 0 | 4 | 0 | 0 | 4 |
 | Compta – Direction | 0 | 0 | 4 | 0 | 0 | 4 |
-| **Catalogue** | 27 | 13 | 21 | 2 | 2 | 65 |
+| **Catalogue** | 27 | 14 | 21 | 2 | 2 | 66 |
 
 ## À VALIDER PAR LE DG
 
@@ -412,6 +415,7 @@ Vérifié le 2026-10-22 sur deux bases jetables : (1) toutes les migrations seul
 | `pointage.valider_conge` | Pointage RH | Valider un congé (étape RH), enregistrer un congé pour un salarié | Valider un congé à l'étape RH et enregistrer un congé pour un salarié. Non délégable, lue sur le rôle. | RH |
 | `pointage.annuler_conge` | Pointage RH | Annuler un congé, même commencé | Annuler un congé, même déjà commencé (demandeur : seulement avant le début, sans cette permission). | RH |
 | `pointage.consulter_conges` | Pointage RH | Consulter les congés de tous les employés et les exporter | Consulter les congés de tous les employés et les exporter. | DG, RH |
+| `pointage.gerer_jours_feries` | Pointage RH | Gérer le calendrier des jours fériés | Ajouter ou supprimer des jours fériés (ils ne comptent ni comme absences ni comme retards). | DG, RH |
 | `cpt.consulter` | Gestion Compta | Gestion Compta : consulter et exporter | Gestion Compta : consulter les référentiels (sauf les conventions), contrats, encaissements et rattachements, et exporter. | DG, Compta – Production, Compta – Commercial, Compta – RFCRH, Compta – Comptable, Compta – Direction |
 | `cpt.consulter_remuneration` | Gestion Compta | Gestion Compta : voir la rémunération des partenaires | Gestion Compta : voir la rémunération des partenaires (rubrique « Partenaires », relevés et leurs exports, onglet Conventions). Aucune permission d'écriture ne l'implique. | DG, Compta – RFCRH, Compta – Direction |
 | `cpt.importer_production` | Gestion Compta | Gestion Compta : importer le bordereau de production | Gestion Compta : déposer le bordereau de production et traiter ses anomalies. | Compta – Production, Compta – Comptable |
