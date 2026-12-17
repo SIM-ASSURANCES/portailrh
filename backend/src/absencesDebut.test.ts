@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dateDebutAbsences } from "./absencesDebut";
+import { dateDebutAbsences } from "./pointageAbsence";
 
 // Dates locales : aucune dépendance au fuseau de la machine de test.
 const d = (jour: number, h = 0, m = 0, mois = 9) => new Date(2026, mois, jour, h, m, 0);

@@ -3,15 +3,12 @@ import {
   messageAlerteDecideurJustification,
   messageClotureJustification,
   messageDemandeJustification,
-  destinatairesDecideur,
   prisma,
   prochaineActionJustification,
-  type DecideurJustification,
-  type MessageJustification,
   type ParametresRelanceJustification,
 } from "backend";
-import { chargerComptesRH, decideurDuCollaborateur, SELECT_COLLABORATEUR_JUSTIFICATION } from "@/lib/justificationsPointage";
-import { notify, notifyByPermission } from "@/lib/notifications";
+import { chargerComptesRH, decideurDuCollaborateur, notifierDecideurJustification, SELECT_COLLABORATEUR_JUSTIFICATION } from "@/lib/justificationsPointage";
+import { notify } from "@/lib/notifications";
 
 export interface BilanRelances {
   examinees: number;
@@ -99,7 +96,7 @@ export async function executerRelancesJustification(): Promise<BilanRelances> {
             priority: action.numero === 1 ? "CRITIQUE" : "IMPORTANT",
             category: "POINTAGE",
           });
-          if (action.numero === 1) await notifierDecideur(decideur, collaborateur.id, messageAlerteDecideurJustification(contexte));
+          if (action.numero === 1) await notifierDecideurJustification(decideur, collaborateur.id, messageAlerteDecideurJustification(contexte));
           bilan.envois++;
         } else {
           const { count } = await prisma.justificationPointage.updateMany({
@@ -110,7 +107,7 @@ export async function executerRelancesJustification(): Promise<BilanRelances> {
             bilan.dejaTraitees++;
             continue;
           }
-          await notifierDecideur(decideur, collaborateur.id, messageClotureJustification(contexte));
+          await notifierDecideurJustification(decideur, collaborateur.id, messageClotureJustification(contexte));
           bilan.clotures++;
         }
       } catch (e) {
@@ -121,15 +118,4 @@ export async function executerRelancesJustification(): Promise<BilanRelances> {
 
     console.info(`[Cron relances-justification] ${now.toISOString()} ${JSON.stringify(bilan)}`);
     return bilan;
-}
-
-/** Décideur : le responsable actuel du service, sinon la RH, sinon le DG ; jamais le collaborateur (`destinatairesDecideur`). */
-async function notifierDecideur(decideur: DecideurJustification, collaborateurId: string, m: MessageJustification) {
-  const commun = { titre: m.titre, message: m.message, lien: "/pointage/justifications", priority: "IMPORTANT" as const, category: "POINTAGE" as const };
-  const dest = destinatairesDecideur(decideur, collaborateurId);
-  if (dest.type === "COMPTE") {
-    await notify({ userId: dest.userId, ...commun });
-  } else {
-    await notifyByPermission(dest.permission, { ...commun, excludeUserId: dest.exclureUserId, inclureDelegues: false });
-  }
 }

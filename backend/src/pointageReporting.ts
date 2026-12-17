@@ -2,7 +2,7 @@ import { prisma } from "./prisma";
 import { Prisma } from "./generated/prisma/client";
 import { z } from "zod";
 import { justificationAffichee, type JustificationLue } from "./justificationPointage";
-import { syntheseCongesPeriode } from "./congesPointage";
+import { syntheseCongesPeriode } from "./pointageAbsence";
 import { formatJourCivil } from "./congesCalcul";
 
 export const pointageReportingSchema = z.object({

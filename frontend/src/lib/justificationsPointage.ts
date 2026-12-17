@@ -5,6 +5,8 @@
 // (quelques retards par jour) : la file d'un décideur est filtrée en code.
 
 import {
+  comptesActifsAvecPermission,
+  destinatairesDecideur,
   prisma,
   refusDecideur,
   resoudreDecideurJustification,
@@ -12,9 +14,30 @@ import {
   PERMISSION_RH_POINTAGE,
   compteurMenuJustifications,
   type DecideurJustification,
+  type MessageJustification,
   type Prisma,
   type StatutJustificationPointage,
 } from "backend";
+import { notify, notifyByPermission } from "@/lib/notifications";
+
+/**
+ * Prévient le décideur d'une justification : le responsable actuel du service, sinon les comptes RH, sinon le DG (repli) ; jamais le collaborateur
+ * (`destinatairesDecideur`). UNE seule implémentation du routage, pour la soumission (action du collaborateur) et la tâche de relances.
+ * `inclureDelegues: false` : la décision se lit sur le rôle, un délégué de la permission ne décide pas la justification.
+ */
+export async function notifierDecideurJustification(
+  decideur: DecideurJustification,
+  collaborateurId: string,
+  m: Pick<MessageJustification, "titre" | "message">
+) {
+  const commun = { titre: m.titre, message: m.message, lien: "/pointage/justifications", priority: "IMPORTANT" as const, category: "POINTAGE" as const };
+  const dest = destinatairesDecideur(decideur, collaborateurId);
+  if (dest.type === "COMPTE") {
+    await notify({ userId: dest.userId, ...commun });
+  } else {
+    await notifyByPermission(dest.permission, { ...commun, excludeUserId: dest.exclureUserId, inclureDelegues: false });
+  }
+}
 
 /** Collaborateur avec son service actuel et le responsable de ce service (de quoi résoudre le décideur). */
 export const SELECT_COLLABORATEUR_JUSTIFICATION = {
@@ -36,11 +59,7 @@ export type CollaborateurJustification = Prisma.UserGetPayload<{ select: typeof 
  * Sert à savoir si un autre compte RH que le collaborateur peut décider, sinon le DG décide (2026-10-12).
  */
 export async function chargerComptesRH(): Promise<string[]> {
-  const comptes = await prisma.user.findMany({
-    where: { isActive: true, role: { permissions: { some: { permission: { key: PERMISSION_RH_POINTAGE } } } } },
-    select: { id: true },
-  });
-  return comptes.map((c) => c.id);
+  return comptesActifsAvecPermission(prisma, PERMISSION_RH_POINTAGE);
 }
 
 /** Décideur actuel d'une justification de ce collaborateur (`comptesRH` : `chargerComptesRH`). */

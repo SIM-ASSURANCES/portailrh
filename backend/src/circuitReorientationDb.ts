@@ -14,7 +14,7 @@ import {
   type CandidatResponsable,
   type ContexteReorientation,
 } from "./circuitReorientation";
-import { horairesPointage, utilisateursCouvertsParAbsence } from "./pointage-utils";
+import { comptesCouvertsParAbsence, horairesJournee } from "./circuitReorientationAbsence";
 
 type Db = Prisma.TransactionClient;
 
@@ -42,7 +42,7 @@ export async function chargerCandidatsResponsables(db: Db): Promise<CandidatResp
 
 /**
  * Comptes dont la journée est entièrement couverte par une absence autorisée AUJOURD'HUI (congé, permission : table
- * `PlageAbsenceAutorisee` du Pointage, même règle que le cron des absences). C'est la SEULE connaissance d'absence du portail :
+ * `PlageAbsenceAutorisee`, même règle que le cron des absences ; copie Trésorerie dans `circuitReorientationAbsence.ts`). C'est la SEULE connaissance d'absence du portail :
  * un responsable absent sans plage déclarée n'est pas exclu (point ouvert).
  */
 export async function chargerAbsentsAujourdhui(db: Db, ids: readonly string[], maintenant: Date): Promise<string[]> {
@@ -58,7 +58,7 @@ export async function chargerAbsentsAujourdhui(db: Db, ids: readonly string[], m
     }),
     db.parametrageHoraire.findFirst({ where: { isActive: true } }),
   ]);
-  return [...utilisateursCouvertsParAbsence(plages, horairesPointage(parametrage))];
+  return [...comptesCouvertsParAbsence(plages, horairesJournee(parametrage))];
 }
 
 export interface ContexteReorientationDemande {

@@ -6594,9 +6594,15 @@ rémunération des partenaires, clôture, comptabilité Odoo en lot 2). Document
 > `conges.consulter_tous` → `pointage.consulter_conges` (migration `20261217090000_fusion_conges_dans_pointage`, source unique
 > `backend/src/pointagePermissions.ts`, constantes `POINTAGE_PERM`). Les 9 permissions `pointage.*` d'origine ne changent pas. Cette section et l'aide-mémoire
 > utilisent déjà les nouvelles clés ; les passages historiques (lots Q, N+O, T…) peuvent encore citer les anciennes. **Ne jamais écrire `"conges.…"` dans le code** :
-> un test (`pointagePermissions.test.ts`) l'interdit. Les 4 clés de congés sont non délégables (`PERMISSIONS_DECISION_NON_DELEGABLES`). Routes, menu, noyau de circuit
-> commun et noms de fichiers : lots 2 à 6, **pas encore faits** (les écrans restent sous `/conges`). **Anomalie préexistante** : `pointage.gerer_jours_feries` (jours fériés)
-> n'existe nulle part ; personne ne peut gérer les jours fériés par l'écran (plan § 10). Base de référence du lot 0 : `e2e/reference-fusion/`.
+> un test (`pointagePermissions.test.ts`) l'interdit. Les 4 clés de congés sont non délégables (`PERMISSIONS_DECISION_NON_DELEGABLES`). Base de référence du lot 0 : `e2e/reference-fusion/`.
+> **Lot 2 fait (2026-12-17) — noyau commun** : `backend/src/pointageCircuit.ts` (pur) est l'UNIQUE implémentation de la chaîne responsable → RH → DG ; `justificationPointage.ts` et
+> `circuitConge.ts` lui délèguent mais gardent leurs messages et leurs permissions RH (`pointage.corriger_pointage` pour les justifications, `pointage.valider_conge` pour les congés).
+> Le repli DG lit UNE constante, `PERMISSION_DG_REPLI` = `treso.decider_dg` (seul littéral Trésorerie, exception documentée, test). `pointageCircuitDb.ts` : `comptesActifsAvecPermission`.
+> `pointageJoursOuvres.ts` (règle unique du jour non ouvré ; risque latent hors serveur UTC, voir plan § 10), `pointageAbsence.ts` (source unique de l'absence autorisée, ex-`congesPointage.ts`
+> + `absencesDebut.ts`), `pointageNotifications.ts` ; `notifierDecideurJustification` (`lib/justificationsPointage.ts`) route les alertes au décideur. **Indépendance** : aucun import
+> Trésorerie ↔ Pointage dans `backend/src` (`circuitReorientationAbsence.ts` = copie Trésorerie, tests de parité et d'indépendance). **`pointage.gerer_jours_feries` créée** (migration
+> `20261217100000`, donnée par permission sœur à RH et DG ; vérifiée par l'écran `pointage/rh/calendrier`, lecture seule sans elle). Routes, menu et noms de fichiers de congés : lots 3 à 6,
+> **pas encore faits** (les écrans restent sous `/conges`).
 
 La RH a son propre logiciel de congés (décision du 19/10). Le portail sert seulement à **demander** un congé, le **faire valider** (responsable du
 service, puis RH) et **ne compter aucune absence** pendant le congé. **Retirés** : soldes, types de congé, date d'embauche, pièces jointes,

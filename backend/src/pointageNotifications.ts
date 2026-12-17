@@ -1,4 +1,6 @@
-// Congés — destinataires des notifications d'annulation (module simplifié, 2026-10-20). Logique PURE : aucun accès base.
+// Pointage (Congés compris) — destinataires des notifications d'annulation d'un congé (module simplifié, 2026-10-20 ; renommé à la fusion, lot 2.4).
+// Logique PURE : aucun accès base. L'ENVOI vers le décideur d'une étape (compte désigné ou porteurs d'une permission) est dans
+// `frontend/src/lib/justificationsPointage.ts` (`notifierDecideurJustification`), l'unique implémentation de ce routage.
 
 import type { StatutCircuitConge } from "./circuitConge";
 

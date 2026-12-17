@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { destinatairesAnnulationConge } from "./congesNotifications";
+import { destinatairesAnnulationConge } from "./pointageNotifications";
 
 describe("destinatairesAnnulationConge", () => {
   it("ancien statut VALIDEE : prévient tous les comptes RH (et le demandeur s'il n'est pas l'auteur)", () => {

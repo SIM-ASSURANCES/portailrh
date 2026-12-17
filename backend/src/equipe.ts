@@ -26,7 +26,7 @@ export interface SourceEtatJour {
   departAnticipe: boolean;
   /** Journée entièrement couverte par un congé ou une permission. */
   absenceAutorisee: boolean;
-  /** État du congé qui couvre la journée (`etatCongeDuJour`, congesPointage.ts) ; absent ou `null` : pas un congé. */
+  /** État du congé qui couvre la journée (`etatCongeDuJour`, pointageAbsence.ts) ; absent ou `null` : pas un congé. */
   etatConge?: EtatPlageConge | null;
   /** Absence enregistrée pour ce jour (cron des absences). */
   absent: boolean;

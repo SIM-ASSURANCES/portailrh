@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { etatCongeDuJour, etatCongePlage, libelleAbsenceAutorisee, syntheseCongesPeriode, type PlageAbsenceLue } from "./congesPointage";
+import { etatCongeDuJour, etatCongePlage, libelleAbsenceAutorisee, syntheseCongesPeriode, type PlageAbsenceLue } from "./pointageAbsence";
 
 const jour = (j: string) => {
   const [a, m, d] = j.split("-").map(Number);

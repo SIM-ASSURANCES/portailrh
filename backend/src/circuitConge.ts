@@ -11,7 +11,19 @@
 //     service sans responsable…) est décidée par l'étape RH, qui la termine directement.
 
 import { POINTAGE_PERM } from "./pointagePermissions";
-import type { ServiceCollaborateur } from "./justificationPointage";
+import {
+  PERMISSION_DG_REPLI,
+  comptesDuNiveau,
+  refusActeurSurDecideur,
+  resoudreEtapeResponsableRh,
+  resoudreNiveauRH,
+  type EtapeResponsable,
+  type RaisonEtapeResponsableNonRequise,
+  type ServiceCollaborateur,
+} from "./pointageCircuit";
+
+// Étape « responsable » et niveaux RH / DG : noyau commun (`pointageCircuit.ts`, fusion lot 2). Les types restent exportés d'ici.
+export type { EtapeResponsable, RaisonEtapeResponsableNonRequise };
 
 import type { NatureConge } from "./generated/prisma/enums";
 
@@ -27,7 +39,7 @@ export type StatutCircuitConge =
 export const PERMISSION_ETAPE_RH_CONGE = POINTAGE_PERM.validerConge;
 
 /** Dernier recours (O1, provisoire) : le DG, désigné par la même permission que l'étape DG de la Trésorerie. */
-export const PERMISSION_DG_CONGE = "treso.decider_dg";
+export const PERMISSION_DG_CONGE = PERMISSION_DG_REPLI;
 
 export const MOTIF_CONGE_MIN = 3;
 export const MOTIF_CONGE_MAX = 500;
@@ -48,12 +60,6 @@ export const STATUTS_CONGE_OCCUPANT_LA_PERIODE: readonly StatutCircuitConge[] = 
 // Parcours (fixé à la soumission)
 // ---------------------------------------------------------------------------------------------------------------------
 
-export type RaisonEtapeResponsableNonRequise = "SANS_SERVICE" | "SANS_RESPONSABLE" | "EST_RESPONSABLE" | "RESPONSABLE_INACTIF";
-
-export type EtapeResponsable =
-  | { requise: true; responsableId: string }
-  | { requise: false; raison: RaisonEtapeResponsableNonRequise };
-
 /** Qui décide à l'étape RH : la RH, à défaut le DG, à défaut personne. */
 export type EtapeRH = { type: "RH" } | { type: "DG" } | { type: "AUCUN" };
 
@@ -68,19 +74,12 @@ export interface ContexteCircuitConge {
 }
 
 export function resoudreEtapeResponsable(ctx: ContexteCircuitConge): EtapeResponsable {
-  const { service } = ctx;
-  if (!service) return { requise: false, raison: "SANS_SERVICE" };
-  if (!service.responsableId) return { requise: false, raison: "SANS_RESPONSABLE" };
-  if (service.responsableId === ctx.demandeurId) return { requise: false, raison: "EST_RESPONSABLE" };
-  if (!service.responsableActif) return { requise: false, raison: "RESPONSABLE_INACTIF" };
-  return { requise: true, responsableId: service.responsableId };
+  return resoudreEtapeResponsableRh(ctx.demandeurId, ctx.service);
 }
 
 export function resoudreEtapeRH(ctx: ContexteCircuitConge): EtapeRH {
-  if (ctx.comptesRH.some((id) => id !== ctx.demandeurId)) return { type: "RH" };
-  // O1 (provisoire) : repli sur le DG quand la RH est le demandeur et qu'aucun autre compte RH n'existe. À retirer ici seulement.
-  if (ctx.comptesDG.some((id) => id !== ctx.demandeurId)) return { type: "DG" };
-  return { type: "AUCUN" };
+  // O1 (provisoire) : repli sur le DG quand la RH est le demandeur et qu'aucun autre compte RH n'existe (noyau : `resoudreNiveauRH`).
+  return { type: resoudreNiveauRH({ demandeurId: ctx.demandeurId, comptesRH: ctx.comptesRH, comptesDG: ctx.comptesDG }) };
 }
 
 export const MESSAGE_AUCUN_DECIDEUR =
@@ -156,16 +155,19 @@ export function refusDecideurConge(decideur: DecideurConge | null, acteur: Acteu
   if (!decideur) return "Cette demande n'attend plus de décision.";
   // Le décideur n'est jamais le demandeur, même s'il détient la permission RH.
   if (acteur.id === demandeurId) return MESSAGE_PROPRE_DEMANDE_CONGE;
-  switch (decideur.type) {
-    case "RESPONSABLE":
-      return acteur.id === decideur.responsableId ? null : MESSAGE_RESERVE_RESPONSABLE_CONGE;
-    case "RH":
-      return acteur.rolePermissions.includes(PERMISSION_ETAPE_RH_CONGE) ? null : MESSAGE_RESERVE_RH_CONGE;
-    case "DG":
-      return acteur.rolePermissions.includes(PERMISSION_DG_CONGE) ? null : MESSAGE_RESERVE_DG_CONGE;
-    case "AUCUN":
-      return MESSAGE_AUCUN_DECIDEUR;
-  }
+  if (decideur.type === "AUCUN") return MESSAGE_AUCUN_DECIDEUR;
+  return refusActeurSurDecideur({
+    decideur: decideur.type === "RESPONSABLE" ? decideur : { type: decideur.type },
+    acteur,
+    demandeurId,
+    permissionRH: PERMISSION_ETAPE_RH_CONGE,
+    messages: {
+      propre: MESSAGE_PROPRE_DEMANDE_CONGE,
+      reserveResponsable: MESSAGE_RESERVE_RESPONSABLE_CONGE,
+      reserveRH: MESSAGE_RESERVE_RH_CONGE,
+      reserveDG: MESSAGE_RESERVE_DG_CONGE,
+    },
+  });
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -359,8 +361,7 @@ export function destinatairesEtapeConge(statut: StatutCircuitConge, ctx: Context
   const decideur = decideurPourStatutConge(statut, ctx);
   if (!decideur) return [];
   if (decideur.type === "RESPONSABLE") return [decideur.responsableId];
-  const source = decideur.type === "RH" ? ctx.comptesRH : decideur.type === "DG" ? ctx.comptesDG : [];
-  return source.filter((id) => id !== ctx.demandeurId);
+  return comptesDuNiveau({ niveau: decideur.type, demandeurId: ctx.demandeurId, comptesRH: ctx.comptesRH, comptesDG: ctx.comptesDG });
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

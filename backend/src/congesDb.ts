@@ -18,7 +18,8 @@
 import { prisma } from "./prisma";
 import type { Prisma } from "./generated/prisma/client";
 import type { NatureConge, StatutDemandeConge } from "./generated/prisma/enums";
-import { dateDebutAbsences } from "./absencesDebut";
+import { dateDebutAbsences } from "./pointageAbsence";
+import { comptesActifsAvecPermission } from "./pointageCircuitDb";
 import {
   ACTION_HISTORIQUE_CONGE,
   MOTIF_CONGE_MAX,
@@ -117,14 +118,6 @@ export async function genererReferenceConge(db: Db, maintenant: Date): Promise<s
 // ---------------------------------------------------------------------------------------------------------------------
 
 /** Comptes ACTIFS dont le RÔLE porte la permission (jamais une délégation : ces permissions ne se délèguent pas). */
-export async function comptesActifsAvecPermission(db: Db, cle: string): Promise<string[]> {
-  const comptes = await db.user.findMany({
-    where: { isActive: true, role: { permissions: { some: { permission: { key: cle } } } } },
-    select: { id: true },
-  });
-  return comptes.map((c) => c.id);
-}
-
 export async function chargerContexteCircuit(db: Db, demandeurId: string): Promise<ContexteCircuitConge> {
   const [demandeur, comptesRH, comptesDG] = await Promise.all([
     db.user.findUnique({

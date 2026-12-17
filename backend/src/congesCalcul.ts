@@ -5,7 +5,7 @@
 // (pointage-utils.ts), la règle unique du portail pour le Pointage et la détection des absences — jamais une seconde définition
 // du « jour ouvré ». Plus de solde, d'exercice ni d'ancienneté : le nombre de jours ouvrés n'est qu'une information (R4).
 
-import { estJourNonOuvre } from "./pointage-utils";
+import { estJourNonOuvre } from "./pointageJoursOuvres";
 
 export type JourCivil = string;
 

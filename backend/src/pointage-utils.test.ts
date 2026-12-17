@@ -7,8 +7,8 @@ import {
   heureReferenceArriveeMinutes,
   heureReferenceDepartMinutes,
   horairesPointage,
-  journeeCouverteParAbsence,
 } from "./pointage-utils";
+import { journeeCouverteParAbsence } from "./pointageAbsence";
 
 const HORAIRES = { heureDebutMatin: "07:45", heureFinApresMidi: "16:45" };
 

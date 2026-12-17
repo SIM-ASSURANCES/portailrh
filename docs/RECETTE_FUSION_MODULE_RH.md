@@ -87,7 +87,7 @@ Relevé sur base PostgreSQL jetable (PostgreSQL 18, `next build` + `next start`)
 - `reinitialisation-pointage.mjs`, `planificateur-*.mjs` et `cloture-initiale.mjs` ne lisent pas `E2E_CHROMIUM` : sur une machine sans le Chromium de Playwright, précharger Chrome (voir le README de référence).
 - **Fragilité connue, hors fusion** : dans `planificateur-journal.mjs`, la boucle d'attente s'arrête dès que 3 tâches distinctes ont une ligne ; depuis l'ajout des tâches Gestion Compta, elles suffisent à atteindre ce seuil avant l'écriture de `ABSENCES` et `PURGE`, ce qui peut produire deux faux KO sur un serveur fraîchement démarré. À corriger dans le script (seuil de 7 tâches), pas dans l'application.
 
-- **Anomalie préexistante, hors fusion** : la permission `pointage.gerer_jours_feries`, exigée par l'ajout et la suppression d'un jour férié, **n'existe ni dans le seed ni dans aucune migration** : personne ne peut gérer les jours fériés depuis l'écran (« Non autorisé »), avant comme après la fusion. Voir le plan, § 10. Les cas **D19** et **F6** de cette recette ne peuvent être exécutés par l'écran tant qu'une décision n'est pas prise ; ils le sont alors par insertion SQL du jour férié (comme le fait `pointage-lot3bis.mjs`).
+- **Anomalie préexistante, résolue au lot 2** : la permission `pointage.gerer_jours_feries` citée par du code mort n'existait nulle part (l'écran utilisé vérifiait `pointage.voir_dashboard_rh`). Elle est maintenant créée (migration `20261217100000`) et vérifiée par l'écran du calendrier ; elle est donnée par permission sœur à **RH et DG**. Voir le plan, § 10. Les cas **D19** et **F6** se jouent par l'écran.
 
 ### 1.4 Performance de référence (section O3)
 
@@ -199,7 +199,7 @@ Tableau d'accès attendu (à confirmer avant exécution, d'après les droits du 
 | D16 | Présence du jour | `rh@` : `/pointage/rh/presence` | Onglets (présents, retards, départs anticipés, absents, absence autorisée) cohérents ; badge de justification | M | |
 | D17 | Pointage exceptionnel et correction RH | `rh@` : créer un pointage exceptionnel ; corriger un pointage | Tracé (`CorrectionPointage`), recalcul retard / départ anticipé, aucune justification créée | A | |
 | D18 | Horaires et géolocalisation | `rh@` : modifier tolérance, délai, relances ; modifier rayon | Pris en compte, historisés | M | |
-| D19 | Jours fériés (**anomalie préexistante : voir § 1.3, à rejouer après la décision**) | `rh@` : ajouter / supprimer un jour férié | Pris en compte par les deux fonctions (pointage et congés, voir F) | M | |
+| D19 | Jours fériés (permission `pointage.gerer_jours_feries` : `rh@` ajoute et supprime ; un compte sans elle voit l'écran en lecture seule, boutons grisés, et un appel direct est refusé) | `rh@` : ajouter / supprimer un jour férié | Pris en compte par les deux fonctions (pointage et congés, voir F) | M | |
 | D20 | Reporting Pointage et export | `/pointage/rh/reporting` + export Excel | Feuilles et colonnes identiques à l'avant ; export complet (non tronqué) ; colonnes « Jours de congé » et « Pointé pendant un congé » présentes | M | |
 | D21 | Départ oublié | Arrivée sans départ passé le délai | Alerte à l'employé et à la RH | A | |
 | D22 | Tâche des absences | Planificateur : créneaux 17:30 et 20:00 | Absences créées selon les règles (week-ends, fériés, ancienneté du compte, journées couvertes exclues) | A | |
