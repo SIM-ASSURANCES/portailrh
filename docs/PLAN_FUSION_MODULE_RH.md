@@ -1,6 +1,6 @@
 # Plan d'implémentation — fusion des Congés dans le module Pointage
 
-> Statut : **lots 0, 1, 2, 3, 4 et 5 réalisés (2026-12-17)** ; lots 6 et 7 à faire. Voir §10 pour l'état d'avancement et les écarts constatés. Document associé : [RECETTE_FUSION_MODULE_RH.md](RECETTE_FUSION_MODULE_RH.md) (à exécuter à la fin, avant tout déploiement).
+> Statut : **lots 0, 1, 2, 3, 4, 5 et 6 réalisés (2026-12-17)** ; lot 7 à faire. Voir §10 pour l'état d'avancement et les écarts constatés. Document associé : [RECETTE_FUSION_MODULE_RH.md](RECETTE_FUSION_MODULE_RH.md) (à exécuter à la fin, avant tout déploiement).
 > Première rédaction le 2026-12-17, **révisée le même jour** : décision de garder le nom et la clé `pointage` (voir §3).
 > Nom du fichier conservé (`..._MODULE_RH`) pour ne pas casser les références ; le module s'appelle bien **Pointage**.
 
@@ -342,6 +342,14 @@ Le constat : l'écran réellement utilisé (`pointage/rh/calendrier`) vérifiait
 - **Carte d'accueil** : déjà unique depuis le lot 1 (adresse = premier écran utile) ; « Mon équipe » : les deux cartes (justifications, congés à décider) pointent la file unifiée ; **calendrier de la barre supérieure** : liens déjà sur les nouvelles adresses (lot 4).
 - **« Mon historique »** : section « Mes congés » en lecture seule (une ligne par demande, état « En congé » / « en attente » / « non compté absent », lien vers la demande, nombre de jours ouvrés en congé), **sans calcul nouveau** (`etatCongeDuJour`, `syntheseCongesPeriode`) ; période des filtres, sinon année en cours.
 - Vérifié : `pointageRoutes.test.ts` (une redirection par ancienne adresse), nouveau `e2e/pointage-a-decider.mjs` (17 contrôles réels : une entrée de menu, compteur 2 puis 1, deux sections, section vide masquée, anciennes adresses redirigées, collaborateur sans accès, jours de congé dans l'historique), série e2e complète adaptée.
+
+### Lot 6 — réalisé : tâches, réinitialisation, vérification de mise en service, documentation (2026-12-17)
+- **Tâches planifiées** : constat sans modification (libellés, créneaux, routes cron et liens déjà sur les adresses finales ; `RAPPELS_CONGES` lundi-vendredi 08:30 inchangée).
+- **Réinitialisation** : `reinitialisationClassification.ts`, `reinitialisation.ts`, `reinitialisationPointage.ts` inchangés ; la garde « purge du Pointage refusée dès qu'une `DemandeConge` existe » est intacte. `supprimerUtilisateurAction` compte déjà les 5 relations de `DemandeConge`.
+- **Vérification avant mise en service** (`verifier-mise-en-production.ts`, `miseEnProduction.ts`) : les points de congés sont rangés dans une seule famille « Pointage & Congés — … » ; nouveau point `pointage-jours-feries` (`verifierPermissionJoursFeries` : À CORRIGER si la permission est absente du catalogue, avertissement si aucun rôle ne la porte). 3 tests ajoutés.
+- **Documentation** : CLAUDE.md (congés = section 21 du module Pointage, renvois corrigés), `GUIDE_FONCTIONNEL_POINTAGE.md`, `POINTAGE_ARCHITECTURE.md` (14 permissions, §9 bis « Congés et noyau commun »), `GUIDE_CONGES_RH.md`, `mise-en-production.md` (section unique « Pointage & Congés », clés `pointage.*_conge`, jours fériés). `roles-et-permissions.md` régénéré : inchangé.
+- **Vérifié** : vitest backend 127 fichiers / 2 086 tests, tsc et eslint 0, `next build` OK ; e2e : conges-recette 48/48, purge-pointage-absences 4 OK, reinitialisation-pointage 43/43, pointage-jours-feries 12/12, pointage-a-decider 17/17, cloture-initiale 18/18, planificateur-journal 28/28, planificateur-retard 4/4. Le script de vérification exécuté sur une base seedée donne la sortie groupée attendue.
+- **À faire au lot 7** : `e2e/lot-n.mjs` (réinitialisation globale) n'a pas été rejoué (il exige son propre PostgreSQL sur le port 55497, réservé par Windows sur ce poste) ; à lancer avec une base adaptée.
 
 ### Constat historique (lot 1, désormais résolu ci-dessus)
 Avant le lot 2 : `pointage.gerer_jours_feries` était contrôlée par du code mort et n'existait nulle part ; personne ne pouvait gérer les jours fériés par l'écran selon l'ancien libellé. En réalité l'écran utilisé acceptait `pointage.voir_dashboard_rh`.

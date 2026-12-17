@@ -1,4 +1,4 @@
-import { PERMISSIONS_CONGES, POINTAGE_PERM, permissionsCongePourCles } from "./pointagePermissions";
+import { PERMISSIONS_CONGES, PERMISSION_JOURS_FERIES, POINTAGE_PERM, permissionsCongePourCles } from "./pointagePermissions";
 import { PERMISSIONS_SIGNATAIRES } from "./signatureConstantes";
 
 /**
@@ -337,7 +337,7 @@ export interface DelegationLue {
 }
 
 export function listerDelegationsPointage(delegations: readonly DelegationLue[]): Point {
-  const titre = `Délégations actives de ${PERMISSION_RH}`;
+  const titre = `Pointage & Congés — délégations actives de ${PERMISSION_RH}`;
   return delegations.length === 0
     ? point("delegations-rh", titre, "OK", "Aucune délégation active.")
     : point("delegations-rh", titre, "INFO", `${delegations.length} délégation(s) active(s) : à contrôler à la main (/admin/delegations).`, delegations.map((d) => `${d.donneur} → ${d.beneficiaire} (depuis le ${d.depuis})`));
@@ -372,7 +372,7 @@ export interface CompteConge {
  *  - les responsables de service décident l'étape « responsable » sans permission, mais doivent pouvoir demander leur propre congé.
  */
 export function verifierPermissionsConges(entree: { catalogue: readonly string[]; roles: readonly RoleConfig[]; comptes: readonly CompteConge[] }): Point[] {
-  const titreCatalogue = "Congés — permissions installées";
+  const titreCatalogue = "Pointage & Congés — permissions installées";
   const manquantesCatalogue = PERMISSIONS_CONGES.map((p) => p.key).filter((k) => !entree.catalogue.includes(k));
   if (manquantesCatalogue.length > 0) {
     // Sans catalogue, le reste n'a pas de sens : un seul « À CORRIGER » clair.
@@ -396,15 +396,15 @@ export function verifierPermissionsConges(entree: { catalogue: readonly string[]
   if (rolesValideurs.length === 0) problemes.push(`aucun rôle ne porte ${PERMISSION_CONGE_VALIDER_RH} : personne ne peut valider l'étape RH`);
   points.push(
     problemes.length === 0
-      ? point("conges-roles", "Congés — permissions des rôles", "OK", `Conformes à la règle des permissions sœurs ; étape RH : ${rolesValideurs.map((r) => r.name).join(", ")} ; le DG ne décide pas l'étape RH.`)
-      : point("conges-roles", "Congés — permissions des rôles", "A_CORRIGER", `${problemes.length} écart(s).`, problemes)
+      ? point("conges-roles", "Pointage & Congés — permissions des rôles", "OK", `Conformes à la règle des permissions sœurs ; étape RH : ${rolesValideurs.map((r) => r.name).join(", ")} ; le DG ne décide pas l'étape RH.`)
+      : point("conges-roles", "Pointage & Congés — permissions des rôles", "A_CORRIGER", `${problemes.length} écart(s).`, problemes)
   );
 
   const valideurs = entree.comptes.filter((c) => c.rolePermissions.includes(PERMISSION_CONGE_VALIDER_RH)).map((c) => `${c.nom} <${c.email}>`);
   points.push(
     valideurs.length >= 2
-      ? point("conges-rh", "Congés — comptes pouvant valider l'étape RH", "OK", `${valideurs.length} compte(s) actif(s) (minimum 2).`, valideurs)
-      : point("conges-rh", "Congés — comptes pouvant valider l'étape RH", "A_CORRIGER", `${valideurs.length} compte(s) actif(s), il en faut au moins 2 (la RH ne décide pas sa propre demande).`, valideurs)
+      ? point("conges-rh", "Pointage & Congés — comptes pouvant valider l'étape RH", "OK", `${valideurs.length} compte(s) actif(s) (minimum 2).`, valideurs)
+      : point("conges-rh", "Pointage & Congés — comptes pouvant valider l'étape RH", "A_CORRIGER", `${valideurs.length} compte(s) actif(s), il en faut au moins 2 (la RH ne décide pas sa propre demande).`, valideurs)
   );
 
   const responsablesSansDemande = entree.comptes
@@ -412,10 +412,26 @@ export function verifierPermissionsConges(entree: { catalogue: readonly string[]
     .map((c) => `${c.nom} <${c.email}>`);
   points.push(
     responsablesSansDemande.length === 0
-      ? point("conges-responsables", "Congés — responsables de service", "OK", "Tous les responsables de service actifs peuvent demander leur propre congé (ils décident l'étape « responsable » sans permission).")
-      : point("conges-responsables", "Congés — responsables de service", "AVERTISSEMENT", `${responsablesSansDemande.length} responsable(s) de service sans ${PERMISSION_CONGE_SOUMETTRE} : ils décident les demandes de leur service mais ne peuvent pas demander leur propre congé.`, responsablesSansDemande)
+      ? point("conges-responsables", "Pointage & Congés — responsables de service", "OK", "Tous les responsables de service actifs peuvent demander leur propre congé (ils décident l'étape « responsable » sans permission).")
+      : point("conges-responsables", "Pointage & Congés — responsables de service", "AVERTISSEMENT", `${responsablesSansDemande.length} responsable(s) de service sans ${PERMISSION_CONGE_SOUMETTRE} : ils décident les demandes de leur service mais ne peuvent pas demander leur propre congé.`, responsablesSansDemande)
   );
   return points;
+}
+
+/**
+ * Permission du calendrier des jours fériés (fusion, lot 2) : la migration 20261217100000 la crée et la donne par permission sœur. Absente du catalogue =
+ * migration non appliquée (À CORRIGER) ; portée par aucun rôle = personne ne peut ajouter ni supprimer un jour férié (AVERTISSEMENT : à cocher dans /admin/roles).
+ */
+export function verifierPermissionJoursFeries(entree: { catalogue: readonly string[]; roles: readonly RoleConfig[] }): Point {
+  const titre = "Pointage & Congés — calendrier des jours fériés";
+  const cle = PERMISSION_JOURS_FERIES.key;
+  if (!entree.catalogue.includes(cle)) {
+    return point("pointage-jours-feries", titre, "A_CORRIGER", `La permission ${cle} est absente : la migration 20261217100000_pointage_gerer_jours_feries n'est pas appliquée.`);
+  }
+  const porteurs = entree.roles.filter((r) => r.permissions.includes(cle)).map((r) => r.name);
+  return porteurs.length > 0
+    ? point("pointage-jours-feries", titre, "OK", `${cle} portée par : ${porteurs.join(", ")}.`)
+    : point("pointage-jours-feries", titre, "AVERTISSEMENT", `Aucun rôle ne porte ${cle} : personne ne peut gérer les jours fériés (à cocher dans /admin/roles).`);
 }
 
 // ---------- Rapport ----------

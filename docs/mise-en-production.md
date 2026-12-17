@@ -165,9 +165,10 @@ Points à retenir : **Finance et Admin ne portent pas** `treso.approuver_validat
 - **Au moins 2 Assistants Finance actifs** (continuité : personne ne règle sa propre demande) et **au moins 2 comptes RH** portant `pointage.corriger_pointage`.
 - **Chaque compte actif a un service** ; **chacun des 8 services a un responsable actif** (`/admin/services`).
 - **Délégations de `pointage.corriger_pointage`** : le script de vérification les liste pour contrôle manuel (`/admin/delegations`).
-- **Congés** (`conges.*`, posées par la migration `20261030090000_conges_permissions_absence`, par permission « sœur » : jamais par nom de rôle) : la RH (`pointage.corriger_pointage`) porte les quatre ; le DG porte `conges.soumettre` et
-  `conges.consulter_tous`, **jamais** `conges.valider_rh` ni `conges.annuler` ; tout le personnel (`pointage.pointer`, `treso.creer_demande` ou `treso.decider_dg`) porte `conges.soumettre` ; un rôle d'administration ne reçoit que
-  `conges.soumettre`. **Au moins 2 comptes actifs** pouvant valider l'étape RH (`conges.valider_rh`). Le responsable d'un service décide l'étape « responsable » sans permission. La purge du Pointage seul est refusée dès qu'une demande de
+- **Pointage & Congés** (une seule section du rapport ; les congés sont des permissions du module `pointage` : `pointage.demander_conge`, `pointage.valider_conge`, `pointage.annuler_conge`, `pointage.consulter_conges`, renommées depuis `conges.*` par la migration
+  `20261217090000_fusion_conges_dans_pointage`, par permission « sœur » : jamais par nom de rôle) : la RH (`pointage.corriger_pointage`) porte les quatre ; le DG porte `pointage.demander_conge` et
+  `pointage.consulter_conges`, **jamais** `pointage.valider_conge` ni `pointage.annuler_conge` ; tout le personnel (`pointage.pointer`, `treso.creer_demande` ou `treso.decider_dg`) porte `pointage.demander_conge` ; un rôle d'administration ne reçoit que
+  `pointage.demander_conge`. **Au moins 2 comptes actifs** pouvant valider l'étape RH (`pointage.valider_conge`). `pointage.gerer_jours_feries` (calendrier des jours fériés, migration `20261217100000`) est portée par RH et DG ; si aucun rôle ne la porte, le script avertit. Le responsable d'un service décide l'étape « responsable » sans permission. La purge du Pointage seul est refusée dès qu'une demande de
   congé existe (mettre le Pointage en service avant d'ouvrir les congés) ; la réinitialisation globale, elle, purge aussi les demandes de congé de test.
 
 ### 4.3 Signatures manuscrites
@@ -277,7 +278,7 @@ echo $?                                                      # attendu : 0
 ```
 Ce que le script contrôle : toutes les migrations appliquées ; rôle Finance (sans `approuver_validation_complete`, avec `soumettre_dg`, `decider_finance`, `cloturer_demande`,
 `modifier_budget_categorie`, `reorienter_demande`) ; rôle DG (`approuver_validation_complete`, `systeme.reinitialiser`, `valider_budget`, et `valider_budget` détenue par le DG seul) ; au moins 2
-Assistants Finance et 2 RH avec `pointage.corriger_pointage` ; permissions du module Congés (catalogue installé, permissions des rôles selon la règle des permissions sœurs, le DG sans `conges.valider_rh` ni `conges.annuler`, au moins 2 comptes pouvant valider l'étape RH, responsables de service pouvant demander leur congé) ; un service par compte actif ; un responsable actif par service ; une signature par compte qui doit signer ; seuils de caisse en vigueur et
+Assistants Finance et 2 RH avec `pointage.corriger_pointage` ; section « Pointage & Congés » (comptes RH, catalogue des permissions installé, permissions des rôles selon la règle des permissions sœurs, le DG sans `pointage.valider_conge` ni `pointage.annuler_conge`, permission des jours fériés, au moins 2 comptes pouvant valider l'étape RH, responsables de service pouvant demander leur congé) ; un service par compte actif ; un responsable actif par service ; une signature par compte qui doit signer ; seuils de caisse en vigueur et
 validés par le DG ; budgets de catégorie en vigueur validés ; date de catégorisation (avertissement si absente ou non future) ; variables `AUTH_URL` (https public), `AUTH_SECRET`, `CRON_SECRET`, `DATABASE_URL`
 (valeurs jamais affichées) ; comptes `*@simassurances.test` (en `--final`, un compte de test **actif** est « À CORRIGER ») ; délégations actives de `pointage.corriger_pointage` (à contrôler à la main).
 

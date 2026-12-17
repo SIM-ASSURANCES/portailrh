@@ -247,7 +247,13 @@ Le contrôle d'accès s'appuie sur le système de permissions fines géré par [
 | `pointage.gerer_horaires` | Modifier les horaires et la configuration GPS | RH |
 | `pointage.voir_dashboard_rh` | Accéder à la vue de présence en direct | RH, DG |
 | `pointage.voir_reporting` | Consulter les statistiques et générer les exports | RH, DG |
-| `pointage.gerer_jours_feries` | Ajouter ou supprimer des jours fériés chômés | RH |
+| `pointage.gerer_jours_feries` | Ajouter ou supprimer des jours fériés chômés (créée par la migration `20261217100000`, donnée par permission sœur à qui porte `voir_dashboard_rh`) | RH, DG |
+| `pointage.demander_conge` | Demander un congé et consulter les siens (ex-`conges.soumettre`) | Tout le personnel (permission sœur : `pointer`, `treso.creer_demande`, `treso.decider_dg`) |
+| `pointage.valider_conge` | Étape RH des congés, saisie RH (ex-`conges.valider_rh`) ; non délégable, lue sur le rôle | RH |
+| `pointage.annuler_conge` | Annuler un congé, même commencé (ex-`conges.annuler`) ; non délégable | RH |
+| `pointage.consulter_conges` | Consulter les congés de tous et les exporter (ex-`conges.consulter_tous`) ; non délégable | RH, DG |
+
+Les quatre permissions de congés ont été rapatriées du module « Congés » (supprimé) par la migration `20261217090000_fusion_conges_dans_pointage` ; source unique : `backend/src/pointagePermissions.ts`.
 
 > [!NOTE]
 > **Rôle Admin** : L'administrateur système technique dispose de `role.estAdmin = true`. Il a un accès complet de configuration et de supervision sur la console `/admin`, mais ne possède pas de permissions métier arbitraires sauf attribution explicite.
@@ -338,7 +344,7 @@ stateDiagram-v2
    - Arrivée en retard : enregistrée immédiatement, **sans motif** (le scan pointe directement) ; une `JustificationPointage` `EN_ATTENTE` est créée dans la même transaction.
    - Départ anticipé : jamais automatique, bouton puis confirmation explicite, sans motif ; refusé moins de 30 minutes après l'arrivée ; même circuit de justification.
    - Le collaborateur justifie depuis `/pointage/justifier/[pointageId]` (lien reçu par email, push et notification interne ; retour après connexion validé par `cheminRetour.ts`, « Se souvenir de moi » coché par défaut sur ce lien).
-   - Le décideur (responsable du service, ou RH en repli) accepte ou refuse depuis `/pointage/justifications`.
+   - Le décideur (responsable du service, ou RH en repli) accepte ou refuse depuis `/pointage/a-decider` (file unique du module, ex-`/pointage/justifications`, qui redirige).
 5. **Expérience Utilisateur Chaleureuse** : La fonction `getMessageDepart()` ([backend/src/pointage-utils.ts](file:///c:/Users/dmass/Documents/portailrh/backend/src/pointage-utils.ts)) adapte le message de confirmation :
    - Le vendredi : *"Pointage validé. Bon week-end et à lundi !"*
    - Du lundi au jeudi : *"Pointage validé. Bonne fin de journée et à demain !"*
@@ -411,8 +417,8 @@ Permet aux RH de saisir un pointage à la place d'un collaborateur (oubli de bad
 - Actions possibles : `CONFIRMEE` (injustifiée) ou `JUSTIFIEE` (justifiée).
 - En cas de confirmation d'absence non justifiée, une notification de priorité `CRITIQUE` est envoyée à l'employé avec le motif des RH.
 
-### 7.5 Gestion des Jours Fériés (`/pointage/rh/jours-feries`)
-- Import et ajout par lot de jours fériés (avec normalisation UTC).
+### 7.5 Gestion des Jours Fériés (`/pointage/rh/calendrier`)
+- Import et ajout par lot de jours fériés (avec normalisation UTC) ; ajout et suppression exigent `pointage.gerer_jours_feries` (écran en lecture seule sans elle, refus serveur par appel direct). `/pointage/rh/jours-feries` redirige ici.
 - Prise en compte immédiate par le moteur d'absences automatiques.
 
 ### 7.6 Moteur de Reporting & Export Excel Multi-Feuilles (`/pointage/rh/reporting`)
@@ -536,6 +542,23 @@ Alignement du module FeedbackApp avec les impératifs de conformité :
 - **Exclusion du Rôle Admin** : Ajout du champ `Role.peutRecevoirFeedback` (valant `false` pour le rôle technique "Admin") dans [schema.prisma](file:///c:/Users/dmass/Documents/portailrh/backend/prisma/schema.prisma#L135) afin que les comptes techniques ne figurent jamais parmi les collaborateurs évaluables.
 - **Correction du Bug de Réattribution Automatique** : Correction de la régression où la permission `feedback.moderer` était réattribuée au compte Admin à chaque redémarrage.
 - **Refonte de la Notation Structurée** : Formulaire à base d'étoiles, curseurs et choix prédéfinis avec génération de commentaires automatique côté serveur, renforçant l'anonymat en éliminant les marqueurs de style d'écriture.
+
+---
+
+## 9 bis. Congés et noyau commun du module (fusion Pointage/Congés)
+
+Le module Congés a été fusionné dans Pointage (plan : [PLAN_FUSION_MODULE_RH.md](PLAN_FUSION_MODULE_RH.md)). Ce qui est commun, et où :
+
+| Brique | Fichier (backend/src) |
+|---|---|
+| Chaîne de décision responsable → RH → DG (justifications **et** congés), repli DG par une seule constante `PERMISSION_DG_REPLI` | `pointageCircuit.ts` (pur), `pointageCircuitDb.ts` (`comptesActifsAvecPermission`) |
+| Jour non ouvré (samedi, dimanche, `JourFerie`) | `pointageJoursOuvres.ts` |
+| Absence autorisée (journée couverte, état d'un jour de congé, début de la tâche des absences) | `pointageAbsence.ts` |
+| Adresses du module (`/pointage/conges/**`, file `/pointage/a-decider`, export) | `pointageRoutes.ts` ; anciennes adresses : `frontend/redirections-pointage.mjs` |
+| Permissions du module (14) | `pointagePermissions.ts` |
+| Moteur et écritures des congés | `pointageConge.ts`, `pointageCongeDb.ts`, `pointageCongeCalcul.ts`, `pointageCongePasse.ts`, `pointageCongeRappels.ts`, `pointageCongeVueEnsemble*.ts` |
+
+Les justifications de retard et les congés gardent leurs statuts, leurs transitions, leurs libellés et leurs permissions RH propres (`pointage.corriger_pointage` pour les justifications, `pointage.valider_conge` pour les congés). Le module ne dépend d'aucun autre module : la seule référence à Trésorerie est le littéral du repli sur le DG (`treso.decider_dg`), tracée et testée. Tâches planifiées de congés : `RAPPELS_CONGES` (lundi à vendredi 08:30), mêmes créneaux et même journal technique que les autres.
 
 ---
 

@@ -84,7 +84,7 @@ SIM Assurances               à l'accueil avec            le GPS valide que
 ### 2 bis. Justifier un retard ou un départ anticipé
 1. Après le délai réglé par les RH (15 min par défaut), vous recevez un lien (email, notification push et notification dans le portail) vers **`/pointage/justifier/…`**. Le lien fonctionne depuis votre téléphone : après connexion, vous arrivez directement sur la page (la case « Se souvenir de moi » y est cochée par défaut).
 2. Saisissez votre motif et envoyez-le. Sans réponse, des rappels sont envoyés à intervalle régulier (30 min par défaut, 3 envois au total par défaut, réglables par les RH).
-3. **Qui décide ?** Le responsable de votre service accepte ou refuse (un refus est toujours motivé), depuis le menu **"Justifications"**. Si vous êtes vous-même responsable de votre service, si vous êtes DG, ou si votre service n'a pas de responsable actif, ce sont les RH qui décident.
+3. **Qui décide ?** Le responsable de votre service accepte ou refuse (un refus est toujours motivé), depuis le menu **"À décider"** (la file unique du module : les justifications de retard et, plus bas, les demandes de congé qui attendent aussi votre décision). Si vous êtes vous-même responsable de votre service, si vous êtes DG, ou si votre service n'a pas de responsable actif, ce sont les RH qui décident.
 4. **Sans justification à la fin de la journée**, le retard ou le départ passe à *"Non justifié"* et votre décideur en est prévenu. Vous pouvez encore envoyer votre justification après coup.
 5. Les statuts possibles : *Justification attendue*, *Justification envoyée*, *Justification acceptée*, *Justification refusée*, *Non justifié*. Ils s'affichent dans votre historique.
 
@@ -145,7 +145,8 @@ Une erreur de manipulation (ex. départ pointé par inadvertance à midi au lieu
 - **Délai avant la première demande de justification** (15 min par défaut), **intervalle entre deux rappels** (30 min par défaut) et **nombre maximal d'envois** (3 par défaut, premier compris).
 - Le premier envoi part par email, push et notification interne ; les rappels par push et notification interne. Le décideur est prévenu au premier envoi et à la clôture « Non justifié » (pas à chaque rappel).
 
-### 4 ter. Décider des justifications (`/pointage/justifications`)
+### 4 ter. Décider des justifications (`/pointage/a-decider`)
+- L'écran **« À décider »** est la file unique du module : section **Justifications** et section **Congés** (une section sans élément est masquée ; le compteur du menu additionne les deux). L'ancienne adresse `/pointage/justifications` redirige ici ; l'onglet *Justifications traitées* garde l'historique de vos décisions.
 - Le responsable du service du collaborateur accepte ou refuse chaque justification envoyée (refus avec motif obligatoire).
 - **Repli RH** : les comptes qui ont la permission `pointage.corriger_pointage` décident à la place du responsable quand le collaborateur est lui-même responsable de son service, est DG, ou que son service n'a pas de responsable actif. L'alerte le dit explicitement (ex. *« X, responsable du service Commercial, est arrivé en retard de 25 min »*).
 
@@ -178,7 +179,9 @@ Vous avez bien pointé votre arrivée à 07h40, mais vous êtes parti à 17h san
 Le système ignore scrupuleusement les samedis et dimanches ainsi que tous les jours fériés enregistrés dans le calendrier de l'entreprise. Aucune absence automatique ne peut être générée sur ces journées.
 
 ### 3 bis. Congés et permissions
-Un jour entièrement couvert par un congé ou une permission autorisée n'est jamais compté comme une absence ; le collaborateur apparaît dans l'onglet **Absence autorisée** de la présence du jour.
+Les congés font partie du module Pointage (menu **Pointage de Présence** : *Mes congés*, *Nouvelle demande de congé*, *À décider*, *Toutes les demandes de congé*, *Saisir un congé* ; adresses `/pointage/conges/…`, les anciennes adresses `/conges/…` redirigent). Le circuit complet (dépôt, responsable de service, RH, repli sur le DG) est décrit dans [GUIDE_CONGES_RH.md](GUIDE_CONGES_RH.md).
+Un jour entièrement couvert par un congé ou une permission autorisée n'est jamais compté comme une absence ; le collaborateur apparaît dans l'onglet **Absence autorisée** de la présence du jour, et ses jours de congé s'affichent en lecture seule dans **Mon historique** (section *Mes congés*).
+La gestion du calendrier des jours fériés (`/pointage/rh/calendrier`) demande la permission `pointage.gerer_jours_feries` (RH et DG par défaut) ; sans elle l'écran est en lecture seule.
 
 ### 3 ter. Demandes et rappels de justification (tâche planifiée)
 Une tâche automatique passe toutes les 5 minutes : elle envoie la première demande de justification après le délai, les rappels à intervalle régulier, puis clôt en *"Non justifié"* à la fin de la journée (au moins un intervalle après le dernier envoi). Elle ne renvoie jamais deux fois le même envoi.

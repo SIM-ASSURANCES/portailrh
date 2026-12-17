@@ -13,6 +13,7 @@ import {
   verifierMigrations,
   verifierMinimumComptes,
   verifierPermissionsConges,
+  verifierPermissionJoursFeries,
   verifierResponsablesServices,
   verifierRoleDG,
   verifierRoleFinance,
@@ -291,5 +292,24 @@ describe("permissions du module Congés (lot Q)", () => {
     expect(p.elements).toEqual(["Resp <resp@x>"]);
     const respOk = { ...resp, rolePermissions: COLLAB.permissions };
     expect(verifierPermissionsConges({ catalogue: CATALOGUE, roles: [RH], comptes: [rh(1), rh(2), respOk] }).find((x) => x.id === "conges-responsables")!.verdict).toBe("OK");
+  });
+});
+
+describe("permission des jours fériés (fusion, lot 2)", () => {
+  const roleRH: RoleConfig = { name: "RH", permissions: ["pointage.gerer_jours_feries"] };
+  it("absente du catalogue : À CORRIGER, la migration n'est pas appliquée", () => {
+    const p = verifierPermissionJoursFeries({ catalogue: ["pointage.pointer"], roles: [roleRH] });
+    expect(p.verdict).toBe("A_CORRIGER");
+    expect(p.detail).toContain("20261217100000_pointage_gerer_jours_feries");
+  });
+  it("au catalogue et portée par un rôle : OK, avec le nom des rôles", () => {
+    const p = verifierPermissionJoursFeries({ catalogue: ["pointage.gerer_jours_feries"], roles: [roleRH, { name: "Collaborateur", permissions: [] }] });
+    expect(p.verdict).toBe("OK");
+    expect(p.detail).toContain("RH");
+    expect(p.detail).not.toContain("Collaborateur");
+  });
+  it("au catalogue mais portée par personne : AVERTISSEMENT (ne bloque pas)", () => {
+    const p = verifierPermissionJoursFeries({ catalogue: ["pointage.gerer_jours_feries"], roles: [{ name: "RH", permissions: [] }] });
+    expect(p.verdict).toBe("AVERTISSEMENT");
   });
 });

@@ -1,6 +1,8 @@
-# Guide RH — Module Congés du Portail
+# Guide RH — Congés dans le module Pointage du Portail
 
-Ce guide pratique est destiné aux équipes des Ressources Humaines. Il présente le fonctionnement du module Congés du portail et les opérations courantes de gestion.
+Ce guide pratique est destiné aux équipes des Ressources Humaines. Il présente le fonctionnement des congés du portail et les opérations courantes de gestion.
+
+> **Où trouver les congés ?** Les congés ne sont plus un module à part : ils sont dans le menu **Pointage de Présence**, avec le pointage. Entrées : *Mes congés*, *Nouvelle demande de congé*, **À décider** (file unique : justifications de retard et demandes de congé), *Toutes les demandes de congé*, *Saisir un congé*. Les adresses sont `/pointage/conges/…` ; les anciennes adresses `/conges/…` (liens d'e-mails, favoris) redirigent automatiquement. Dans ce guide, « l'onglet À décider » désigne la section *Congés* de l'écran **À décider**.
 
 ---
 
