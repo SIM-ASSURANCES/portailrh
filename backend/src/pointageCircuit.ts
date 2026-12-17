@@ -1,7 +1,7 @@
 // Pointage (Congés compris) — NOYAU COMMUN du circuit de décision (fusion, lot 2.1). Logique PURE : aucun accès base, aucun envoi.
 //
 // La chaîne « responsable du service → RH → DG » existait en deux exemplaires (justifications de retard : `justificationPointage.ts` ;
-// congés : `circuitConge.ts`). Elle est ici une seule fois. Les deux moteurs gardent leurs statuts, leurs transitions, leurs libellés et
+// congés : `pointageConge.ts`). Elle est ici une seule fois. Les deux moteurs gardent leurs statuts, leurs transitions, leurs libellés et
 // LEURS MESSAGES mot pour mot, et lui délèguent seulement la résolution du décideur et le refus d'un acteur.
 //
 // Deux paramètres, jamais deux copies de la règle :

@@ -21,7 +21,7 @@ import {
   notifierDecisionConge,
   notifierSaisieRHConge,
   notifierSoumissionConge,
-} from "@/lib/conges/notifier";
+} from "@/lib/pointage/conges/notifier";
 
 const jourSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Format de date invalide (AAAA-MM-JJ).");
 

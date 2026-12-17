@@ -25,7 +25,7 @@ import {
   type ActeurConge,
   type ContexteCircuitConge,
   type StatutCircuitConge,
-} from "./circuitConge";
+} from "./pointageConge";
 
 const DEMANDEUR = "u-demandeur";
 const RESP = "u-resp";

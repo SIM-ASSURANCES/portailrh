@@ -4,8 +4,8 @@ import { redirect } from "next/navigation";
 import { Badge, Button, Card, EmptyState, PageHeader } from "@/components/ui";
 import { VARIANTE_STATUT_CONGE } from "@/components/conges/statutConge";
 import { getSession, hasPermission } from "@/lib/auth";
-import { frDate, libelleJours } from "@/lib/conges/format";
-import { listerMesConges } from "@/lib/conges/lecture";
+import { frDate, libelleJours } from "@/lib/pointage/conges/format";
+import { listerMesConges } from "@/lib/pointage/conges/lecture";
 import { LIBELLE_NATURE_CONGE, LIBELLE_STATUT_CONGE, prisma } from "backend";
 
 export default async function MesCongesPage() {

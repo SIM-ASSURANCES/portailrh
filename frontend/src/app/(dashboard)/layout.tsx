@@ -20,7 +20,7 @@ import { getUnreadNotificationsCount } from "@/app/(dashboard)/profil/actions";
 import { getTopbarAlert } from "@/lib/topbarAlerts";
 import { envoyerRappelsCircuit } from "@/lib/notificationsCircuit";
 import { compteurMenuJustificationsSession } from "@/lib/justificationsPointage";
-import { chargerNavConges } from "@/lib/conges/navigation";
+import { chargerNavConges } from "@/lib/pointage/conges/navigation";
 
 import { PushPermissionPrompt } from "@/components/notifications/PushPermissionPrompt";
 

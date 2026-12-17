@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { EmptyState, PageHeader } from "@/components/ui";
 import { getSession } from "@/lib/auth";
-import { aujourdhui } from "@/lib/conges/format";
+import { aujourdhui } from "@/lib/pointage/conges/format";
 import { PERMISSION_ETAPE_RH_CONGE, prisma } from "backend";
 
 import { DemandeCongeForm } from "../DemandeCongeForm";

@@ -11,7 +11,7 @@ import {
   parseJourCivil,
   periodesSeChevauchent,
   premierChevauchement,
-} from "./congesCalcul";
+} from "./pointageCongeCalcul";
 
 // Calendrier d'octobre 2026 : lundi 12, mardi 13, mercredi 14, jeudi 15, vendredi 16, samedi 17, dimanche 18, lundi 19.
 const LUN = "2026-10-12";

@@ -12,7 +12,7 @@ import {
   type ServiceCollaborateur,
 } from "./pointageCircuit";
 import { resoudreDecideurJustification, refusDecideur, destinatairesDecideur } from "./justificationPointage";
-import { decideurPourStatutConge, refusDecideurConge, destinatairesEtapeConge, resoudreEtapeResponsable as etapeConge } from "./circuitConge";
+import { decideurPourStatutConge, refusDecideurConge, destinatairesEtapeConge, resoudreEtapeResponsable as etapeConge } from "./pointageConge";
 import { PERMISSION_RH_POINTAGE } from "./pointage-utils";
 import { POINTAGE_PERM } from "./pointagePermissions";
 
@@ -137,7 +137,7 @@ describe("indépendance : le noyau ne dépend d'aucun autre module", () => {
   });
   it("la permission du repli est la même pour les justifications et les congés (une seule constante)", async () => {
     const j = await import("./justificationPointage");
-    const c = await import("./circuitConge");
+    const c = await import("./pointageConge");
     expect(j.PERMISSION_DG_JUSTIFICATION).toBe(PERMISSION_DG_REPLI);
     expect(c.PERMISSION_DG_CONGE).toBe(PERMISSION_DG_REPLI);
   });

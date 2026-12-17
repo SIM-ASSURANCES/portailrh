@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { estJourNonOuvre } from "./pointageJoursOuvres";
 import { estJourNonOuvre as depuisPointageUtils } from "./pointage-utils";
-import { decompterJours, estJourOuvre, formatJourCivil, parseJourCivil } from "./congesCalcul";
+import { decompterJours, estJourOuvre, formatJourCivil, parseJourCivil } from "./pointageCongeCalcul";
 
 // Fusion Pointage/Congés, lot 2.2 : « jour ouvré » n'a qu'UNE règle. Le Pointage la lit sur des `Date`, les Congés sur des jours civils
 // `AAAA-MM-JJ` ; ce test prouve que les deux entrées donnent le même verdict pour chaque jour d'une année entière, avec ou sans férié.

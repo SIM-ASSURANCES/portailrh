@@ -199,7 +199,7 @@ export interface ParamsTransitionConge {
  * Effet sur les plages d'absence autorisée (R10) :
  *   - VALIDER : la demande est accordée, les plages de sa période deviennent définitives ;
  *   - SUPPRIMER_PLAGES : refus, modification demandée (O4, décision du 2026-10-19 : la protection ne joue que pendant l'attente du
- *     décideur) ou annulation. Les jours DÉJÀ PASSÉS restent couverts (la base tranche : voir `congesDb.ts`), sauf refus tardif avec
+ *     décideur) ou annulation. Les jours DÉJÀ PASSÉS restent couverts (la base tranche : voir `pointageCongeDb.ts`), sauf refus tardif avec
  *     la case « compter les jours passés » cochée (R11) ;
  *   - AUCUN : les plages provisoires restent (étape suivante, resoumission traitée à part).
  */

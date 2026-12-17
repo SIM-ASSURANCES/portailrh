@@ -1,7 +1,7 @@
 // Congés — règles PURES du rappel quotidien des demandes en attente (T10, 2026-10-20). Aucun accès base.
 
-import { LIBELLE_NATURE_CONGE, STATUTS_CONGE_EN_ATTENTE, type StatutCircuitConge } from "./circuitConge";
-import { ajouterJours, comparerJours, type JourCivil } from "./congesCalcul";
+import { LIBELLE_NATURE_CONGE, STATUTS_CONGE_EN_ATTENTE, type StatutCircuitConge } from "./pointageConge";
+import { ajouterJours, comparerJours, type JourCivil } from "./pointageCongeCalcul";
 import type { NatureConge } from "./generated/prisma/enums";
 
 export const DELAI_RAPPEL_CONGE_MS = 24 * 60 * 60 * 1000;

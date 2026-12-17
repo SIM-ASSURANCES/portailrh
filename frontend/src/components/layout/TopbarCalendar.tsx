@@ -18,7 +18,7 @@ import {
 import { fr } from "date-fns/locale";
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon } from "lucide-react";
 import { getJoursFeries, getMesPlagesConges } from "@/app/(dashboard)/pointage/rh/calendrier/actions";
-import { plageDuJour, type PlageCongeCalendrier } from "@/lib/conges/plagesCalendrier";
+import { plageDuJour, type PlageCongeCalendrier } from "@/lib/pointage/conges/plagesCalendrier";
 
 type JourFerieDb = {
   id: string;

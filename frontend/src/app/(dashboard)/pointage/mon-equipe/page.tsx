@@ -6,7 +6,7 @@ import { Badge, Card, EmptyState, PageHeader, StatCard } from "@/components/ui";
 import type { BadgeVariant } from "@/components/ui";
 import { VARIANTE_STATUT_JUSTIFICATION } from "@/components/pointage/justificationStatut";
 import { getSession } from "@/lib/auth";
-import { chargerNavConges } from "@/lib/conges/navigation";
+import { chargerNavConges } from "@/lib/pointage/conges/navigation";
 import { chargerEquipeResponsable } from "@/lib/equipe";
 import { compteurMenuJustificationsSession } from "@/lib/justificationsPointage";
 import { chargerPresenceJour } from "@/lib/presenceJour";

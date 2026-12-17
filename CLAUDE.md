@@ -6601,14 +6601,14 @@ rémunération des partenaires, clôture, comptabilité Odoo en lot 2). Document
 > `pointageJoursOuvres.ts` (règle unique du jour non ouvré ; risque latent hors serveur UTC, voir plan § 10), `pointageAbsence.ts` (source unique de l'absence autorisée, ex-`congesPointage.ts`
 > + `absencesDebut.ts`), `pointageNotifications.ts` ; `notifierDecideurJustification` (`lib/justificationsPointage.ts`) route les alertes au décideur. **Indépendance** : aucun import
 > Trésorerie ↔ Pointage dans `backend/src` (`circuitReorientationAbsence.ts` = copie Trésorerie, tests de parité et d'indépendance). **`pointage.gerer_jours_feries` créée** (migration
-> `20261217100000`, donnée par permission sœur à RH et DG ; vérifiée par l'écran `pointage/rh/calendrier`, lecture seule sans elle). Routes, menu et noms de fichiers de congés : lots 3 à 6,
-> **pas encore faits** (les écrans restent sous `/conges`).
+> `20261217100000`, donnée par permission sœur à RH et DG ; vérifiée par l'écran `pointage/rh/calendrier`, lecture seule sans elle). **Lot 3 fait** : fichiers de congés renommés en `pointageConge*` (backend) et
+> `lib/pointage/conges/*` (frontend). Routes et menu : lots 4 et 5, **pas encore faits** (les écrans restent sous `/conges`).
 
 La RH a son propre logiciel de congés (décision du 19/10). Le portail sert seulement à **demander** un congé, le **faire valider** (responsable du
 service, puis RH) et **ne compter aucune absence** pendant le congé. **Retirés** : soldes, types de congé, date d'embauche, pièces jointes,
 permissions de quelques heures (l'ancien module « Permissions d'absence » n'existe plus). Statuts (`StatutDemandeConge`) : `EN_ATTENTE_RESPONSABLE`,
 `EN_ATTENTE_RH`, `MODIFICATION_DEMANDEE`, `VALIDEE`, `REJETEE`, `ANNULEE`. Référence `CNG-AAAAMM-NNNN` (`genererReferenceConge`, sous verrou).
-Règles pures : `backend/src/circuitConge.ts`, `congesCalcul.ts`, `congesPasse.ts` ; écritures (une transaction, `RefusConge` annule tout) : `congesDb.ts`.
+Règles pures : `backend/src/pointageConge.ts`, `pointageCongeCalcul.ts`, `pointageCongePasse.ts` ; écritures (une transaction, `RefusConge` annule tout) : `pointageCongeDb.ts` (fichiers renommés au lot 3 de la fusion ; les passages historiques de ce document gardent leurs anciens noms : `circuitConge`, `congesDb`, `congesCalcul`, `congesPasse`, `congesRappels`, `congesVueEnsemble`).
 
 ### Règles R1 à R14
 
@@ -6685,7 +6685,7 @@ Quatre permissions de congés (depuis la fusion : module `pointage`, source uniq
 ### Écrans et routes (`frontend/src/app/(dashboard)/conges/`)
 
 Le layout garde la session (accès : `soumettre`, `valider_rh`, `consulter_tous`, responsable de service ou DG, sinon `/?error=acces_refuse_conges`) ;
-chaque page revérifie. Menu « Congés » et compteur « À décider » : `lib/conges/navigation.ts` ; carte dans « Mon équipe ».
+chaque page revérifie. Menu « Congés » et compteur « À décider » : `lib/pointage/conges/navigation.ts` ; carte dans « Mon équipe ».
 - `/conges` « Mes congés » et `/conges/nouvelle` (aperçu des jours ouvrés, `apercuConge`, mêmes contrôles que le dépôt) : `pointage.demander_conge`.
 - `/conges/a-decider` : responsable de service, `valider_rh` ou DG ; chacun ne voit que ce qu'il peut décider **maintenant** (`chargerFileDecisionConges`,
   du plus ancien au plus récent). `/conges/[id]` : frise (`friseConge`), historique, actions ; `/conges/[id]/modifier` : le demandeur.
@@ -6694,7 +6694,7 @@ chaque page revérifie. Menu « Congés » et compteur « À décider » : `lib/
   50 par page).
 - `GET /api/conges/export` : mêmes filtres (`filtresCongesDepuisRecherche`, 400 si invalides, 401, 403), **toutes** les lignes sans pagination,
   13 colonnes (`COLONNES_EXPORT_CONGE`).
-- Notifications (`lib/conges/notifier.ts`, catégorie `RH`) : dépôt → décideur de l'étape ; décision → demandeur et étape suivante ; annulation →
+- Notifications (`lib/pointage/conges/notifier.ts`, catégorie `RH`) : dépôt → décideur de l'étape ; décision → demandeur et étape suivante ; annulation →
   `destinatairesAnnulationConge` (jamais l'auteur) ; saisie RH → le salarié.
 
 ### Rappel quotidien

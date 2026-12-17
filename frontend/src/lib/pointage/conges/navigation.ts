@@ -1,7 +1,7 @@
 import { hasPermission } from "@/lib/auth";
 import { PERMISSION_DG_CONGE } from "backend";
 import type { ModuleCongeNav } from "@/components/layout/nav";
-import { chargerFileDecisionConges, type SessionPortail } from "@/lib/conges/lecture";
+import { chargerFileDecisionConges, type SessionPortail } from "@/lib/pointage/conges/lecture";
 
 /** Entrées de menu du module Congés ; les layouts du module restent les gardes d'accès. */
 export async function chargerNavConges(

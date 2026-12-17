@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { PageHeader } from "@/components/ui";
 import { getSession, hasPermission } from "@/lib/auth";
-import { aujourdhui } from "@/lib/conges/format";
+import { aujourdhui } from "@/lib/pointage/conges/format";
 import { jourCivilDepuisColonneDate, prisma } from "backend";
 
 import { DemandeCongeForm } from "../../DemandeCongeForm";

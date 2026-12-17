@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { MESSAGE_CONGE_DANS_LE_PASSE, refusDateDebutPassee } from "./congesPasse";
+import { MESSAGE_CONGE_DANS_LE_PASSE, refusDateDebutPassee } from "./pointageCongePasse";
 
 describe("Date de début d'un congé : jamais dans le passé", () => {
   it("la veille est refusée, avec la phrase de l'écran", () => {

@@ -4,7 +4,7 @@
  * recalculées), les absences autorisées et les absents de la même lecture que la page « Présence » de la RH.
  */
 
-import type { EtatPlageConge } from "./circuitConge";
+import type { EtatPlageConge } from "./pointageConge";
 
 export type CodeEtatJour =
   | "A_L_HEURE"

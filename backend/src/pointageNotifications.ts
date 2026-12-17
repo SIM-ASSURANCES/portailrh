@@ -2,7 +2,7 @@
 // Logique PURE : aucun accès base. L'ENVOI vers le décideur d'une étape (compte désigné ou porteurs d'une permission) est dans
 // `frontend/src/lib/justificationsPointage.ts` (`notifierDecideurJustification`), l'unique implémentation de ce routage.
 
-import type { StatutCircuitConge } from "./circuitConge";
+import type { StatutCircuitConge } from "./pointageConge";
 
 export interface ParamsDestinatairesAnnulationConge {
   /** Statut AVANT l'annulation (`DecisionConge.ancienStatut`). */

@@ -1472,7 +1472,7 @@ model PlageAbsenceAutorisee {
 // ============================================================
 //
 // Circuit : responsable du service d'abord (Service.responsableId, aucune permission), puis la RH (rôle porteur de
-// `conges.valider_rh`) ; repli DG si la RH est le demandeur (moteur pur backend/src/circuitConge.ts). Seul point de
+// `conges.valider_rh`) ; repli DG si la RH est le demandeur (moteur pur backend/src/pointageConge.ts). Seul point de
 // contact avec le Pointage : `PlageAbsenceAutorisee`.
 
 /// Nature d'une demande : un congé, ou une permission exceptionnelle (mariage, décès, naissance…). Même circuit.
@@ -1491,7 +1491,7 @@ enum StatutDemandeConge {
 }
 
 /// Demande de congé (module simplifié, 2026-10-19) : aucun solde, aucun type, aucune pièce jointe. Circuit : responsable du
-/// service puis RH (backend/src/circuitConge.ts). Les jours demandés sont couverts par des plages d'absence autorisée.
+/// service puis RH (backend/src/pointageConge.ts). Les jours demandés sont couverts par des plages d'absence autorisée.
 model DemandeConge {
   id                        String             @id @default(cuid())
   /// CNG-AAAAMM-NNNN, calculée sous verrou consultatif dans la transaction de création.

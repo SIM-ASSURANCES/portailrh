@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { Button, Textarea } from "@/components/ui";
-import { frDate } from "@/lib/conges/format";
+import { frDate } from "@/lib/pointage/conges/format";
 import type { ActionsPossiblesConge, ActionState } from "backend";
 import {
   annulerCongeAction,

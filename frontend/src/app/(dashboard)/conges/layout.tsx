@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { getSession, hasPermission } from "@/lib/auth";
 import { PERMISSION_DG_CONGE, prisma } from "backend";
-import { chargerFileDecisionConges } from "@/lib/conges/lecture";
+import { chargerFileDecisionConges } from "@/lib/pointage/conges/lecture";
 import { SousNavConges, type LienSousNav } from "./SousNavConges";
 
 /**

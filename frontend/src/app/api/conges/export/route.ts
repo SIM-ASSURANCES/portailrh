@@ -2,7 +2,7 @@ import ExcelJS from "exceljs";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { getSession, hasPermission } from "@/lib/auth";
-import { aujourdhui } from "@/lib/conges/format";
+import { aujourdhui } from "@/lib/pointage/conges/format";
 import {
   COLONNES_EXPORT_CONGE,
   filtresCongesDepuisRecherche,

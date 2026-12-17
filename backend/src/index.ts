@@ -67,14 +67,14 @@ export * from "./reinitialisationEtapesDb";
 export * from "./comptesDeTest";
 
 export * from "./pointagePermissions";
-export * from "./congesCalcul";
-export * from "./circuitConge";
+export * from "./pointageCongeCalcul";
+export * from "./pointageConge";
 export * from "./pointageNotifications";
-export * from "./congesPasse";
-export * from "./congesDb";
-export * from "./congesVueEnsemble";
-export * from "./congesVueEnsembleDb";
-export * from "./congesRappels";
+export * from "./pointageCongePasse";
+export * from "./pointageCongeDb";
+export * from "./pointageCongeVueEnsemble";
+export * from "./pointageCongeVueEnsembleDb";
+export * from "./pointageCongeRappels";
 // Gestion Compta (GC-1f) : formats d'import, lecture de tableurs, exports CSV. Les noms sont tous suffixés ou préfixés
 // « Cpt » / « CPT_ » pour ne pas entrer en collision avec d'autres modules. `cptAudit` et `cptParametres` ne sont PAS réexportés en bloc
 // (`ecrireAudit`, `assemblerParametres`…) : ré-exports nommés.

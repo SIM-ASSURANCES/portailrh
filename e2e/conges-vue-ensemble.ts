@@ -1,4 +1,4 @@
-// Congés — vérification de la VUE D'ENSEMBLE et de l'EXPORT (backend/src/congesVueEnsemble.ts, congesVueEnsembleDb.ts)
+// Congés — vérification de la VUE D'ENSEMBLE et de l'EXPORT (backend/src/pointageCongeVueEnsemble.ts, pointageCongeVueEnsembleDb.ts)
 // sur une base PostgreSQL jetable, sans navigateur.
 //
 //   DATABASE_URL=postgresql://postgres:pw@localhost:55498/conges_jetable npx tsx e2e/conges-vue-ensemble.ts

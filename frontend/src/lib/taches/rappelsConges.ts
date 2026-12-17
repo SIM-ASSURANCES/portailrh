@@ -7,7 +7,7 @@ import {
   prisma,
   rappelCongeDu,
 } from "backend";
-import { aujourdhui } from "@/lib/conges/format";
+import { aujourdhui } from "@/lib/pointage/conges/format";
 import { notify } from "@/lib/notifications";
 
 export interface BilanRappelsConges {

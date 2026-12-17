@@ -1,6 +1,6 @@
 // Pointage (Congés compris) — LA règle du jour non ouvré (fusion, lot 2.2). Logique PURE.
 //
-// Avant la fusion elle vivait dans `pointage-utils.ts` (Pointage et détection des absences) ; `congesCalcul.ts` l'appelait déjà
+// Avant la fusion elle vivait dans `pointage-utils.ts` (Pointage et détection des absences) ; `pointageCongeCalcul.ts` l'appelait déjà
 // (`estJourOuvre` n'en est que l'adaptation sur des jours civils `AAAA-MM-JJ`) : il n'y a donc jamais eu deux règles, seulement deux façons
 // de lui fournir les données. Le test `pointageJoursOuvres.test.ts` fixe cette règle commune.
 //

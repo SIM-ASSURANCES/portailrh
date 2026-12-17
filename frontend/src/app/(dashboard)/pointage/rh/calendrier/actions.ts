@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma, jourCivilDepuisColonneDate } from "backend";
-import type { PlageCongeCalendrier } from "@/lib/conges/plagesCalendrier";
+import type { PlageCongeCalendrier } from "@/lib/pointage/conges/plagesCalendrier";
 import { getSession } from "@/lib/auth";
 import { hasPermission } from "@/lib/auth";
 import { POINTAGE_PERM } from "backend/client";

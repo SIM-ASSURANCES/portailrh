@@ -1,6 +1,6 @@
 // Congés — application en base (module simplifié, 2026-10-19). Toujours dans la transaction de l'appelant.
 //
-// Les règles sont dans `congesCalcul.ts` (jours ouvrés, chevauchement) et `circuitConge.ts` (qui décide, quelle transition) :
+// Les règles sont dans `pointageCongeCalcul.ts` (jours ouvrés, chevauchement) et `pointageConge.ts` (qui décide, quelle transition) :
 // ce fichier ne fait que LIRE le contexte et ÉCRIRE le résultat, avec ces garanties :
 //   - chaque changement de statut est un `updateMany` conditionné au statut lu, sous un verrou de ligne sur la demande
 //     (`SELECT … FOR UPDATE`) puis le verrou du collaborateur (ordre constant : ligne, collaborateur, référence) ;
@@ -11,7 +11,7 @@
 //   - JOURS DÉJÀ PASSÉS : une plage d'un jour antérieur à aujourd'hui n'est JAMAIS retirée, sauf refus tardif avec la case
 //     « compter les jours passés » cochée (R11, qui crée alors les absences). Raison : la tâche des absences réexamine la veille ;
 //     retirer la plage d'hier ferait créer l'absence que le décideur a choisi de ne pas compter. L'état affiché d'un tel jour
-//     passe par `etatPlageConge` (circuitConge.ts), jamais par le seul champ `provisoire`.
+//     passe par `etatPlageConge` (pointageConge.ts), jamais par le seul champ `provisoire`.
 // Un refus métier en cours d'écriture est une `RefusConge` : la transaction est annulée en entier (`transactionConge`),
 // aucune écriture partielle ne subsiste.
 
@@ -36,7 +36,7 @@ import {
   type ActeurConge,
   type ContexteCircuitConge,
   type StatutCircuitConge,
-} from "./circuitConge";
+} from "./pointageConge";
 import {
   ajouterJours,
   colonneDateDepuisJourCivil,
@@ -50,8 +50,8 @@ import {
   premierChevauchement,
   type DecompteJours,
   type JourCivil,
-} from "./congesCalcul";
-import { refusDateDebutPassee } from "./congesPasse";
+} from "./pointageCongeCalcul";
+import { refusDateDebutPassee } from "./pointageCongePasse";
 
 export type Db = Prisma.TransactionClient;
 

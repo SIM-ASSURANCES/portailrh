@@ -19,7 +19,7 @@ import {
 } from "backend";
 import type { Prisma } from "backend";
 import { getSession } from "@/lib/auth";
-import { aujourdhui } from "@/lib/conges/format";
+import { aujourdhui } from "@/lib/pointage/conges/format";
 
 export type SessionPortail = NonNullable<Awaited<ReturnType<typeof getSession>>>;
 

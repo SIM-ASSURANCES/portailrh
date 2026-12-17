@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { StatutCircuitConge } from "./circuitConge";
-import { DELAI_RAPPEL_CONGE_MS, messageRappelConge, prioriteRappelConge, rappelCongeDu } from "./congesRappels";
+import type { StatutCircuitConge } from "./pointageConge";
+import { DELAI_RAPPEL_CONGE_MS, messageRappelConge, prioriteRappelConge, rappelCongeDu } from "./pointageCongeRappels";
 
 const now = new Date("2026-10-20T08:30:00.000Z");
 const ilYA = (ms: number) => new Date(now.getTime() - ms);

@@ -4,8 +4,8 @@ import { redirect } from "next/navigation";
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Select } from "@/components/ui";
 import { VARIANTE_STATUT_CONGE } from "@/components/conges/statutConge";
 import { getSession, hasPermission } from "@/lib/auth";
-import { aujourdhui, frDate, libelleJours } from "@/lib/conges/format";
-import { listerTousConges } from "@/lib/conges/lecture";
+import { aujourdhui, frDate, libelleJours } from "@/lib/pointage/conges/format";
+import { listerTousConges } from "@/lib/pointage/conges/lecture";
 import {
   ajouterJours,
   filtresCongesDepuisRecherche,

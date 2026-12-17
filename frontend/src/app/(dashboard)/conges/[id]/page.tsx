@@ -6,8 +6,8 @@ import { DecisionConge } from "@/components/conges/DecisionConge";
 import { FriseConge } from "@/components/conges/FriseConge";
 import { VARIANTE_STATUT_CONGE } from "@/components/conges/statutConge";
 import { getSession } from "@/lib/auth";
-import { frDate, frDateHeure, libelleJours } from "@/lib/conges/format";
-import { chargerDetailConge } from "@/lib/conges/lecture";
+import { frDate, frDateHeure, libelleJours } from "@/lib/pointage/conges/format";
+import { chargerDetailConge } from "@/lib/pointage/conges/lecture";
 import { LIBELLE_NATURE_CONGE, LIBELLE_STATUT_CONGE } from "backend";
 
 const LIBELLE_ACTION: Record<string, string> = {

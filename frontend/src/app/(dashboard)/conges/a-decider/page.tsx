@@ -4,8 +4,8 @@ import { redirect } from "next/navigation";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { VARIANTE_STATUT_CONGE } from "@/components/conges/statutConge";
 import { getSession } from "@/lib/auth";
-import { frDate, frDateInstant, libelleJours } from "@/lib/conges/format";
-import { chargerFileDecisionConges } from "@/lib/conges/lecture";
+import { frDate, frDateInstant, libelleJours } from "@/lib/pointage/conges/format";
+import { chargerFileDecisionConges } from "@/lib/pointage/conges/lecture";
 import {
   LIBELLE_NATURE_CONGE,
   LIBELLE_STATUT_CONGE,

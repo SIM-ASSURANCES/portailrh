@@ -4,7 +4,7 @@
 // coup) reste hors périmètre, en attente de la RH.
 
 // Type seul (effacé à la compilation) : ce fichier n'importe rien d'exécutable, il reste sûr pour le navigateur.
-import type { JourCivil } from "./congesCalcul";
+import type { JourCivil } from "./pointageCongeCalcul";
 
 export const MESSAGE_CONGE_DANS_LE_PASSE =
   "La date de début ne peut pas être dans le passé : un congé exige une autorisation préalable (art. 12 du règlement).";

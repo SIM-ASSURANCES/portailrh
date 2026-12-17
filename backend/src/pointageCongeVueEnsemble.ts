@@ -2,7 +2,7 @@
 // Logique PURE : aucun accès base, partagée entre l'écran `/conges/toutes` et la route `GET /api/conges/export`.
 
 import type { NatureConge } from "./generated/prisma/enums";
-import { LIBELLE_NATURE_CONGE, LIBELLE_STATUT_CONGE, type StatutCircuitConge } from "./circuitConge";
+import { LIBELLE_NATURE_CONGE, LIBELLE_STATUT_CONGE, type StatutCircuitConge } from "./pointageConge";
 import {
   ajouterJours,
   colonneDateDepuisJourCivil,
@@ -12,7 +12,7 @@ import {
   MAX_JOURS_PERIODE,
   parseJourCivil,
   type JourCivil,
-} from "./congesCalcul";
+} from "./pointageCongeCalcul";
 
 export const STATUTS_CONGE_VUE_ENSEMBLE: readonly StatutCircuitConge[] = [
   "EN_ATTENTE_RESPONSABLE",

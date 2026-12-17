@@ -11,7 +11,7 @@ import {
   type SoumissionConge,
 } from "backend";
 import { notify } from "@/lib/notifications";
-import { frDate } from "@/lib/conges/format";
+import { frDate } from "@/lib/pointage/conges/format";
 
 function destinatairesUniques(ids: readonly string[], auteurId: string): string[] {
   return [...new Set(ids)].filter((id) => id !== auteurId);

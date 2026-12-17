@@ -6,12 +6,12 @@
 //   - `etatCongePlage` / `etatCongeDuJour` / `libelleAbsenceAutorisee` : COMMENT le jour s'affiche (en congé, en attente, protégé) ;
 //   - `syntheseCongesPeriode` : combien de jours de congé compte une période ;
 //   - `dateDebutAbsences` : à partir de quelle date la tâche peut créer des absences.
-// L'état d'une plage passe toujours par `etatPlageConge` (circuitConge.ts), jamais par le seul champ `provisoire`. Aucun calcul de retard ici.
+// L'état d'une plage passe toujours par `etatPlageConge` (pointageConge.ts), jamais par le seul champ `provisoire`. Aucun calcul de retard ici.
 // Auparavant : `congesPointage.ts`, `absencesDebut.ts` et deux fonctions de `pointage-utils.ts`.
 
 import { fusionnerPlages, parseTimeStringToMinutes, type PlageHoraire } from "./pointage-utils";
-import { etatPlageConge, LIBELLE_ETAT_PLAGE_CONGE, type EtatPlageConge, type StatutCircuitConge } from "./circuitConge";
-import { estJourOuvre, formatJourCivil, type JourCivil } from "./congesCalcul";
+import { etatPlageConge, LIBELLE_ETAT_PLAGE_CONGE, type EtatPlageConge, type StatutCircuitConge } from "./pointageConge";
+import { estJourOuvre, formatJourCivil, type JourCivil } from "./pointageCongeCalcul";
 
 /** Plage telle que lue en base (champs utiles seulement). */
 export interface PlageAbsenceLue {

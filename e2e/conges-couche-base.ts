@@ -1,4 +1,4 @@
-// Congés — vérification de la COUCHE BASE (backend/src/congesDb.ts) sur une base PostgreSQL jetable, sans navigateur.
+// Congés — vérification de la COUCHE BASE (backend/src/pointageCongeDb.ts) sur une base PostgreSQL jetable, sans navigateur.
 //
 //   DATABASE_URL=postgresql://postgres:pw@localhost:5432/jetable npx tsx e2e/conges-couche-base.ts
 //

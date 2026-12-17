@@ -50,7 +50,7 @@ describe("indépendance Trésorerie ↔ Pointage (règle du lot 2.5)", () => {
 
   // Fichiers du module Pointage (congés compris) et de la Trésorerie, par leur nom (convention du projet : un préfixe par domaine).
   const estPointage = (n: string) =>
-    /^(pointage|justificationPointage|circuitConge|conges|equipe|planificateur|relances|jourNonOuvre|decideurJustification|clotureInitiale|absences)/.test(n);
+    /^(pointage|justificationPointage|equipe|planificateur|relances|jourNonOuvre|decideurJustification|clotureInitiale|absences)/.test(n);
   const estTresorerie = (n: string) =>
     /^(circuitDemande|circuitReorientation|circuitReprise|circuitEvenements|circuitNotifications|circuitLignes|tresorerie|budgets|regularisation|reglement|retourExterne|retourNul|reportingArbre|reportingDemande|clotureDemande|etatArticles|parcoursArticle|decisionArticles|categorisationObligatoire|soumissionDG|beneficiaireArticles|dateLivraisonArticle|motifLigne|motifReglement|motifEchange)/.test(n);
 
