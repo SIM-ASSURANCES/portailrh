@@ -1,0 +1,236 @@
+{
+  "version": 1,
+  "genereLe": "2026-12-17T11:20:52.638Z",
+  "modules": [
+    {
+      "key": "conges",
+      "label": "Congés",
+      "isActive": true
+    },
+    {
+      "key": "pointage",
+      "label": "Pointage RH",
+      "isActive": true
+    }
+  ],
+  "permissions": [
+    {
+      "cle": "conges.annuler",
+      "canonique": "conges.annuler",
+      "module": "conges",
+      "label": "Annuler un congé, même commencé"
+    },
+    {
+      "cle": "conges.consulter_tous",
+      "canonique": "conges.consulter_tous",
+      "module": "conges",
+      "label": "Consulter les congés de tous les employés et les exporter"
+    },
+    {
+      "cle": "conges.soumettre",
+      "canonique": "conges.soumettre",
+      "module": "conges",
+      "label": "Demander un congé, consulter les siens"
+    },
+    {
+      "cle": "conges.valider_rh",
+      "canonique": "conges.valider_rh",
+      "module": "conges",
+      "label": "Valider un congé (étape RH), enregistrer un congé pour un salarié"
+    },
+    {
+      "cle": "pointage.consulter_historique",
+      "canonique": "pointage.consulter_historique",
+      "module": "pointage",
+      "label": "Consulter son propre historique de pointage"
+    },
+    {
+      "cle": "pointage.consulter_tous",
+      "canonique": "pointage.consulter_tous",
+      "module": "pointage",
+      "label": "Consulter les pointages de tous les employés"
+    },
+    {
+      "cle": "pointage.corriger_pointage",
+      "canonique": "pointage.corriger_pointage",
+      "module": "pointage",
+      "label": "Corriger un pointage"
+    },
+    {
+      "cle": "pointage.gerer_horaires",
+      "canonique": "pointage.gerer_horaires",
+      "module": "pointage",
+      "label": "Paramétrer les horaires de référence"
+    },
+    {
+      "cle": "pointage.pointage_exceptionnel",
+      "canonique": "pointage.pointage_exceptionnel",
+      "module": "pointage",
+      "label": "Pointer à la place d'un collaborateur"
+    },
+    {
+      "cle": "pointage.pointer",
+      "canonique": "pointage.pointer",
+      "module": "pointage",
+      "label": "Pointer (arrivée / départ)"
+    },
+    {
+      "cle": "pointage.reinitialiser",
+      "canonique": "pointage.reinitialiser",
+      "module": "pointage",
+      "label": "Réinitialiser les données du Pointage avant sa mise en service"
+    },
+    {
+      "cle": "pointage.voir_dashboard_rh",
+      "canonique": "pointage.voir_dashboard_rh",
+      "module": "pointage",
+      "label": "Voir le dashboard RH"
+    },
+    {
+      "cle": "pointage.voir_reporting",
+      "canonique": "pointage.voir_reporting",
+      "module": "pointage",
+      "label": "Voir le reporting RH"
+    }
+  ],
+  "roles": [
+    {
+      "name": "Admin",
+      "estAdmin": true,
+      "nbComptesActifs": 1,
+      "permissions": [
+        "pointage.reinitialiser"
+      ]
+    },
+    {
+      "name": "Assistant Finance",
+      "estAdmin": false,
+      "nbComptesActifs": 1,
+      "permissions": [
+        "conges.soumettre"
+      ]
+    },
+    {
+      "name": "Collaborateur",
+      "estAdmin": false,
+      "nbComptesActifs": 5,
+      "permissions": [
+        "conges.soumettre",
+        "pointage.consulter_historique",
+        "pointage.pointer"
+      ]
+    },
+    {
+      "name": "Compta – Commercial",
+      "estAdmin": false,
+      "nbComptesActifs": 1,
+      "permissions": []
+    },
+    {
+      "name": "Compta – Comptable",
+      "estAdmin": false,
+      "nbComptesActifs": 1,
+      "permissions": []
+    },
+    {
+      "name": "Compta – Direction",
+      "estAdmin": false,
+      "nbComptesActifs": 1,
+      "permissions": []
+    },
+    {
+      "name": "Compta – Production",
+      "estAdmin": false,
+      "nbComptesActifs": 1,
+      "permissions": []
+    },
+    {
+      "name": "Compta – RFCRH",
+      "estAdmin": false,
+      "nbComptesActifs": 1,
+      "permissions": []
+    },
+    {
+      "name": "DG",
+      "estAdmin": false,
+      "nbComptesActifs": 1,
+      "permissions": [
+        "conges.consulter_tous",
+        "conges.soumettre",
+        "pointage.consulter_tous",
+        "pointage.voir_dashboard_rh",
+        "pointage.voir_reporting"
+      ]
+    },
+    {
+      "name": "Finance",
+      "estAdmin": false,
+      "nbComptesActifs": 1,
+      "permissions": [
+        "conges.soumettre"
+      ]
+    },
+    {
+      "name": "RH",
+      "estAdmin": false,
+      "nbComptesActifs": 1,
+      "permissions": [
+        "conges.annuler",
+        "conges.consulter_tous",
+        "conges.soumettre",
+        "conges.valider_rh",
+        "pointage.consulter_historique",
+        "pointage.consulter_tous",
+        "pointage.corriger_pointage",
+        "pointage.gerer_horaires",
+        "pointage.pointage_exceptionnel",
+        "pointage.pointer",
+        "pointage.voir_dashboard_rh",
+        "pointage.voir_reporting"
+      ]
+    }
+  ],
+  "delegations": [],
+  "donnees": [
+    {
+      "table": "Absence",
+      "lignes": 0,
+      "empreinte": null
+    },
+    {
+      "table": "CorrectionPointage",
+      "lignes": 0,
+      "empreinte": null
+    },
+    {
+      "table": "DemandeConge",
+      "lignes": 0,
+      "empreinte": null
+    },
+    {
+      "table": "JourFerie",
+      "lignes": 0,
+      "empreinte": null
+    },
+    {
+      "table": "JustificationPointage",
+      "lignes": 0,
+      "empreinte": null
+    },
+    {
+      "table": "ParametrageHoraire",
+      "lignes": 1,
+      "empreinte": "5eacc133575eb264e5cd8642b545ec36"
+    },
+    {
+      "table": "PlageAbsenceAutorisee",
+      "lignes": 0,
+      "empreinte": null
+    },
+    {
+      "table": "Pointage",
+      "lignes": 0,
+      "empreinte": null
+    }
+  ]
+}
