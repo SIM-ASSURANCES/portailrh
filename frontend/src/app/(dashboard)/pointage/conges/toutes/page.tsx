@@ -1,3 +1,4 @@
+import { ROUTES_CONGES, routeConge, routeCongesToutes, routeExportConges } from "backend/client";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -60,7 +61,7 @@ function construireHrefPage(params: SearchParamsVueEnsemble, page: number): stri
   if (params.statut) qs.set("statut", params.statut);
   if (params.nature) qs.set("nature", params.nature);
   if (page > 1) qs.set("page", String(page));
-  return `/conges/toutes?${qs.toString()}`;
+  return routeCongesToutes(qs.toString());
 }
 
 export default async function ToutesLesDemandesPage({
@@ -137,7 +138,7 @@ export default async function ToutesLesDemandesPage({
     : { lignes: [], total: 0 };
 
   const searchExport = construireSearchExport(params);
-  const hrefExport = searchExport ? `/api/conges/export?${searchExport}` : "/api/conges/export";
+  const hrefExport = routeExportConges(searchExport || undefined);
   const nbPages = Math.max(1, Math.ceil(donnees.total / TAILLE_PAGE));
 
   return (
@@ -213,7 +214,7 @@ export default async function ToutesLesDemandesPage({
             Filtrer
           </Button>
           <Link
-            href="/conges/toutes"
+            href={ROUTES_CONGES.toutes}
             className="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-foreground"
           >
             Effacer
@@ -268,9 +269,9 @@ export default async function ToutesLesDemandesPage({
 
 function OngletsNavigation({ ongletActif }: { ongletActif: OngletVueEnsemble }) {
   const onglets: { cle: OngletVueEnsemble; label: string; href: string }[] = [
-    { cle: "aujourdhui", label: "En congé aujourd’hui", href: "/conges/toutes?onglet=aujourdhui" },
-    { cle: "a-venir", label: "À venir", href: "/conges/toutes?onglet=a-venir" },
-    { cle: "toutes", label: "Toutes les demandes", href: "/conges/toutes?onglet=toutes" },
+    { cle: "aujourdhui", label: "En congé aujourd’hui", href: routeCongesToutes("onglet=aujourdhui") },
+    { cle: "a-venir", label: "À venir", href: routeCongesToutes("onglet=a-venir") },
+    { cle: "toutes", label: "Toutes les demandes", href: routeCongesToutes("onglet=toutes") },
   ];
 
   return (
@@ -316,7 +317,7 @@ function ListeCongesVueEnsemble({
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
                   <Link
-                    href={`/conges/${demande.id}`}
+                    href={routeConge(demande.id)}
                     className="font-bold text-primary underline-offset-2 hover:underline"
                   >
                     {demande.reference}
@@ -360,7 +361,7 @@ function ListeCongesVueEnsemble({
               <tr key={demande.id} className="hover:bg-muted/50">
                 <td className="px-4 py-3 font-semibold">
                   <Link
-                    href={`/conges/${demande.id}`}
+                    href={routeConge(demande.id)}
                     className="text-primary underline-offset-2 hover:underline"
                   >
                     {demande.reference}

@@ -6602,7 +6602,10 @@ rémunération des partenaires, clôture, comptabilité Odoo en lot 2). Document
 > + `absencesDebut.ts`), `pointageNotifications.ts` ; `notifierDecideurJustification` (`lib/justificationsPointage.ts`) route les alertes au décideur. **Indépendance** : aucun import
 > Trésorerie ↔ Pointage dans `backend/src` (`circuitReorientationAbsence.ts` = copie Trésorerie, tests de parité et d'indépendance). **`pointage.gerer_jours_feries` créée** (migration
 > `20261217100000`, donnée par permission sœur à RH et DG ; vérifiée par l'écran `pointage/rh/calendrier`, lecture seule sans elle). **Lot 3 fait** : fichiers de congés renommés en `pointageConge*` (backend) et
-> `lib/pointage/conges/*` (frontend). Routes et menu : lots 4 et 5, **pas encore faits** (les écrans restent sous `/conges`).
+> `lib/pointage/conges/*` (frontend). **Lot 4 fait** : les écrans de congés sont sous `/pointage/conges/**` et l'export sous `/api/pointage/conges/export` ;
+> toutes les adresses viennent de `backend/src/pointageRoutes.ts` (`ROUTES_CONGES`, `routeConge(id)`…, plus aucune adresse `/conges` écrite à la main : test) ; les ANCIENNES adresses
+> redirigent en 308 (liste dans `frontend/redirections-pointage.mjs`, lue par `next.config.ts`, conservée indéfiniment) ; `/conges` est ajouté aux préfixes de retour après connexion
+> (`cheminRetour.ts`). La file « À décider » des congés est provisoirement `/pointage/conges/a-decider` ; la file unifiée `/pointage/a-decider` et le menu fusionné : lot 5, **pas encore fait**.
 
 La RH a son propre logiciel de congés (décision du 19/10). Le portail sert seulement à **demander** un congé, le **faire valider** (responsable du
 service, puis RH) et **ne compter aucune absence** pendant le congé. **Retirés** : soldes, types de congé, date d'embauche, pièces jointes,
@@ -6631,7 +6634,7 @@ Règles pures : `backend/src/pointageConge.ts`, `pointageCongeCalcul.ts`, `point
   modification (motif ≥ 3 caractères). Observation RH facultative (500 car.), à l'étape RH seulement (`controlerObservationRH`). Le droit de décider
   se lit sur le RÔLE (`session.rolePermissions`), jamais sur une délégation. Les boutons impossibles restent visibles, grisés avec la raison
   (`actionsPossiblesConge`).
-- **R8 Modification** : seul le demandeur renvoie (`/conges/[id]/modifier`, `resoumettreConge`) ; nature, motif et dates sont recontrôlés (R2 à R5), le
+- **R8 Modification** : seul le demandeur renvoie (`/pointage/conges/[id]/modifier`, `resoumettreConge`) ; nature, motif et dates sont recontrôlés (R2 à R5), le
   parcours est recalculé, les décisions et l'observation sont effacées (l'historique les garde), les plages sont remplacées (R10).
 - **R9 Annulation** (`transitionConge`, motif ≥ 3) : jamais une demande déjà rejetée ou annulée ; le **demandeur** tant que `dateDebut` n'est pas
   atteinte (`MESSAGE_CONGE_COMMENCE` ensuite) ; un compte dont le RÔLE porte `pointage.annuler_conge`, **à tout moment** (c'est la RH après le début).
@@ -6657,7 +6660,7 @@ provisoire d'une demande en attente → « Congé en attente de validation » ; 
 « Non compté absent (demande non validée à temps) ». Plusieurs plages le même jour : la plus forte l'emporte (`etatCongeDuJour`). Affichée dans
 « Présence du jour » (onglet « Absence autorisée », `libelleAbsenceAutorisee`), « Mon équipe » (`etatJourMembre`, `equipe.ts`), le reporting
 RH et son export (`pointageReporting.ts` : colonnes « Jours de congé », qui ne compte que les jours ouvrés « En congé », et « Pointé pendant un
-congé »). L'export `/api/conges/export` donne le statut de la DEMANDE, pas l'état d'une journée.
+congé »). L'export `/api/pointage/conges/export` donne le statut de la DEMANDE, pas l'état d'une journée.
 
 ### Plages retirées : annulation, refus, modification (décision du 20/10, Thierry)
 
@@ -6680,19 +6683,19 @@ Quatre permissions de congés (depuis la fusion : module `pointage`, source uniq
 - **Lues sur le RÔLE** : `pointage.valider_conge` (étape RH, saisie RH ; non délégable, `PERMISSIONS_DECISION_NON_DELEGABLES`), `treso.decider_dg` (repli),
   `pointage.annuler_conge`. `soumettre` et `consulter_tous` passent par `hasPermission` (rôle + délégations).
 - **Responsable de service, sans permission** : désigné par `Service.responsableId`, comme « Mon équipe » ; il accède à « À décider » et au détail des
-  demandes de son service. Sans `pointage.demander_conge`, `/conges` et `/conges/nouvelle` le redirigent vers « À décider ».
+  demandes de son service. Sans `pointage.demander_conge`, `/pointage/conges` et `/pointage/conges/nouvelle` le redirigent vers « À décider ».
 
-### Écrans et routes (`frontend/src/app/(dashboard)/conges/`)
+### Écrans et routes (`frontend/src/app/(dashboard)/pointage/conges/`)
 
 Le layout garde la session (accès : `soumettre`, `valider_rh`, `consulter_tous`, responsable de service ou DG, sinon `/?error=acces_refuse_conges`) ;
 chaque page revérifie. Menu « Congés » et compteur « À décider » : `lib/pointage/conges/navigation.ts` ; carte dans « Mon équipe ».
-- `/conges` « Mes congés » et `/conges/nouvelle` (aperçu des jours ouvrés, `apercuConge`, mêmes contrôles que le dépôt) : `pointage.demander_conge`.
-- `/conges/a-decider` : responsable de service, `valider_rh` ou DG ; chacun ne voit que ce qu'il peut décider **maintenant** (`chargerFileDecisionConges`,
-  du plus ancien au plus récent). `/conges/[id]` : frise (`friseConge`), historique, actions ; `/conges/[id]/modifier` : le demandeur.
-- `/conges/saisie-rh` : `pointage.valider_conge`. `/conges/toutes` : `consulter_tous` ou `valider_rh`, 3 onglets en GET (« En congé aujourd'hui »,
+- `/pointage/conges` « Mes congés » et `/pointage/conges/nouvelle` (aperçu des jours ouvrés, `apercuConge`, mêmes contrôles que le dépôt) : `pointage.demander_conge`.
+- `/pointage/conges/a-decider` : responsable de service, `valider_rh` ou DG ; chacun ne voit que ce qu'il peut décider **maintenant** (`chargerFileDecisionConges`,
+  du plus ancien au plus récent). `/pointage/conges/[id]` : frise (`friseConge`), historique, actions ; `/pointage/conges/[id]/modifier` : le demandeur.
+- `/pointage/conges/saisie-rh` : `pointage.valider_conge`. `/pointage/conges/toutes` : `consulter_tous` ou `valider_rh`, 3 onglets en GET (« En congé aujourd'hui »,
   « À venir » = début dans 30 jours, « Toutes les demandes » : filtres du / au / service / statut / nature, défaut mois en cours et statut Validée,
   50 par page).
-- `GET /api/conges/export` : mêmes filtres (`filtresCongesDepuisRecherche`, 400 si invalides, 401, 403), **toutes** les lignes sans pagination,
+- `GET /api/pointage/conges/export` : mêmes filtres (`filtresCongesDepuisRecherche`, 400 si invalides, 401, 403), **toutes** les lignes sans pagination,
   13 colonnes (`COLONNES_EXPORT_CONGE`).
 - Notifications (`lib/pointage/conges/notifier.ts`, catégorie `RH`) : dépôt → décideur de l'étape ; décision → demandeur et étape suivante ; annulation →
   `destinatairesAnnulationConge` (jamais l'auteur) ; saisie RH → le salarié.

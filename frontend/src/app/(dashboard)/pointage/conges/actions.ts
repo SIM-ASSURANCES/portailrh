@@ -1,5 +1,6 @@
 "use server";
 
+import { ROUTES_CONGES, routeConge } from "backend/client";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -40,10 +41,10 @@ type EntreeCongeInput = z.infer<typeof entreeSchema>;
 type SessionPortail = NonNullable<Awaited<ReturnType<typeof getSession>>>;
 
 function revalider(demandeId?: string) {
-  revalidatePath("/conges");
-  revalidatePath("/conges/a-decider");
-  revalidatePath("/conges/toutes");
-  if (demandeId) revalidatePath(`/conges/${demandeId}`);
+  revalidatePath(ROUTES_CONGES.mesConges);
+  revalidatePath(ROUTES_CONGES.aDecider);
+  revalidatePath(ROUTES_CONGES.toutes);
+  if (demandeId) revalidatePath(routeConge(demandeId));
   publishDataChanged();
 }
 

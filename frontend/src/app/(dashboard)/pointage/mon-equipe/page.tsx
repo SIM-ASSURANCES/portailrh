@@ -1,3 +1,4 @@
+import { ROUTES_CONGES } from "backend/client";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { format } from "date-fns";
@@ -98,7 +99,7 @@ export default async function MonEquipePage({ searchParams }: { searchParams: Pr
 
       {congesADecider !== null ? (
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4" data-section="conges-a-decider">
-          <StatCard icon="calendar" tone="info" label="Congés à décider" value={congesADecider} href="/conges/a-decider" />
+          <StatCard icon="calendar" tone="info" label="Congés à décider" value={congesADecider} href={ROUTES_CONGES.aDecider} />
         </div>
       ) : null}
 

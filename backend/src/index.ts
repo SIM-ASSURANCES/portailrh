@@ -21,6 +21,7 @@ export * from "./pointageReporting";
 export * from "./pointage-utils";
 export * from "./justificationPointage";
 export * from "./pointageCircuit";
+export * from "./pointageRoutes";
 export * from "./pointageCircuitDb";
 export * from "./cheminRetour";
 export * from "./planificateur";

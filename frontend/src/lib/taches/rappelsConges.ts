@@ -1,3 +1,4 @@
+import { routeConge } from "backend/client";
 import {
   chargerContexteCircuit,
   destinatairesEtapeConge,
@@ -96,7 +97,7 @@ export async function executerRappelsConges(): Promise<BilanRappelsConges> {
             userId,
             titre: "Demande de congé en attente",
             message,
-            lien: `/conges/${d.id}`,
+            lien: routeConge(d.id),
             priority,
             category: "RH",
           })

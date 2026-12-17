@@ -1,3 +1,4 @@
+import { routeConge } from "backend/client";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -37,7 +38,7 @@ export default async function CongesADeciderPage() {
         <ul className="space-y-3">
           {file.map((demande) => (
             <li key={demande.id}>
-              <Link href={`/conges/${demande.id}`} className="block">
+              <Link href={routeConge(demande.id)} className="block">
                 <Card className="card-shadow-hover space-y-2 p-4 transition-transform motion-safe:hover:-translate-y-0.5 sm:p-5">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">

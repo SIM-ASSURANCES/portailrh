@@ -1,3 +1,4 @@
+import { ROUTES_CONGES } from "backend/client";
 import Link from "next/link";
 
 import { Icon } from "@/components/icons";
@@ -90,10 +91,10 @@ function getModuleCardState(moduleKey: string, session: { permissions: string[] 
       return { href: "/pointage/historique", reason: "no_access" };
     }
     // Congés (fusionnés dans ce module) : « Aucun accès » (jamais « Bientôt disponible ») sans permission, y compris pour l'Admin.
-    if (hasPermission(session, "pointage.demander_conge")) return { href: "/conges", reason: "no_access" };
-    if (hasPermission(session, "pointage.valider_conge")) return { href: "/conges/a-decider", reason: "no_access" };
-    if (hasPermission(session, "pointage.consulter_conges")) return { href: "/conges/toutes", reason: "no_access" };
-    if (estResponsableDeService) return { href: "/conges/a-decider", reason: "no_access" };
+    if (hasPermission(session, "pointage.demander_conge")) return { href: ROUTES_CONGES.mesConges, reason: "no_access" };
+    if (hasPermission(session, "pointage.valider_conge")) return { href: ROUTES_CONGES.aDecider, reason: "no_access" };
+    if (hasPermission(session, "pointage.consulter_conges")) return { href: ROUTES_CONGES.toutes, reason: "no_access" };
+    if (estResponsableDeService) return { href: ROUTES_CONGES.aDecider, reason: "no_access" };
     return { href: null, reason: "no_access" };
   }
   if (moduleKey === "feedback") {

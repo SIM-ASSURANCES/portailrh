@@ -1,5 +1,5 @@
 // Congés — filtres et mise en forme de la vue d'ensemble DG/RH et de l'export Excel (module simplifié, 2026-10-20).
-// Logique PURE : aucun accès base, partagée entre l'écran `/conges/toutes` et la route `GET /api/conges/export`.
+// Logique PURE : aucun accès base, partagée entre l'écran `/pointage/conges/toutes` et la route `GET /api/pointage/conges/export`.
 
 import type { NatureConge } from "./generated/prisma/enums";
 import { LIBELLE_NATURE_CONGE, LIBELLE_STATUT_CONGE, type StatutCircuitConge } from "./pointageConge";

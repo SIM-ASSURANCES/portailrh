@@ -1,3 +1,4 @@
+import { routeConge } from "backend/client";
 import {
   chargerContexteCircuit,
   comptesActifsAvecPermission,
@@ -38,7 +39,7 @@ export async function notifierSoumissionConge(params: {
         userId,
         titre: "Demande de congé à examiner",
         message,
-        lien: `/conges/${params.soumission.id}`,
+        lien: routeConge(params.soumission.id),
         priority: "IMPORTANT",
         category: "RH",
       })
@@ -85,7 +86,7 @@ export async function notifierDecisionConge(params: {
           userId,
           titre,
           message: details.join(" "),
-          lien: `/conges/${decision.id}`,
+          lien: routeConge(decision.id),
           priority: "IMPORTANT",
           category: "RH",
         })
@@ -113,7 +114,7 @@ export async function notifierDecisionConge(params: {
         userId,
         titre: titreParStatut[decision.statut],
         message: details.join(" "),
-        lien: `/conges/${decision.id}`,
+        lien: routeConge(decision.id),
         priority: "IMPORTANT",
         category: "RH",
       })
@@ -137,7 +138,7 @@ export async function notifierSaisieRHConge(params: {
         userId,
         titre: "Congé enregistré par la RH",
         message: `La RH a enregistré et validé ${LIBELLE_NATURE_CONGE[params.nature].toLowerCase()} ${params.reference}, ${libellePeriode(params.dateDebut, params.dateFin)}.`,
-        lien: `/conges/${params.demandeId}`,
+        lien: routeConge(params.demandeId),
         priority: "IMPORTANT",
         category: "RH",
       })

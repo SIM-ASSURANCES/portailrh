@@ -1,5 +1,6 @@
 "use client";
 
+import { ROUTE_CONGES } from "backend/client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -13,7 +14,7 @@ export interface LienSousNav {
  * Sous-navigation du module Congés : liens en défilement horizontal sur mobile (jamais de débordement de la page).
  * `racine` : le lien « Mes congés », actif seulement à l'identique.
  */
-export function SousNavConges({ liens, racine = "/conges", libelle = "Congés" }: { liens: LienSousNav[]; racine?: string; libelle?: string }) {
+export function SousNavConges({ liens, racine = ROUTE_CONGES, libelle = "Congés" }: { liens: LienSousNav[]; racine?: string; libelle?: string }) {
   const chemin = usePathname();
   return (
     <nav aria-label={libelle} className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">

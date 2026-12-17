@@ -1,3 +1,4 @@
+import { ROUTES_CONGES } from "backend/client";
 import { redirect } from "next/navigation";
 
 import { getSession, hasPermission } from "@/lib/auth";
@@ -28,12 +29,12 @@ export default async function CongesLayout({ children }: { children: React.React
 
   const liens: LienSousNav[] = [];
   if (peutSoumettre) {
-    liens.push({ href: "/conges", label: "Mes congés" });
-    liens.push({ href: "/conges/nouvelle", label: "Nouvelle demande" });
+    liens.push({ href: ROUTES_CONGES.mesConges, label: "Mes congés" });
+    liens.push({ href: ROUTES_CONGES.nouvelle, label: "Nouvelle demande" });
   }
-  if (file.length > 0 || estRH || estResponsable) liens.push({ href: "/conges/a-decider", label: "À décider", compteur: file.length });
-  if (consulteTous || estRH) liens.push({ href: "/conges/toutes", label: "Toutes les demandes" });
-  if (estRH) liens.push({ href: "/conges/saisie-rh", label: "Saisir un congé" });
+  if (file.length > 0 || estRH || estResponsable) liens.push({ href: ROUTES_CONGES.aDecider, label: "À décider", compteur: file.length });
+  if (consulteTous || estRH) liens.push({ href: ROUTES_CONGES.toutes, label: "Toutes les demandes" });
+  if (estRH) liens.push({ href: ROUTES_CONGES.saisieRH, label: "Saisir un congé" });
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6 sm:py-10">

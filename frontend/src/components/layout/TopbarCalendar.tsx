@@ -1,5 +1,6 @@
 "use client";
 
+import { routeConge } from "backend/client";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -154,7 +155,7 @@ export function TopbarCalendar({ isRH }: { isRH?: boolean }) {
                       router.push(`/pointage/rh/presence?date=${dateStr}`);
                     } else if (plage) {
                       setIsOpen(false);
-                      router.push(`/conges/${plage.id}`);
+                      router.push(routeConge(plage.id));
                     }
                   }}
                   className={`

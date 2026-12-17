@@ -16,6 +16,14 @@ describe("cheminRetourConnexion — acceptés", () => {
     ok("/pointage/pointer?source=QR_CODE", "/pointage/pointer?source=QR_CODE");
     ok("/", "/");
   });
+  it("anciennes adresses des congés (fusion, lot 4) : acceptées pour que le lien d'un ancien e-mail revienne sur la page demandée", () => {
+    ok("/conges", "/conges");
+    ok("/conges/a-decider", "/conges/a-decider");
+    ok("/conges/cm123abc?onglet=toutes", "/conges/cm123abc?onglet=toutes");
+    ok("http://localhost:3000/conges/cm123abc/modifier", "/conges/cm123abc/modifier");
+    refuse("/congesx"); // un préfixe voisin n'est pas /conges
+    refuse("//conges/a-decider");
+  });
   it("sans origine configurée, les chemins relatifs passent toujours", () => {
     ok("/pointage/pointer", "/pointage/pointer", null);
   });

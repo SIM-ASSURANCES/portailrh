@@ -1,3 +1,4 @@
+import { routeCongeModifier } from "backend/client";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
@@ -115,7 +116,7 @@ export default async function DetailCongePage({ params }: { params: Promise<{ id
           <p className="text-sm text-foreground">
             Corrigez votre demande puis renvoyez-la. Le circuit repartira du début.
           </p>
-          <Link href={`/conges/${demande.id}/modifier`}>
+          <Link href={routeCongeModifier(demande.id)}>
             <Button variant="primary">Modifier et renvoyer</Button>
           </Link>
         </Card>

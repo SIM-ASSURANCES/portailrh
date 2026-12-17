@@ -12,7 +12,7 @@ import {
   approuverCongeAction,
   demanderModificationCongeAction,
   rejeterCongeAction,
-} from "@/app/(dashboard)/conges/actions";
+} from "@/app/(dashboard)/pointage/conges/actions";
 
 type ModeDecision = "rejeter" | "modifier" | "annuler" | null;
 

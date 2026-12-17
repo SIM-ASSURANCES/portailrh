@@ -1,5 +1,6 @@
 "use client";
 
+import { routeConge } from "backend/client";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -98,7 +99,7 @@ export function DemandeCongeForm({
         if (!id) {
           throw new Error("La demande a été enregistrée, mais aucun identifiant n'a été renvoyé.");
         }
-        router.push(`/conges/${id}`);
+        router.push(routeConge(id));
         router.refresh();
       } else if (resultat.status === "error") {
         setErreurs(resultat.fieldErrors ?? {});

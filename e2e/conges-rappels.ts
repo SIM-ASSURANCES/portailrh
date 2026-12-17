@@ -158,10 +158,10 @@ async function main() {
   const notifs1 = await prisma.notification.findMany({
     where: { category: "RH", titre: "Demande de congé en attente" },
   });
-  const notifsCollab = notifs1.filter((n) => n.lien === `/conges/${rCollab.valeur.id}`);
-  const notifsRespTech = notifs1.filter((n) => n.lien === `/conges/${rRespTech.valeur.id}`);
+  const notifsCollab = notifs1.filter((n) => n.lien === `/pointage/conges/${rCollab.valeur.id}`);
+  const notifsRespTech = notifs1.filter((n) => n.lien === `/pointage/conges/${rRespTech.valeur.id}`);
   const notifsValideeOuRejetee = notifs1.filter(
-    (n) => n.lien === `/conges/${rValidee.valeur.id}` || n.lien === `/conges/${rRejetee.valeur.id}`
+    (n) => n.lien === `/pointage/conges/${rValidee.valeur.id}` || n.lien === `/pointage/conges/${rRejetee.valeur.id}`
   );
 
   verifier(
@@ -216,8 +216,8 @@ async function main() {
   const notifsConcurrentes = await prisma.notification.findMany({
     where: { category: "RH", titre: "Demande de congé en attente" },
   });
-  const notifsCollabConc = notifsConcurrentes.filter((n) => n.lien === `/conges/${rCollab.valeur.id}`);
-  const notifsRespTechConc = notifsConcurrentes.filter((n) => n.lien === `/conges/${rRespTech.valeur.id}`);
+  const notifsCollabConc = notifsConcurrentes.filter((n) => n.lien === `/pointage/conges/${rCollab.valeur.id}`);
+  const notifsRespTechConc = notifsConcurrentes.filter((n) => n.lien === `/pointage/conges/${rRespTech.valeur.id}`);
 
   verifier(
     "8. Deux exécutions simultanées (Promise.all) : 2 rappels au total et une seule notification par destinataire",

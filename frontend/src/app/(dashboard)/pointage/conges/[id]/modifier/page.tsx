@@ -1,3 +1,4 @@
+import { ROUTES_CONGES, routeConge } from "backend/client";
 import { notFound, redirect } from "next/navigation";
 
 import { PageHeader } from "@/components/ui";
@@ -13,12 +14,12 @@ export default async function ModifierDemandeCongePage({ params }: { params: Pro
   if (!session) redirect("/login");
   if (!hasPermission(session, "pointage.demander_conge")) {
     const estResponsable = await prisma.service.count({ where: { responsableId: session.user.id } });
-    redirect(estResponsable > 0 ? "/conges/a-decider" : "/?error=acces_refuse_conges");
+    redirect(estResponsable > 0 ? ROUTES_CONGES.aDecider : "/?error=acces_refuse_conges");
   }
 
   const demande = await prisma.demandeConge.findUnique({ where: { id } });
   if (!demande || demande.userId !== session.user.id) notFound();
-  if (demande.statut !== "MODIFICATION_DEMANDEE") redirect(`/conges/${id}`);
+  if (demande.statut !== "MODIFICATION_DEMANDEE") redirect(routeConge(id));
 
   return (
     <div className="space-y-6">

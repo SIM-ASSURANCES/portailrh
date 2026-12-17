@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { NextConfig } from "next";
+import { REDIRECTIONS_POINTAGE } from "./redirections-pointage.mjs";
 
 // Monorepo (voir CLAUDE.md "Monorepo backend/frontend") : le ".env" canonique
 // vit à la racine du monorepo (partagé avec Prisma dans `backend/` et Docker
@@ -41,6 +42,10 @@ const nextConfig: NextConfig = {
   // `fs.readFileSync` à un chemin construit dynamiquement, ni les commandes
   // CLI invoquées séparément du serveur Next.js lui-même.
   output: "standalone",
+  // Anciennes adresses des congés → /pointage/conges/** (fusion Pointage/Congés, lot 4). Liste dans redirections-pointage.mjs.
+  async redirects() {
+    return REDIRECTIONS_POINTAGE;
+  },
   async headers() {
     return [
       {

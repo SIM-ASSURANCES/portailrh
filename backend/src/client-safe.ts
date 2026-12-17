@@ -86,3 +86,6 @@ export * from "./reinitialisationEtapes";
 
 // Permissions du module Pointage (Congés compris) : fichier pur, sûr pour un composant client.
 export * from "./pointagePermissions";
+
+// Adresses du module Pointage (congés compris) : pures, sans dépendance.
+export * from "./pointageRoutes";

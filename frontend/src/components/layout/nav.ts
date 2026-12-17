@@ -1,3 +1,4 @@
+import { ROUTES_CONGES } from "backend/client";
 import type { IconName } from "@/components/icons";
 
 import { RUBRIQUES_COMPTA } from "./navCompta";
@@ -468,16 +469,16 @@ export function getNavBranches({
             ? [
                 ...(congesNav.soumettre
                   ? [
-                      { label: "Mes congés", href: "/conges", icon: "calendar", exact: true } satisfies NavItem,
-                      { label: "Nouvelle demande", href: "/conges/nouvelle", icon: "plus-circle" } satisfies NavItem,
+                      { label: "Mes congés", href: ROUTES_CONGES.mesConges, icon: "calendar", exact: true } satisfies NavItem,
+                      { label: "Nouvelle demande", href: ROUTES_CONGES.nouvelle, icon: "plus-circle" } satisfies NavItem,
                     ]
                   : []),
                 ...(congesNav.aDecider !== null
-                  ? [{ label: "À décider", href: "/conges/a-decider", icon: "check-circle", compteur: congesNav.aDecider } satisfies NavItem]
+                  ? [{ label: "À décider", href: ROUTES_CONGES.aDecider, icon: "check-circle", compteur: congesNav.aDecider } satisfies NavItem]
                   : []),
-                ...(congesNav.toutes ? [{ label: "Toutes les demandes", href: "/conges/toutes", icon: "file-text" } satisfies NavItem] : []),
+                ...(congesNav.toutes ? [{ label: "Toutes les demandes", href: ROUTES_CONGES.toutes, icon: "file-text" } satisfies NavItem] : []),
                 ...(congesNav.saisieRH
-                  ? [{ label: "Saisir un congé", href: "/conges/saisie-rh", icon: "plus-circle" } satisfies NavItem]
+                  ? [{ label: "Saisir un congé", href: ROUTES_CONGES.saisieRH, icon: "plus-circle" } satisfies NavItem]
                   : []),
               ]
             : [],
