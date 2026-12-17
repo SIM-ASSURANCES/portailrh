@@ -11,7 +11,7 @@ import { LIBELLE_NATURE_CONGE, LIBELLE_STATUT_CONGE, prisma } from "backend";
 export default async function MesCongesPage() {
   const session = await getSession();
   if (!session) redirect("/login");
-  if (!hasPermission(session, "conges.soumettre")) {
+  if (!hasPermission(session, "pointage.demander_conge")) {
     const estResponsable = (await prisma.service.count({ where: { responsableId: session.user.id } })) > 0;
     redirect(estResponsable ? "/conges/a-decider" : "/");
   }

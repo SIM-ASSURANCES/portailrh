@@ -64,7 +64,7 @@ export * from "./reinitialisationEtapes";
 export * from "./reinitialisationEtapesDb";
 export * from "./comptesDeTest";
 
-export * from "./congesPermissions";
+export * from "./pointagePermissions";
 export * from "./congesCalcul";
 export * from "./circuitConge";
 export * from "./congesNotifications";

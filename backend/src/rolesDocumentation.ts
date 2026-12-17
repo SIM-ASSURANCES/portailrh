@@ -65,10 +65,10 @@ export const DESCRIPTIONS: Readonly<Record<string, string>> = {
   "pointage.voir_reporting": "Voir et exporter le reporting RH du pointage.",
   "pointage.reinitialiser": "Purger les données du Pointage avant sa mise en service, puis le mettre en service. Jamais délégable.",
   // Congés
-  "conges.soumettre": "Demander un congé et consulter les siens.",
-  "conges.valider_rh": "Valider un congé à l'étape RH et enregistrer un congé pour un salarié. Non délégable, lue sur le rôle.",
-  "conges.annuler": "Annuler un congé, même déjà commencé (demandeur : seulement avant le début, sans cette permission).",
-  "conges.consulter_tous": "Consulter les congés de tous les employés et les exporter.",
+  "pointage.demander_conge": "Demander un congé et consulter les siens.",
+  "pointage.valider_conge": "Valider un congé à l'étape RH et enregistrer un congé pour un salarié. Non délégable, lue sur le rôle.",
+  "pointage.annuler_conge": "Annuler un congé, même déjà commencé (demandeur : seulement avant le début, sans cette permission).",
+  "pointage.consulter_conges": "Consulter les congés de tous les employés et les exporter.",
   // Gestion Compta (module indépendant ; aucune de ces permissions n'est délégable : le module n'est pas dans MODULES_DELEGABLES)
   "cpt.consulter": "Gestion Compta : consulter les référentiels (sauf les conventions), contrats, encaissements et rattachements, et exporter.",
   "cpt.consulter_remuneration":
@@ -119,7 +119,7 @@ export const COUPLES_INTERDITS: readonly { roles: string; cle: string; raison: s
   { roles: "Finance", cle: "treso.decider_dg", raison: "la Finance décide à l'étape Finance, le DG à l'étape DG" },
   { roles: "Finance", cle: "treso.valider_budget", raison: "la Finance paramètre les budgets, le DG les valide" },
   { roles: "DG", cle: "treso.valider_demande", raison: "retirée du DG depuis le 2026-10-08 (le DG décide par `treso.decider_dg`)" },
-  { roles: "DG", cle: "conges.valider_rh", raison: "l'étape RH des congés est celle de la RH ; le DG n'y décide qu'en repli, par `treso.decider_dg`" },
+  { roles: "DG", cle: "pointage.valider_conge", raison: "l'étape RH des congés est celle de la RH ; le DG n'y décide qu'en repli, par `treso.decider_dg`" },
   { roles: "Assistant Finance", cle: "treso.decider_finance", raison: "l'Assistant exécute (règlement, retours), il ne décide pas : séparation des tâches" },
   { roles: "Assistant Finance", cle: "treso.valider_demande", raison: "même raison : valider et régler ne doivent pas être la même personne" },
   { roles: "Admin", cle: "systeme.reinitialiser", raison: "la remise à zéro globale est réservée au DG" },
@@ -153,9 +153,9 @@ export const PERMISSIONS_RECENTES: readonly { lot: string; migration: string; cl
   { lot: "Lot K — réorientation et reprise", migration: "20261026090000_circuit_reorientation_reprise", cles: ["treso.reorienter_demande"] },
   { lot: "Pointage — purge du Pointage seul", migration: "20261014120000_pointage_reinitialisation", cles: ["pointage.reinitialiser"] },
   {
-    lot: "Module Congés",
-    migration: "20261030090000_conges_permissions_absence",
-    cles: ["conges.soumettre", "conges.valider_rh", "conges.annuler", "conges.consulter_tous"],
+    lot: "Module Congés (fusionné dans Pointage)",
+    migration: "20261217090000_fusion_conges_dans_pointage",
+    cles: ["pointage.demander_conge", "pointage.valider_conge", "pointage.annuler_conge", "pointage.consulter_conges"],
   },
   {
     lot: "Module Gestion Compta",
@@ -229,7 +229,7 @@ export const POINTS_A_VALIDER: readonly PointAValider[] = [
     id: "V5",
     titre: "Congés des rôles estAdmin",
     texte:
-      "Un rôle « Administrateur » (`estAdmin`) ne reçoit que `conges.soumettre`. `conges.valider_rh`, `conges.annuler` et `conges.consulter_tous` se cochent à la main ; ils ne doivent pas l'être pour un compte technique. Vérifier quels comptes de la production portent un rôle `estAdmin` : ils pourront demander un congé.",
+      "Un rôle « Administrateur » (`estAdmin`) ne reçoit que `pointage.demander_conge`. `pointage.valider_conge`, `pointage.annuler_conge` et `pointage.consulter_conges` se cochent à la main ; ils ne doivent pas l'être pour un compte technique. Vérifier quels comptes de la production portent un rôle `estAdmin` : ils pourront demander un congé.",
   },
   {
     id: "V6",
@@ -247,7 +247,7 @@ export const POINTS_A_VALIDER: readonly PointAValider[] = [
     id: "V8",
     titre: "Rôle RH et DG sur les congés",
     texte:
-      "La RH décide l'étape RH des congés (`conges.valider_rh`, `conges.annuler`). Le DG n'y décide qu'en repli, quand aucun autre compte RH n'existe (point ouvert O1 du module Congés, provisoire). À confirmer.",
+      "La RH décide l'étape RH des congés (`pointage.valider_conge`, `pointage.annuler_conge`). Le DG n'y décide qu'en repli, quand aucun autre compte RH n'existe (point ouvert O1 du module Congés, provisoire). À confirmer.",
   },
   {
     id: "V10",
@@ -257,12 +257,11 @@ export const POINTS_A_VALIDER: readonly PointAValider[] = [
   },
 ];
 
-const ORDRE_MODULES: CleModule[] = ["tresorerie", "pointage", "conges", "compta", "feedback", "systeme"];
+const ORDRE_MODULES: CleModule[] = ["tresorerie", "pointage", "compta", "feedback", "systeme"];
 
 const TITRE_MODULE: Record<string, string> = {
   tresorerie: "Trésorerie",
-  pointage: "Pointage",
-  conges: "Congés",
+  pointage: "Pointage (congés compris)",
   compta: "Gestion Compta",
   feedback: "Feedback",
   systeme: "Système",
@@ -382,7 +381,7 @@ export function genererDocRoles(): string {
   o.push(">");
   o.push("> **Sur la production déjà en service, vérifier en priorité** : d'anciennes bases ont vu **Finance et Admin porter `treso.approuver_validation_complete`** et le DG porter `treso.valider_demande`. Aucune migration ne retire la première ; la migration `20261008090000_valider_demande_retiree_du_dg` retire la seconde. Décocher à la main si besoin.");
   o.push("");
-  o.push("Ne sont **jamais délégables** (même cochées, l'octroi est impossible) : `treso.decider_finance`, `treso.soumettre_dg`, `treso.decider_dg`, `treso.approuver_validation_complete`, `conges.valider_rh`, `pointage.reinitialiser`.");
+  o.push("Ne sont **jamais délégables** (même cochées, l'octroi est impossible) : `treso.decider_finance`, `treso.soumettre_dg`, `treso.decider_dg`, `treso.approuver_validation_complete`, `pointage.valider_conge`, `pointage.reinitialiser`.");
   o.push("");
 
   // Encadré à vérifier avant de cocher
@@ -442,7 +441,7 @@ export function genererDocRoles(): string {
   o.push("- **Permissions créées par le seed seulement** : les 8 permissions `pointage.*` d'origine (le module Pointage est posé par le seed). `pointage.reinitialiser` est créée par migration à condition que le module `pointage` existe ; les 43 autres permissions sont créées par des migrations.");
   o.push("- **Libellés** : identiques entre le seed et les migrations pour les 43 permissions créées par les deux.");
   o.push("- **Non modifié par les migrations** : `treso.approuver_validation_complete` n'est jamais retirée à Finance ou Admin si une ancienne base la leur avait donnée (voir « Permissions réservées »).");
-  o.push("- **Libellé de module** : le module Congés s'appelle « Congés » ; le module Trésorerie « Gestion des demandes et trésorerie » .");
+  o.push("- **Libellé de module** : le module Pointage s'appelle « Pointage RH » et porte aussi les congés (fusion du 2026-12-17, plus de module « Congés ») ; le module Trésorerie « Gestion des demandes et trésorerie » .");
   o.push("");
 
   // Tableau

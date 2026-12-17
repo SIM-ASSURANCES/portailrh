@@ -44,7 +44,7 @@ function ctx(over: Partial<ContexteCircuitConge> = {}): ContexteCircuitConge {
 }
 
 const acteur = (id: string, ...rolePermissions: string[]): ActeurConge => ({ id, rolePermissions });
-const rh = (id = RH1) => acteur(id, "conges.valider_rh");
+const rh = (id = RH1) => acteur(id, "pointage.valider_conge");
 
 function param(statut: StatutCircuitConge, c: ContexteCircuitConge) {
   return { statut, demandeurId: c.demandeurId, decideur: decideurPourStatutConge(statut, c) };
@@ -263,7 +263,7 @@ describe("annulation (R9)", () => {
     expect(annuler("EN_ATTENTE_RH", acteur(DEMANDEUR), { adebute: true })).toEqual({ ok: false, erreur: MESSAGE_CONGE_COMMENCE });
   });
 
-  it("un compte qui porte conges.annuler annule à tout moment, après le début aussi", () => {
+  it("un compte qui porte pointage.annuler_conge annule à tout moment, après le début aussi", () => {
     expect(annuler("VALIDEE", rh(), { adebute: true, peutAnnulerApresDebut: true })).toMatchObject(OK);
     expect(annuler("EN_ATTENTE_RH", rh(), { adebute: false, peutAnnulerApresDebut: true })).toMatchObject(OK);
   });
@@ -401,8 +401,8 @@ describe("divers", () => {
     const base = { demandeurId: DEMANDEUR, responsableDuServiceId: RESP, permissions: [] as string[] };
     expect(peutConsulterConge({ ...base, acteurId: DEMANDEUR })).toBe(true);
     expect(peutConsulterConge({ ...base, acteurId: RESP })).toBe(true);
-    expect(peutConsulterConge({ ...base, acteurId: RH1, permissions: ["conges.valider_rh"] })).toBe(true);
-    expect(peutConsulterConge({ ...base, acteurId: DG, permissions: ["conges.consulter_tous"] })).toBe(true);
+    expect(peutConsulterConge({ ...base, acteurId: RH1, permissions: ["pointage.valider_conge"] })).toBe(true);
+    expect(peutConsulterConge({ ...base, acteurId: DG, permissions: ["pointage.consulter_conges"] })).toBe(true);
     expect(peutConsulterConge({ ...base, acteurId: "u-autre" })).toBe(false);
   });
 

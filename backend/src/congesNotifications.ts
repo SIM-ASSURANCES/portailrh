@@ -7,7 +7,7 @@ export interface ParamsDestinatairesAnnulationConge {
   ancienStatut: StatutCircuitConge;
   acteurId: string;
   demandeurId: string;
-  /** Comptes actifs dont le RÔLE porte `conges.valider_rh`. */
+  /** Comptes actifs dont le RÔLE porte `pointage.valider_conge`. */
   comptesRH: readonly string[];
   /** `destinatairesEtapeConge(ancienStatut, contexte)` : qui attendait pour décider. */
   destinatairesEtapeEnCours: readonly string[];

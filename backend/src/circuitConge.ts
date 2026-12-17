@@ -1,7 +1,7 @@
 // Congés — circuit de validation (module simplifié, 2026-10-19). Moteur PUR : aucun accès base, aucun envoi.
 //   - Étape responsable : `Service.responsableId` désigne le décideur, SANS permission (comme « Mon équipe » et les
 //     justifications de retard). Non requise quand elle n'a pas de sens (voir `resoudreParcoursConge`).
-//   - Étape RH : un compte actif dont le RÔLE porte `conges.valider_rh` ; à défaut d'un autre compte RH que le demandeur,
+//   - Étape RH : un compte actif dont le RÔLE porte `pointage.valider_conge` ; à défaut d'un autre compte RH que le demandeur,
 //     le DG (`treso.decider_dg`, repli PROVISOIRE, point ouvert O1 : une seule condition, dans `resoudreEtapeRH`) ; à défaut,
 //     personne (la demande ne peut pas être déposée).
 //   - Personne ne décide sa propre demande, à aucune étape. Le droit de décider se lit sur le RÔLE
@@ -10,6 +10,7 @@
 //   - Repli : une demande « en attente du responsable » dont l'étape responsable n'a plus de sens (responsable désactivé,
 //     service sans responsable…) est décidée par l'étape RH, qui la termine directement.
 
+import { POINTAGE_PERM } from "./pointagePermissions";
 import type { ServiceCollaborateur } from "./justificationPointage";
 
 import type { NatureConge } from "./generated/prisma/enums";
@@ -23,7 +24,7 @@ export type StatutCircuitConge =
   | "MODIFICATION_DEMANDEE";
 
 /** Permission d'étape RH (non délégable, lue sur le rôle). */
-export const PERMISSION_ETAPE_RH_CONGE = "conges.valider_rh";
+export const PERMISSION_ETAPE_RH_CONGE = POINTAGE_PERM.validerConge;
 
 /** Dernier recours (O1, provisoire) : le DG, désigné par la même permission que l'étape DG de la Trésorerie. */
 export const PERMISSION_DG_CONGE = "treso.decider_dg";
@@ -60,7 +61,7 @@ export interface ContexteCircuitConge {
   demandeurId: string;
   /** Service du demandeur tel que lu maintenant (`null` : aucun service). */
   service: ServiceCollaborateur | null;
-  /** Comptes ACTIFS dont le rôle porte `conges.valider_rh` (le demandeur peut y figurer). */
+  /** Comptes ACTIFS dont le rôle porte `pointage.valider_conge` (le demandeur peut y figurer). */
   comptesRH: readonly string[];
   /** Comptes ACTIFS dont le rôle porte `treso.decider_dg` (le demandeur peut y figurer). */
   comptesDG: readonly string[];
@@ -188,7 +189,7 @@ export interface ParamsTransitionConge {
   decideur: DecideurConge | null;
   /** La date de début est atteinte (aujourd'hui >= début) : le demandeur n'annule plus (R9). */
   adebute?: boolean;
-  /** L'acteur porte `conges.annuler` : il annule à tout moment (R9). */
+  /** L'acteur porte `pointage.annuler_conge` : il annule à tout moment (R9). */
   peutAnnulerApresDebut?: boolean;
 }
 
@@ -249,7 +250,7 @@ export const MESSAGE_CONGE_COMMENCE = "Ce congé a déjà commencé : seule la R
  *   - rejeter / demander une modification : par le décideur de l'étape en cours, motif obligatoire ;
  *   - resoumettre : le demandeur seul, depuis MODIFICATION_DEMANDEE ;
  *   - annuler (R9) : le demandeur tant que la date de début n'est pas atteinte (demande en cours, à modifier ou validée) ;
- *     un compte qui porte `conges.annuler` (`peutAnnulerApresDebut`) à tout moment ; jamais une demande rejetée ou annulée.
+ *     un compte qui porte `pointage.annuler_conge` (`peutAnnulerApresDebut`) à tout moment ; jamais une demande rejetée ou annulée.
  */
 export function transitionConge(p: ParamsTransitionConge): ResultatTransitionConge {
   const { statut, action, acteur, demandeurId, decideur } = p;
@@ -460,7 +461,7 @@ export function etatPlageConge(p: { provisoire: boolean; statutDemande: StatutCi
 // ---------------------------------------------------------------------------------------------------------------------
 
 /** Permissions de consultation de toutes les demandes (RH, DG en lecture). */
-export const PERMISSIONS_CONSULTATION_CONGE: readonly string[] = ["conges.valider_rh", "conges.consulter_tous"];
+export const PERMISSIONS_CONSULTATION_CONGE: readonly string[] = [POINTAGE_PERM.validerConge, POINTAGE_PERM.consulterConges];
 
 /**
  * Le demandeur, le responsable ACTUEL de son service, les comptes RH et ceux qui consultent tout.

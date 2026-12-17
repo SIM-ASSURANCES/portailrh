@@ -194,9 +194,9 @@ async function main() {
   verifier("le demandeur n'annule plus un congé commencé", !refusDem.ok && refusDem.erreur.includes("déjà commencé"), refusDem);
   verifier("aucune plage supprimée par ce refus", (await plages(enCours.id)).length === joursEnCours.length);
   const refusSansDroit = await agir(rh, enCours.id, { type: "ANNULER", motif: "Sans droit" }, false);
-  verifier("sans conges.annuler, la RH n'annule pas non plus", !refusSansDroit.ok, refusSansDroit);
+  verifier("sans pointage.annuler_conge, la RH n'annule pas non plus", !refusSansDroit.ok, refusSansDroit);
   const anRH = await agir(rh, enCours.id, { type: "ANNULER", motif: "Retour anticipé du collaborateur" }, true);
-  verifier("avec conges.annuler, annulation après le début", anRH.ok && anRH.valeur.statut === "ANNULEE", anRH);
+  verifier("avec pointage.annuler_conge, annulation après le début", anRH.ok && anRH.valeur.statut === "ANNULEE", anRH);
   const reste = await plages(enCours.id);
   const attendu = joursEnCours.filter((j) => j <= aujourdhui);
   verifier(`seules les plages jusqu'à aujourd'hui restent (${attendu.length})`, reste.length === attendu.length && reste.every((p) => jc(p.date) <= aujourdhui), reste.map((p) => jc(p.date)));

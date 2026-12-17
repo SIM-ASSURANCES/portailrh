@@ -11,7 +11,7 @@ export default async function ModifierDemandeCongePage({ params }: { params: Pro
   const { id } = await params;
   const session = await getSession();
   if (!session) redirect("/login");
-  if (!hasPermission(session, "conges.soumettre")) {
+  if (!hasPermission(session, "pointage.demander_conge")) {
     const estResponsable = await prisma.service.count({ where: { responsableId: session.user.id } });
     redirect(estResponsable > 0 ? "/conges/a-decider" : "/?error=acces_refuse_conges");
   }

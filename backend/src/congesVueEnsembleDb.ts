@@ -1,5 +1,5 @@
 // Congés — requête de la vue d'ensemble DG/RH et de l'export Excel (module simplifié, 2026-10-20).
-// Ne lit jamais la session : l'appelant vérifie le droit (`conges.consulter_tous` ou `conges.valider_rh` sur le rôle).
+// Ne lit jamais la session : l'appelant vérifie le droit (`pointage.consulter_conges` ou `pointage.valider_conge` sur le rôle).
 // Sans pagination, renvoie TOUTES les lignes (aucun plafond silencieux).
 
 import type { Prisma } from "./generated/prisma/client";

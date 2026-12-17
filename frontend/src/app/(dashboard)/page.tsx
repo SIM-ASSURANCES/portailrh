@@ -89,6 +89,11 @@ function getModuleCardState(moduleKey: string, session: { permissions: string[] 
     if (hasPermission(session, "pointage.consulter_historique")) {
       return { href: "/pointage/historique", reason: "no_access" };
     }
+    // Congés (fusionnés dans ce module) : « Aucun accès » (jamais « Bientôt disponible ») sans permission, y compris pour l'Admin.
+    if (hasPermission(session, "pointage.demander_conge")) return { href: "/conges", reason: "no_access" };
+    if (hasPermission(session, "pointage.valider_conge")) return { href: "/conges/a-decider", reason: "no_access" };
+    if (hasPermission(session, "pointage.consulter_conges")) return { href: "/conges/toutes", reason: "no_access" };
+    if (estResponsableDeService) return { href: "/conges/a-decider", reason: "no_access" };
     return { href: null, reason: "no_access" };
   }
   if (moduleKey === "feedback") {
@@ -97,14 +102,6 @@ function getModuleCardState(moduleKey: string, session: { permissions: string[] 
   // Gestion Compta : accueil réservé à `cpt.consulter` (sinon « Aucun accès », jamais « Bientôt disponible »).
   if (moduleKey === "compta") {
     return { href: hasPermission(session, "cpt.consulter") ? "/compta" : null, reason: "no_access" };
-  }
-  // Congés : « Aucun accès » (jamais « Bientôt disponible ») sans permission, y compris pour l'Admin.
-  if (moduleKey === "conges") {
-    if (hasPermission(session, "conges.soumettre")) return { href: "/conges", reason: "no_access" };
-    if (hasPermission(session, "conges.valider_rh")) return { href: "/conges/a-decider", reason: "no_access" };
-    if (hasPermission(session, "conges.consulter_tous")) return { href: "/conges/toutes", reason: "no_access" };
-    if (estResponsableDeService) return { href: "/conges/a-decider", reason: "no_access" };
-    return { href: null, reason: "no_access" };
   }
   return { href: null, reason: "coming_soon" };
 }

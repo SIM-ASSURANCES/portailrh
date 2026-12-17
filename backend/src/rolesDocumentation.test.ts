@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { PERMISSIONS_CATALOGUE, ROLES_CIBLES } from "./rolesCibles";
+import { PERMISSIONS_CONGES, PERMISSIONS_CONGES_DEMANDE } from "./pointagePermissions";
 import {
   COUPLES_INTERDITS,
   DESCRIPTIONS,
@@ -46,7 +47,7 @@ describe("rolesCibles : cohérence", () => {
 
   it("un rôle Administrateur ne reçoit des Congés que le droit de demande", () => {
     const admin = ROLES_CIBLES.find((r) => r.estAdmin)!;
-    expect(admin.permissions.filter((k) => k.startsWith("conges."))).toEqual([]);
+    expect(admin.permissions.filter((k) => PERMISSIONS_CONGES.some((p) => p.key === k && !PERMISSIONS_CONGES_DEMANDE.includes(k)))).toEqual([]);
   });
 });
 

@@ -84,7 +84,7 @@ async function agir(acteur: Compte, demandeId: string, action: ActionDecisionCon
       demandeId,
       acteur,
       action,
-      peutAnnulerApresDebut: acteur.rolePermissions.includes("conges.annuler"),
+      peutAnnulerApresDebut: acteur.rolePermissions.includes("pointage.annuler_conge"),
       maintenant: new Date(),
     })
   );

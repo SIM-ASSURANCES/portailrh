@@ -9,7 +9,7 @@
  *
  * Aucune règle métier ici : ces listes sont celles du seed, déplacées telles quelles (même ordre, mêmes clés).
  */
-import { MODULE_CONGES_KEY, MODULE_CONGES_LABEL, PERMISSIONS_CONGES, permissionsCongePourCles } from "./congesPermissions";
+import { MODULE_POINTAGE_KEY, MODULE_POINTAGE_LABEL, PERMISSIONS_CONGES, permissionsCongePourCles } from "./pointagePermissions";
 import {
   CPT_MODULE_KEY,
   CPT_MODULE_LABEL,
@@ -24,7 +24,6 @@ export type CleModule =
   | "pointage"
   | "feedback"
   | "systeme"
-  | typeof MODULE_CONGES_KEY
   | typeof CPT_MODULE_KEY;
 
 export interface ModuleCatalogue {
@@ -35,10 +34,10 @@ export interface ModuleCatalogue {
 /** Les modules, avec le libellé que le seed leur donne (affiché dans /admin/roles, sauf « Système » qui y est masqué). */
 export const MODULES_CATALOGUE: readonly ModuleCatalogue[] = [
   { key: "tresorerie", label: "Gestion des demandes et trésorerie" },
-  { key: "pointage", label: "Pointage RH" },
+  // Le module absorbe les Congés (fusion) : une seule section « Pointage RH » dans /admin/roles, 13 permissions.
+  { key: MODULE_POINTAGE_KEY, label: MODULE_POINTAGE_LABEL },
   { key: "feedback", label: "FeedbackApp" },
   { key: "systeme", label: "Système" },
-  { key: MODULE_CONGES_KEY, label: MODULE_CONGES_LABEL },
   { key: CPT_MODULE_KEY, label: CPT_MODULE_LABEL },
 ];
 
@@ -101,7 +100,8 @@ export const PERMISSIONS_CATALOGUE: readonly PermissionCatalogue[] = [
     label: "Réinitialiser les données de test avant mise en production (usage unique)",
     moduleKey: "systeme",
   },
-  ...PERMISSIONS_CONGES.map((c): PermissionCatalogue => ({ key: c.key, label: c.label, moduleKey: MODULE_CONGES_KEY })),
+  // Congés (source unique : pointagePermissions.ts), rangés sous le module « pointage ».
+  ...PERMISSIONS_CONGES.map((c): PermissionCatalogue => ({ key: c.key, label: c.label, moduleKey: MODULE_POINTAGE_KEY })),
   // Gestion Compta (source unique : cptPermissions.ts). La mise en service va au module technique « systeme ».
   ...CPT_PERMISSIONS.map((c): PermissionCatalogue => ({ key: c.key, label: c.label, moduleKey: CPT_MODULE_KEY })),
   { ...CPT_PERMISSION_MISE_EN_SERVICE, moduleKey: "systeme" },

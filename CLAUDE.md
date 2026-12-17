@@ -6588,6 +6588,16 @@ rémunération des partenaires, clôture, comptabilité Odoo en lot 2). Document
 
 ## Module Congés
 
+> **⚠️ FUSION EN COURS dans le module Pointage (plan : [docs/PLAN_FUSION_MODULE_RH.md](docs/PLAN_FUSION_MODULE_RH.md), recette : [docs/RECETTE_FUSION_MODULE_RH.md](docs/RECETTE_FUSION_MODULE_RH.md)).**
+> **Lot 1 fait (2026-12-17) : il n'existe plus de module « conges » ; ses 4 permissions sont sous le module `pointage` avec de NOUVELLES clés** —
+> `conges.soumettre` → `pointage.demander_conge`, `conges.valider_rh` → `pointage.valider_conge`, `conges.annuler` → `pointage.annuler_conge`,
+> `conges.consulter_tous` → `pointage.consulter_conges` (migration `20261217090000_fusion_conges_dans_pointage`, source unique
+> `backend/src/pointagePermissions.ts`, constantes `POINTAGE_PERM`). Les 9 permissions `pointage.*` d'origine ne changent pas. Cette section et l'aide-mémoire
+> utilisent déjà les nouvelles clés ; les passages historiques (lots Q, N+O, T…) peuvent encore citer les anciennes. **Ne jamais écrire `"conges.…"` dans le code** :
+> un test (`pointagePermissions.test.ts`) l'interdit. Les 4 clés de congés sont non délégables (`PERMISSIONS_DECISION_NON_DELEGABLES`). Routes, menu, noyau de circuit
+> commun et noms de fichiers : lots 2 à 6, **pas encore faits** (les écrans restent sous `/conges`). **Anomalie préexistante** : `pointage.gerer_jours_feries` (jours fériés)
+> n'existe nulle part ; personne ne peut gérer les jours fériés par l'écran (plan § 10). Base de référence du lot 0 : `e2e/reference-fusion/`.
+
 La RH a son propre logiciel de congés (décision du 19/10). Le portail sert seulement à **demander** un congé, le **faire valider** (responsable du
 service, puis RH) et **ne compter aucune absence** pendant le congé. **Retirés** : soldes, types de congé, date d'embauche, pièces jointes,
 permissions de quelques heures (l'ancien module « Permissions d'absence » n'existe plus). Statuts (`StatutDemandeConge`) : `EN_ATTENTE_RESPONSABLE`,
@@ -6605,7 +6615,7 @@ Règles pures : `backend/src/circuitConge.ts`, `congesCalcul.ts`, `congesPasse.t
   `STATUTS_CONGE_OCCUPANT_LA_PERIODE`). Un verrou par salarié (`verrouillerCongeUtilisateur`, clé `conge-utilisateur:<id>`) est pris par la
   soumission, la resoumission, la saisie RH et chaque décision.
 - **R6 Circuit** (`resoudreParcoursConge`) : responsable (`Service.responsableId`, sans permission) puis RH (compte actif dont le RÔLE porte
-  `conges.valider_rh`). Étape responsable **« non requise »** — demande directement `EN_ATTENTE_RH` — si le demandeur n'a pas de service, son
+  `pointage.valider_conge`). Étape responsable **« non requise »** — demande directement `EN_ATTENTE_RH` — si le demandeur n'a pas de service, son
   service pas de responsable, le responsable est désactivé, ou le demandeur **est** le responsable (`resoudreEtapeResponsable`). Le décideur est
   recalculé à chaque action (`decideurPourStatutConge`) ; si le responsable devient inutilisable en cours d'attente, la RH décide à sa place et
   termine directement (`viaRepli`, historique `accord_par_repli`). Personne ne décide sa propre demande (`refusDecideurConge`).
@@ -6618,7 +6628,7 @@ Règles pures : `backend/src/circuitConge.ts`, `congesCalcul.ts`, `congesPasse.t
 - **R8 Modification** : seul le demandeur renvoie (`/conges/[id]/modifier`, `resoumettreConge`) ; nature, motif et dates sont recontrôlés (R2 à R5), le
   parcours est recalculé, les décisions et l'observation sont effacées (l'historique les garde), les plages sont remplacées (R10).
 - **R9 Annulation** (`transitionConge`, motif ≥ 3) : jamais une demande déjà rejetée ou annulée ; le **demandeur** tant que `dateDebut` n'est pas
-  atteinte (`MESSAGE_CONGE_COMMENCE` ensuite) ; un compte dont le RÔLE porte `conges.annuler`, **à tout moment** (c'est la RH après le début).
+  atteinte (`MESSAGE_CONGE_COMMENCE` ensuite) ; un compte dont le RÔLE porte `pointage.annuler_conge`, **à tout moment** (c'est la RH après le début).
 - **R10 Plages** : une `PlageAbsenceAutorisee` (source `CONGE`, 00:00–23:59, `demandeCongeId`) par jour de la période (`creerPlagesConge`),
   `provisoire = true` dès la soumission (saisie RH : définitives), rendues définitives à la validation (`validerPlages`). Une journée couverte
   n'est **jamais** une absence, provisoire ou non (`journeeCouverteParAbsence`, lue par la tâche des absences et « Présence du jour »).
@@ -6628,11 +6638,11 @@ Règles pures : `backend/src/circuitConge.ts`, `congesCalcul.ts`, `congesPasse.t
   partir de `lireDateDebutAbsences`, après le jour d'entrée en vigueur du compte (`jourEntreeEnVigueur`), compte actif. **Décochée** : plages
   passées gardées, jamais comptées absentes. Choix écrit sur la demande (`joursPassesComptesAbsents`) et en historique (`jours_passes`). La demande
   de modification n'offre pas ce choix : ses jours passés restent couverts.
-- **R12 Saisie RH** (`saisirCongeRH`, `conges.valider_rh` sur le RÔLE) : congé pour un **autre** salarié actif, `VALIDEE` d'emblée
+- **R12 Saisie RH** (`saisirCongeRH`, `pointage.valider_conge` sur le RÔLE) : congé pour un **autre** salarié actif, `VALIDEE` d'emblée
   (`saisieParRH`, étape responsable non requise, plages définitives), mêmes contrôles R2 à R5 ; le salarié est notifié.
 - **R13 Pointage pendant un congé validé** : enregistré normalement, signalé « Pointé pendant un congé » (`pointeEnConge`, `joursPointesEnConge`).
-- **R14 Visibilité** (`peutConsulterConge`) : le demandeur, le responsable ACTUEL de son service, les comptes qui portent `conges.valider_rh` ou
-  `conges.consulter_tous` (rôle ou délégation). Liste complète et export : `consulter_tous` ou `valider_rh`.
+- **R14 Visibilité** (`peutConsulterConge`) : le demandeur, le responsable ACTUEL de son service, les comptes qui portent `pointage.valider_conge` ou
+  `pointage.consulter_conges` (rôle ou délégation). Liste complète et export : `consulter_tous` ou `valider_rh`.
 
 ### États d'une journée couverte
 
@@ -6652,27 +6662,28 @@ l'annulation) ; jours passés gardés, sauf refus avec la case R11 cochée. Reso
 
 ### Permissions
 
-Quatre `conges.*` (module `conges`, source unique `congesPermissions.ts`, posées par la migration `20261030090000_conges_permissions_absence` ET par
-le seed, synchronisation vérifiée par `congesPermissions.test.ts`) : `soumettre`, `valider_rh`, `annuler`, `consulter_tous`.
+Quatre permissions de congés (depuis la fusion : module `pointage`, source unique `pointagePermissions.ts` ; créées sous leur ANCIENNE clé `conges.*` par la migration
+`20261030090000_conges_permissions_absence`, renommées par `20261217090000_fusion_conges_dans_pointage` ; posées aussi par le seed ; synchronisation vérifiée par
+`pointagePermissions.test.ts`) : `demander_conge`, `valider_conge`, `annuler_conge`, `consulter_conges` (ex-`soumettre`, `valider_rh`, `annuler`, `consulter_tous`).
 - **Attribution par permission sœur, jamais par nom de rôle** (le rôle qui porte la sœur reçoit la nouvelle ; seed : `permissionsCongePourCles`) :
   `soumettre` ← `pointage.pointer`, `treso.creer_demande`, `treso.decider_dg` ; `valider_rh` et `annuler` ← `pointage.corriger_pointage` ;
   `consulter_tous` ← `pointage.corriger_pointage`, `pointage.consulter_tous`, `treso.decider_dg` (le DG la reçoit, jamais `valider_rh`).
-- **Rôles `estAdmin`** : ils ne reçoivent que `conges.soumettre` (en base de dev l'Admin porte les permissions sœurs : il serait devenu décideur RH et
+- **Rôles `estAdmin`** : ils ne reçoivent que `pointage.demander_conge` (en base de dev l'Admin porte les permissions sœurs : il serait devenu décideur RH et
   aurait supprimé le repli DG) ; `valider_rh`, `annuler`, `consulter_tous` se cochent à la main dans `/admin/roles`. **À vérifier en production avant
   déploiement** : quels comptes portent un rôle `estAdmin` (ils pourront demander un congé).
-- **Lues sur le RÔLE** : `conges.valider_rh` (étape RH, saisie RH ; non délégable, `PERMISSIONS_DECISION_NON_DELEGABLES`), `treso.decider_dg` (repli),
-  `conges.annuler`. `soumettre` et `consulter_tous` passent par `hasPermission` (rôle + délégations).
+- **Lues sur le RÔLE** : `pointage.valider_conge` (étape RH, saisie RH ; non délégable, `PERMISSIONS_DECISION_NON_DELEGABLES`), `treso.decider_dg` (repli),
+  `pointage.annuler_conge`. `soumettre` et `consulter_tous` passent par `hasPermission` (rôle + délégations).
 - **Responsable de service, sans permission** : désigné par `Service.responsableId`, comme « Mon équipe » ; il accède à « À décider » et au détail des
-  demandes de son service. Sans `conges.soumettre`, `/conges` et `/conges/nouvelle` le redirigent vers « À décider ».
+  demandes de son service. Sans `pointage.demander_conge`, `/conges` et `/conges/nouvelle` le redirigent vers « À décider ».
 
 ### Écrans et routes (`frontend/src/app/(dashboard)/conges/`)
 
 Le layout garde la session (accès : `soumettre`, `valider_rh`, `consulter_tous`, responsable de service ou DG, sinon `/?error=acces_refuse_conges`) ;
 chaque page revérifie. Menu « Congés » et compteur « À décider » : `lib/conges/navigation.ts` ; carte dans « Mon équipe ».
-- `/conges` « Mes congés » et `/conges/nouvelle` (aperçu des jours ouvrés, `apercuConge`, mêmes contrôles que le dépôt) : `conges.soumettre`.
+- `/conges` « Mes congés » et `/conges/nouvelle` (aperçu des jours ouvrés, `apercuConge`, mêmes contrôles que le dépôt) : `pointage.demander_conge`.
 - `/conges/a-decider` : responsable de service, `valider_rh` ou DG ; chacun ne voit que ce qu'il peut décider **maintenant** (`chargerFileDecisionConges`,
   du plus ancien au plus récent). `/conges/[id]` : frise (`friseConge`), historique, actions ; `/conges/[id]/modifier` : le demandeur.
-- `/conges/saisie-rh` : `conges.valider_rh`. `/conges/toutes` : `consulter_tous` ou `valider_rh`, 3 onglets en GET (« En congé aujourd'hui »,
+- `/conges/saisie-rh` : `pointage.valider_conge`. `/conges/toutes` : `consulter_tous` ou `valider_rh`, 3 onglets en GET (« En congé aujourd'hui »,
   « À venir » = début dans 30 jours, « Toutes les demandes » : filtres du / au / service / statut / nature, défaut mois en cours et statut Validée,
   50 par page).
 - `GET /api/conges/export` : mêmes filtres (`filtresCongesDepuisRecherche`, 400 si invalides, 401, 403), **toutes** les lignes sans pagination,
@@ -6708,7 +6719,7 @@ export) depuis la racine ; `npx tsx ../e2e/conges-pointage.ts` (lundi à jeudi) 
 ### Points ouverts
 
 - **O1** : le repli sur le DG (RH seule demandeuse) est provisoire ; une seule condition à retirer, dans `resoudreEtapeRH`.
-- **O2** : un responsable de service qui porte aussi `conges.valider_rh` valide les deux étapes d'une demande de son service (seule la propre demande
+- **O2** : un responsable de service qui porte aussi `pointage.valider_conge` valide les deux étapes d'une demande de son service (seule la propre demande
   est interdite).
 - **O3** : la saisie RH n'accepte aucune date de début passée (R3) : un congé déjà commencé ne s'enregistre pas après coup.
 - **Fusion faite (lot Q, 2026-10-22)** : la migration est le dossier `20261030090000_conges_permissions_absence` (après toutes les migrations d'Aristide ; sa copie `20261028110000_…`, restée par erreur dans la fusion, est supprimée). Elle contient aussi `ALTER TYPE "TacheNom" ADD VALUE 'RAPPELS_CONGES'`. Contenu rejouable ; jamais déployée en production : plus aucun renommage.
@@ -7663,7 +7674,7 @@ combinaison de permissions** : chaque action a sa permission.
 | `treso.reorienter_demande` | Réorienter l'étape Service d'une demande vers un autre responsable (lot K, migration `20261026090000`, rôles portant `treso.decider_finance` : la Finance ; le demandeur réoriente la sienne sans permission) |
 
 **Jamais délégables** (circuit, 2026-10-06) : `treso.decider_finance`, `treso.soumettre_dg`, `treso.decider_dg`,
-`treso.approuver_validation_complete` et, depuis le module Congés, `conges.valider_rh` — voir « Circuit de validation des demandes — moteur ».
+`treso.approuver_validation_complete` et, depuis le module Congés, `pointage.valider_conge` — voir « Circuit de validation des demandes — moteur ».
 
 La migration accorde les 9 premières **aux rôles qui remplissaient la règle « Resp » au moment de la migration**
 (calculé en SQL, jamais un nom de rôle), et `modifier_description` à « Resp OU `treso.effectuer_reglement` » (garde
@@ -7709,7 +7720,7 @@ n'a pas de responsable actif ; s'il n'existe aucun autre compte RH actif, le DG 
 Le responsable de service décide sans permission (`Service.responsableId`). Routes : `/pointage/justifier/[pointageId]`,
 `/pointage/justifications`, `/api/cron/relances-justification` ; modèle `JustificationPointage`.
 
-**Congés** (`conges.*`) : `soumettre`, `valider_rh`, `annuler`, `consulter_tous` (attribution par permission sœur ; `valider_rh` non délégable) — voir « Module Congés ».
+**Congés** (module `pointage` depuis la fusion, ex-`conges.*`) : `pointage.demander_conge`, `pointage.valider_conge`, `pointage.annuler_conge`, `pointage.consulter_conges` (attribution par permission sœur ; aucune n'est délégable) — voir « Module Congés ».
 
 **Champs de rôle transverses** (jamais un nom de rôle en dur) :
 `Role.estAdmin` (accès `/admin`, figé à la création),

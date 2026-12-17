@@ -71,8 +71,8 @@ export default async function ToutesLesDemandesPage({
   const session = await getSession();
   if (!session) redirect("/login");
   const autorise =
-    hasPermission(session, "conges.consulter_tous") ||
-    session.rolePermissions.includes("conges.valider_rh");
+    hasPermission(session, "pointage.consulter_conges") ||
+    session.rolePermissions.includes("pointage.valider_conge");
   if (!autorise) redirect("/?error=acces_refuse_conges");
 
   const params = await searchParams;

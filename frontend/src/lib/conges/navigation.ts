@@ -8,9 +8,9 @@ export async function chargerNavConges(
   session: SessionPortail,
   estResponsableDeService: boolean
 ): Promise<ModuleCongeNav | null> {
-  const soumettre = hasPermission(session, "conges.soumettre");
-  const estRH = session.rolePermissions.includes("conges.valider_rh");
-  const consulteTous = hasPermission(session, "conges.consulter_tous");
+  const soumettre = hasPermission(session, "pointage.demander_conge");
+  const estRH = session.rolePermissions.includes("pointage.valider_conge");
+  const consulteTous = hasPermission(session, "pointage.consulter_conges");
   const estDG = session.rolePermissions.includes(PERMISSION_DG_CONGE);
   const peutDecider = estResponsableDeService || estRH || estDG;
   const acces = soumettre || estRH || consulteTous || estResponsableDeService || estDG;

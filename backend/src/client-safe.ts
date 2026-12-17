@@ -83,3 +83,6 @@ export { CASE_AUCUN_VERSEMENT_CPT, CASE_VERSEMENT_EFFECTUE_CPT, type TypeOperati
 export * from "./cptRelances";
 export { MOTIF_ANOMALIE_MIN_CPT, PERMISSION_TRAITER_ANOMALIE_CPT, PREFIXE_TYPE_IMPORT_CPT, TYPE_ECART_ANOMALIE_CPT } from "./cptDetection";
 export * from "./reinitialisationEtapes";
+
+// Permissions du module Pointage (Congés compris) : fichier pur, sûr pour un composant client.
+export * from "./pointagePermissions";

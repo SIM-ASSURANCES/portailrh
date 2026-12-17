@@ -63,7 +63,7 @@ export async function notifierDecisionConge(params: {
 
   if (decision.statut === "ANNULEE") {
     const [comptesRH, contexte] = await Promise.all([
-      comptesActifsAvecPermission(prisma, "conges.valider_rh"),
+      comptesActifsAvecPermission(prisma, "pointage.valider_conge"),
       chargerContexteCircuit(prisma, decision.demandeurId),
     ]);
     const destinataires = destinatairesAnnulationConge({

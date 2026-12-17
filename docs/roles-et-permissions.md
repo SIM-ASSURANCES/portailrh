@@ -12,7 +12,7 @@
 
 Les permissions du module « Système » (`systeme.reinitialiser`, `cpt.mettre_en_service`) n'apparaissent **pas** dans `/admin/roles` : elles sont posées par le seed ou la migration et ne se cochent pas à la main.
 
-Total : **65 permissions** réparties ainsi : Trésorerie 27, Pointage 9, Congés 4, Gestion Compta 21, Feedback 2, Système 2.
+Total : **65 permissions** réparties ainsi : Trésorerie 27, Pointage (congés compris) 13, Gestion Compta 21, Feedback 2, Système 2.
 
 ## Permissions réservées
 
@@ -31,14 +31,14 @@ Total : **65 permissions** réparties ainsi : Trésorerie 27, Pointage 9, Congé
 > - Le rôle **Finance** ne doit **pas** porter `treso.decider_dg` — la Finance décide à l'étape Finance, le DG à l'étape DG.
 > - Le rôle **Finance** ne doit **pas** porter `treso.valider_budget` — la Finance paramètre les budgets, le DG les valide.
 > - Le rôle **DG** ne doit **pas** porter `treso.valider_demande` — retirée du DG depuis le 2026-10-08 (le DG décide par `treso.decider_dg`).
-> - Le rôle **DG** ne doit **pas** porter `conges.valider_rh` — l'étape RH des congés est celle de la RH ; le DG n'y décide qu'en repli, par `treso.decider_dg`.
+> - Le rôle **DG** ne doit **pas** porter `pointage.valider_conge` — l'étape RH des congés est celle de la RH ; le DG n'y décide qu'en repli, par `treso.decider_dg`.
 > - Le rôle **Assistant Finance** ne doit **pas** porter `treso.decider_finance` — l'Assistant exécute (règlement, retours), il ne décide pas : séparation des tâches.
 > - Le rôle **Assistant Finance** ne doit **pas** porter `treso.valider_demande` — même raison : valider et régler ne doivent pas être la même personne.
 > - Le rôle **Admin** ne doit **pas** porter `systeme.reinitialiser` — la remise à zéro globale est réservée au DG.
 >
 > **Sur la production déjà en service, vérifier en priorité** : d'anciennes bases ont vu **Finance et Admin porter `treso.approuver_validation_complete`** et le DG porter `treso.valider_demande`. Aucune migration ne retire la première ; la migration `20261008090000_valider_demande_retiree_du_dg` retire la seconde. Décocher à la main si besoin.
 
-Ne sont **jamais délégables** (même cochées, l'octroi est impossible) : `treso.decider_finance`, `treso.soumettre_dg`, `treso.decider_dg`, `treso.approuver_validation_complete`, `conges.valider_rh`, `pointage.reinitialiser`.
+Ne sont **jamais délégables** (même cochées, l'octroi est impossible) : `treso.decider_finance`, `treso.soumettre_dg`, `treso.decider_dg`, `treso.approuver_validation_complete`, `pointage.valider_conge`, `pointage.reinitialiser`.
 
 ## Vérifier avant de cocher
 
@@ -49,7 +49,7 @@ Ne sont **jamais délégables** (même cochées, l'octroi est impossible) : `tre
 > - **Lot J — budgets** — migration `20261023090000_budgets_parametrage` : `treso.valider_budget`.
 > - **Lot K — réorientation et reprise** — migration `20261026090000_circuit_reorientation_reprise` : `treso.reorienter_demande`.
 > - **Pointage — purge du Pointage seul** — migration `20261014120000_pointage_reinitialisation` : `pointage.reinitialiser`.
-> - **Module Congés** — migration `20261030090000_conges_permissions_absence` : `conges.soumettre`, `conges.valider_rh`, `conges.annuler`, `conges.consulter_tous`.
+> - **Module Congés (fusionné dans Pointage)** — migration `20261217090000_fusion_conges_dans_pointage` : `pointage.demander_conge`, `pointage.valider_conge`, `pointage.annuler_conge`, `pointage.consulter_conges`.
 > - **Module Gestion Compta** — migration `20261101110000_compta_permissions_roles` : `cpt.consulter`, `cpt.importer_production`, `cpt.saisir_contrat`, `cpt.importer_releves`, `cpt.identifier_encaissement`, `cpt.confirmer_rattachement`, `cpt.valider_rattachement`, `cpt.classer_pas_une_prime`, `cpt.declarer_tca`, `cpt.payer_tca`, `cpt.regler_partenaire`, `cpt.compenser`, `cpt.gerer_conventions`, `cpt.parametrer`, `cpt.preparer_ecritures`, `cpt.relancer`, `cpt.cloturer_periode`, `cpt.trancher_litige`, `cpt.mettre_en_service`.
 > - **Gestion Compta : lecture de la rémunération (Q10)** — migration `20261129090000_compta_consulter_remuneration` : `cpt.consulter_remuneration`.
 > - **Gestion Compta : annulation d'un rattachement validé (C-83)** — migration `20261213100000_compta_annulation_rattachement` : `cpt.annuler_rattachement`.
@@ -75,14 +75,11 @@ Collaborateur pouvant créer des demandes.
 - [ ] `treso.creer_demande` — Créer une demande d'achat (« Nouvelle demande ») et voir ses propres demandes.
 - [ ] `treso.declarer_retour` — Déclarer un retour de caisse sur ses propres demandes réglées (date et montant).
 
-**Pointage** (2)
+**Pointage (congés compris)** (3)
 
 - [ ] `pointage.pointer` — Pointer son arrivée et son départ (QR code, ordinateur, géolocalisation).
 - [ ] `pointage.consulter_historique` — Consulter son propre historique de pointage.
-
-**Congés** (1)
-
-- [ ] `conges.soumettre` — Demander un congé et consulter les siens.
+- [ ] `pointage.demander_conge` — Demander un congé et consulter les siens.
 
 ### Finance
 
@@ -118,9 +115,9 @@ Collaborateur pouvant créer des demandes.
 - [ ] `treso.modifier_description` — Modifier la description d'une demande et le libellé de ses articles (les deux versions restent visibles).
 - [ ] `treso.reorienter_demande` — Réorienter l'étape Service d'une demande vers un autre responsable (le demandeur peut réorienter la sienne sans cette permission).
 
-**Congés** (1)
+**Pointage (congés compris)** (1)
 
-- [ ] `conges.soumettre` — Demander un congé et consulter les siens.
+- [ ] `pointage.demander_conge` — Demander un congé et consulter les siens.
 
 ### DG
 
@@ -141,16 +138,13 @@ Direction générale.
 - [ ] `treso.creer_demande` — Créer une demande d'achat (« Nouvelle demande ») et voir ses propres demandes.
 - [ ] `treso.declarer_retour` — Déclarer un retour de caisse sur ses propres demandes réglées (date et montant).
 
-**Pointage** (3)
+**Pointage (congés compris)** (5)
 
 - [ ] `pointage.consulter_tous` — Consulter les pointages de tous les employés (présence du jour).
 - [ ] `pointage.voir_dashboard_rh` — Voir le tableau de bord RH (présences, retards, absences).
 - [ ] `pointage.voir_reporting` — Voir et exporter le reporting RH du pointage.
-
-**Congés** (2)
-
-- [ ] `conges.soumettre` — Demander un congé et consulter les siens.
-- [ ] `conges.consulter_tous` — Consulter les congés de tous les employés et les exporter.
+- [ ] `pointage.demander_conge` — Demander un congé et consulter les siens.
+- [ ] `pointage.consulter_conges` — Consulter les congés de tous les employés et les exporter.
 
 **Gestion Compta** (3)
 
@@ -177,7 +171,7 @@ Administrateur du portail.
 - Peut recevoir un feedback (FeedbackApp) : **non**
 - Nombre de permissions à cocher : **2**
 
-**Pointage** (1)
+**Pointage (congés compris)** (1)
 
 - [ ] `pointage.reinitialiser` — Purger les données du Pointage avant sa mise en service, puis le mettre en service. Jamais délégable.
 
@@ -196,7 +190,7 @@ Gère le pointage, les retards, absences et reportings RH.
 - Peut recevoir un feedback (FeedbackApp) : **oui**
 - Nombre de permissions à cocher : **14**
 
-**Pointage** (8)
+**Pointage (congés compris)** (12)
 
 - [ ] `pointage.pointer` — Pointer son arrivée et son départ (QR code, ordinateur, géolocalisation).
 - [ ] `pointage.consulter_historique` — Consulter son propre historique de pointage.
@@ -206,13 +200,10 @@ Gère le pointage, les retards, absences et reportings RH.
 - [ ] `pointage.gerer_horaires` — Régler les horaires de référence, la tolérance et la géolocalisation du bureau.
 - [ ] `pointage.voir_dashboard_rh` — Voir le tableau de bord RH (présences, retards, absences).
 - [ ] `pointage.voir_reporting` — Voir et exporter le reporting RH du pointage.
-
-**Congés** (4)
-
-- [ ] `conges.soumettre` — Demander un congé et consulter les siens.
-- [ ] `conges.valider_rh` — Valider un congé à l'étape RH et enregistrer un congé pour un salarié. Non délégable, lue sur le rôle.
-- [ ] `conges.annuler` — Annuler un congé, même déjà commencé (demandeur : seulement avant le début, sans cette permission).
-- [ ] `conges.consulter_tous` — Consulter les congés de tous les employés et les exporter.
+- [ ] `pointage.demander_conge` — Demander un congé et consulter les siens.
+- [ ] `pointage.valider_conge` — Valider un congé à l'étape RH et enregistrer un congé pour un salarié. Non délégable, lue sur le rôle.
+- [ ] `pointage.annuler_conge` — Annuler un congé, même déjà commencé (demandeur : seulement avant le début, sans cette permission).
+- [ ] `pointage.consulter_conges` — Consulter les congés de tous les employés et les exporter.
 
 **Feedback** (2)
 
@@ -236,9 +227,9 @@ Exécute les règlements/décaissements et réceptionne les retours de caisse (s
 - [ ] `treso.creer_demande` — Créer une demande d'achat (« Nouvelle demande ») et voir ses propres demandes.
 - [ ] `treso.declarer_retour` — Déclarer un retour de caisse sur ses propres demandes réglées (date et montant).
 
-**Congés** (1)
+**Pointage (congés compris)** (1)
 
-- [ ] `conges.soumettre` — Demander un congé et consulter les siens.
+- [ ] `pointage.demander_conge` — Demander un congé et consulter les siens.
 
 ### Compta – Production
 
@@ -338,20 +329,20 @@ Un responsable de service est désigné dans **Admin > Services** (champ respons
 
 ## Synthèse : nombre de permissions par rôle et par module
 
-| Rôle | Trésorerie | Pointage | Congés | Gestion Compta | Feedback | Système | Total |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Collaborateur | 2 | 2 | 1 | 0 | 0 | 0 | 5 |
-| Finance | 22 | 0 | 1 | 0 | 0 | 0 | 23 |
-| DG | 7 | 3 | 2 | 3 | 2 | 2 | 19 |
-| Admin | 0 | 1 | 0 | 0 | 1 | 0 | 2 |
-| RH | 0 | 8 | 4 | 0 | 2 | 0 | 14 |
-| Assistant Finance | 5 | 0 | 1 | 0 | 0 | 0 | 6 |
-| Compta – Production | 0 | 0 | 0 | 5 | 0 | 0 | 5 |
-| Compta – Commercial | 0 | 0 | 0 | 4 | 0 | 0 | 4 |
-| Compta – RFCRH | 0 | 0 | 0 | 15 | 0 | 0 | 15 |
-| Compta – Comptable | 0 | 0 | 0 | 4 | 0 | 0 | 4 |
-| Compta – Direction | 0 | 0 | 0 | 4 | 0 | 0 | 4 |
-| **Catalogue** | 27 | 9 | 4 | 21 | 2 | 2 | 65 |
+| Rôle | Trésorerie | Pointage (congés compris) | Gestion Compta | Feedback | Système | Total |
+|---|---:|---:|---:|---:|---:|---:|
+| Collaborateur | 2 | 3 | 0 | 0 | 0 | 5 |
+| Finance | 22 | 1 | 0 | 0 | 0 | 23 |
+| DG | 7 | 5 | 3 | 2 | 2 | 19 |
+| Admin | 0 | 1 | 0 | 1 | 0 | 2 |
+| RH | 0 | 12 | 0 | 2 | 0 | 14 |
+| Assistant Finance | 5 | 1 | 0 | 0 | 0 | 6 |
+| Compta – Production | 0 | 0 | 5 | 0 | 0 | 5 |
+| Compta – Commercial | 0 | 0 | 4 | 0 | 0 | 4 |
+| Compta – RFCRH | 0 | 0 | 15 | 0 | 0 | 15 |
+| Compta – Comptable | 0 | 0 | 4 | 0 | 0 | 4 |
+| Compta – Direction | 0 | 0 | 4 | 0 | 0 | 4 |
+| **Catalogue** | 27 | 13 | 21 | 2 | 2 | 65 |
 
 ## À VALIDER PAR LE DG
 
@@ -360,10 +351,10 @@ Cas où le code ne tranche pas : une décision de l'organisation est nécessaire
 - **À VALIDER PAR LE DG — V1. Pointage des équipes Finance, Assistant Finance et DG.** Ces rôles ne portent ni `pointage.pointer` ni `pointage.consulter_historique`. Si leurs membres doivent pointer, créer un rôle combiné ou cocher ces deux permissions sur le rôle. Le code ne décide pas qui pointe ; c'est une décision d'organisation.
 - **À VALIDER PAR LE DG — V2. Compte Admin : `feedback.moderer` et `pointage.reinitialiser`.** Le rôle Admin porte ces deux permissions par décision datée (17/09/2026 et 14/10/2026), contrairement à la règle « Admin sans permission métier ». Conséquence : tout compte du rôle Admin peut modérer FeedbackApp et purger le Pointage tant qu'il n'est pas en service. À confirmer, ou à décocher dans /admin/roles.
 - **À VALIDER PAR LE DG — V4. Qui accède à l'Accueil Finance.** L'Assistant Finance n'a pas `treso.voir_dashboard_finance` : il n'a donc pas d'« Accueil Finance » (seulement « Accueil »). Le DG et la Finance l'ont. Décision de permission, pas de libellé : à confirmer.
-- **À VALIDER PAR LE DG — V5. Congés des rôles estAdmin.** Un rôle « Administrateur » (`estAdmin`) ne reçoit que `conges.soumettre`. `conges.valider_rh`, `conges.annuler` et `conges.consulter_tous` se cochent à la main ; ils ne doivent pas l'être pour un compte technique. Vérifier quels comptes de la production portent un rôle `estAdmin` : ils pourront demander un congé.
+- **À VALIDER PAR LE DG — V5. Congés des rôles estAdmin.** Un rôle « Administrateur » (`estAdmin`) ne reçoit que `pointage.demander_conge`. `pointage.valider_conge`, `pointage.annuler_conge` et `pointage.consulter_conges` se cochent à la main ; ils ne doivent pas l'être pour un compte technique. Vérifier quels comptes de la production portent un rôle `estAdmin` : ils pourront demander un congé.
 - **À VALIDER PAR LE DG — V6. Un seul rôle par compte et rôles combinés.** Un compte n'a qu'un rôle. Une personne qui cumule des fonctions (ex. Finance et RH) exige un rôle combiné créé dans /admin/roles. Éviter les combinaisons qui contournent la séparation des tâches : `treso.decider_finance` avec `treso.decider_dg`, ou `treso.decider_finance` avec `treso.effectuer_reglement`. Le code applique la règle « deux personnes » par compte, mais un rôle combiné rend la séparation fragile.
 - **À VALIDER PAR LE DG — V7. Responsable de service.** « Responsable de service » n'est pas un rôle : il est désigné dans Admin > Services (`Service.responsableId`) et n'a besoin d'aucune permission pour valider l'étape Service, décider les justifications de pointage de son équipe et les congés de son service. Les comptes responsables du seed portent le rôle Collaborateur. À confirmer qu'aucun rôle dédié n'est voulu.
-- **À VALIDER PAR LE DG — V8. Rôle RH et DG sur les congés.** La RH décide l'étape RH des congés (`conges.valider_rh`, `conges.annuler`). Le DG n'y décide qu'en repli, quand aucun autre compte RH n'existe (point ouvert O1 du module Congés, provisoire). À confirmer.
+- **À VALIDER PAR LE DG — V8. Rôle RH et DG sur les congés.** La RH décide l'étape RH des congés (`pointage.valider_conge`, `pointage.annuler_conge`). Le DG n'y décide qu'en repli, quand aucun autre compte RH n'existe (point ouvert O1 du module Congés, provisoire). À confirmer.
 - **À VALIDER PAR LE DG — V10. Permissions attribuées par la migration sur une production déjà seedée.** La production n'est plus re-seedée : seules les migrations y ajoutent des permissions, en les donnant aux rôles qui portent la permission « sœur ». Si un rôle de la production a été modifié à la main depuis le premier seed (cases cochées ou décochées dans /admin/roles), il peut différer de ce document. Comparer avec `roles-et-permissions-base.md` (script `lister-roles-permissions.ts`) avant de cocher.
 
 ## Écarts entre le seed et les migrations
@@ -375,7 +366,7 @@ Vérifié le 2026-10-22 sur deux bases jetables : (1) toutes les migrations seul
 - **Permissions créées par le seed seulement** : les 8 permissions `pointage.*` d'origine (le module Pointage est posé par le seed). `pointage.reinitialiser` est créée par migration à condition que le module `pointage` existe ; les 43 autres permissions sont créées par des migrations.
 - **Libellés** : identiques entre le seed et les migrations pour les 43 permissions créées par les deux.
 - **Non modifié par les migrations** : `treso.approuver_validation_complete` n'est jamais retirée à Finance ou Admin si une ancienne base la leur avait donnée (voir « Permissions réservées »).
-- **Libellé de module** : le module Congés s'appelle « Congés » ; le module Trésorerie « Gestion des demandes et trésorerie » .
+- **Libellé de module** : le module Pointage s'appelle « Pointage RH » et porte aussi les congés (fusion du 2026-12-17, plus de module « Congés ») ; le module Trésorerie « Gestion des demandes et trésorerie » .
 
 ## Tableau des permissions
 
@@ -417,10 +408,10 @@ Vérifié le 2026-10-22 sur deux bases jetables : (1) toutes les migrations seul
 | `pointage.voir_dashboard_rh` | Pointage RH | Voir le dashboard RH | Voir le tableau de bord RH (présences, retards, absences). | DG, RH |
 | `pointage.voir_reporting` | Pointage RH | Voir le reporting RH | Voir et exporter le reporting RH du pointage. | DG, RH |
 | `pointage.reinitialiser` | Pointage RH | Réinitialiser les données du Pointage avant sa mise en service | Purger les données du Pointage avant sa mise en service, puis le mettre en service. Jamais délégable. | Admin |
-| `conges.soumettre` | Congés | Demander un congé, consulter les siens | Demander un congé et consulter les siens. | Collaborateur, Finance, DG, RH, Assistant Finance |
-| `conges.valider_rh` | Congés | Valider un congé (étape RH), enregistrer un congé pour un salarié | Valider un congé à l'étape RH et enregistrer un congé pour un salarié. Non délégable, lue sur le rôle. | RH |
-| `conges.annuler` | Congés | Annuler un congé, même commencé | Annuler un congé, même déjà commencé (demandeur : seulement avant le début, sans cette permission). | RH |
-| `conges.consulter_tous` | Congés | Consulter les congés de tous les employés et les exporter | Consulter les congés de tous les employés et les exporter. | DG, RH |
+| `pointage.demander_conge` | Pointage RH | Demander un congé, consulter les siens | Demander un congé et consulter les siens. | Collaborateur, Finance, DG, RH, Assistant Finance |
+| `pointage.valider_conge` | Pointage RH | Valider un congé (étape RH), enregistrer un congé pour un salarié | Valider un congé à l'étape RH et enregistrer un congé pour un salarié. Non délégable, lue sur le rôle. | RH |
+| `pointage.annuler_conge` | Pointage RH | Annuler un congé, même commencé | Annuler un congé, même déjà commencé (demandeur : seulement avant le début, sans cette permission). | RH |
+| `pointage.consulter_conges` | Pointage RH | Consulter les congés de tous les employés et les exporter | Consulter les congés de tous les employés et les exporter. | DG, RH |
 | `cpt.consulter` | Gestion Compta | Gestion Compta : consulter et exporter | Gestion Compta : consulter les référentiels (sauf les conventions), contrats, encaissements et rattachements, et exporter. | DG, Compta – Production, Compta – Commercial, Compta – RFCRH, Compta – Comptable, Compta – Direction |
 | `cpt.consulter_remuneration` | Gestion Compta | Gestion Compta : voir la rémunération des partenaires | Gestion Compta : voir la rémunération des partenaires (rubrique « Partenaires », relevés et leurs exports, onglet Conventions). Aucune permission d'écriture ne l'implique. | DG, Compta – RFCRH, Compta – Direction |
 | `cpt.importer_production` | Gestion Compta | Gestion Compta : importer le bordereau de production | Gestion Compta : déposer le bordereau de production et traiter ses anomalies. | Compta – Production, Compta – Comptable |

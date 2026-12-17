@@ -35,8 +35,8 @@ export async function GET(request: NextRequest) {
   }
 
   const autorise =
-    hasPermission(session, "conges.consulter_tous") ||
-    session.rolePermissions.includes("conges.valider_rh");
+    hasPermission(session, "pointage.consulter_conges") ||
+    session.rolePermissions.includes("pointage.valider_conge");
   if (!autorise) {
     return new NextResponse("Accès refusé.", { status: 403 });
   }

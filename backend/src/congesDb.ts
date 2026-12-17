@@ -556,7 +556,7 @@ export async function deciderConge(
     demandeId: string;
     acteur: ActeurConge;
     action: ActionDecisionConge;
-    /** L'acteur porte `conges.annuler` (annule même après le début). */
+    /** L'acteur porte `pointage.annuler_conge` (annule même après le début). */
     peutAnnulerApresDebut: boolean;
     maintenant: Date;
   }
@@ -686,7 +686,7 @@ export async function deciderConge(
 
 /**
  * R12 : la RH enregistre un congé pour un autre salarié (jamais pour elle-même) : statut VALIDEE directement, plages définitives,
- * mêmes contrôles R2 à R5 que la soumission. L'appelant a déjà contrôlé `conges.valider_rh` sur le rôle.
+ * mêmes contrôles R2 à R5 que la soumission. L'appelant a déjà contrôlé `pointage.valider_conge` sur le rôle.
  */
 export async function saisirCongeRH(
   db: Db,

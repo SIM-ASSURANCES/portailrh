@@ -1,4 +1,4 @@
-import { PERMISSIONS_CONGES, permissionsCongePourCles } from "./congesPermissions";
+import { PERMISSIONS_CONGES, POINTAGE_PERM, permissionsCongePourCles } from "./pointagePermissions";
 import { PERMISSIONS_SIGNATAIRES } from "./signatureConstantes";
 
 /**
@@ -345,12 +345,14 @@ export function listerDelegationsPointage(delegations: readonly DelegationLue[])
 
 // ---------- Congés (lot Q) ----------
 
-export const PERMISSION_CONGE_SOUMETTRE = "conges.soumettre";
-export const PERMISSION_CONGE_VALIDER_RH = "conges.valider_rh";
+export const PERMISSION_CONGE_SOUMETTRE = POINTAGE_PERM.demanderConge;
+export const PERMISSION_CONGE_VALIDER_RH = POINTAGE_PERM.validerConge;
 /** Le DG consulte les congés de tous mais ne décide jamais l'étape RH par sa permission (repli prévu par le moteur, `resoudreEtapeRH`). */
-export const PERMISSIONS_CONGE_INTERDITES_AU_DG = [PERMISSION_CONGE_VALIDER_RH, "conges.annuler"] as const;
+export const PERMISSIONS_CONGE_INTERDITES_AU_DG = [PERMISSION_CONGE_VALIDER_RH, POINTAGE_PERM.annulerConge] as const;
 
-const estPermissionConge = (cle: string) => cle.startsWith("conges.");
+// Depuis la fusion, les permissions de congés ont le préfixe `pointage.` comme celles du Pointage : on les reconnaît par le catalogue.
+const CLES_CONGES = new Set(PERMISSIONS_CONGES.map((p) => p.key));
+const estPermissionConge = (cle: string) => CLES_CONGES.has(cle);
 
 export interface CompteConge {
   nom: string;
@@ -360,8 +362,8 @@ export interface CompteConge {
 }
 
 /**
- * Permissions du module Congés (source : `congesPermissions.ts`, la même règle que la migration `20261030090000` et le seed) :
- *  - le catalogue contient les 4 permissions `conges.*` (sinon la migration n'est pas appliquée) ;
+ * Permissions de congés (source : `pointagePermissions.ts`, la même règle que les migrations `20261030090000` et `20261217090000` et le seed) :
+ *  - le catalogue contient les 4 permissions de congés, sous le module `pointage` (sinon la migration de fusion n'est pas appliquée) ;
  *  - chaque rôle porte les permissions Congés que lui donne la règle des permissions « sœurs » d'après ce qu'il porte déjà : la RH
  *    (`pointage.corriger_pointage`) valide, annule et consulte tout ; le DG demande et consulte tout, sans jamais valider l'étape
  *    RH ni annuler ; tout le personnel (pointe, crée des demandes de dépense ou décide comme DG) peut demander un congé ; un rôle
@@ -375,10 +377,10 @@ export function verifierPermissionsConges(entree: { catalogue: readonly string[]
   if (manquantesCatalogue.length > 0) {
     // Sans catalogue, le reste n'a pas de sens : un seul « À CORRIGER » clair.
     return [
-      point("conges-catalogue", titreCatalogue, "A_CORRIGER", `${manquantesCatalogue.length} permission(s) du module Congés absente(s) : la migration 20261030090000_conges_permissions_absence n'est pas appliquée (« prisma migrate deploy »).`, manquantesCatalogue.map((k) => `absente : ${k}`)),
+      point("conges-catalogue", titreCatalogue, "A_CORRIGER", `${manquantesCatalogue.length} permission(s) du module Congés absente(s) : les migrations 20261030090000_conges_permissions_absence puis 20261217090000_fusion_conges_dans_pointage ne sont pas toutes appliquées (« prisma migrate deploy »).`, manquantesCatalogue.map((k) => `absente : ${k}`)),
     ];
   }
-  const points: Point[] = [point("conges-catalogue", titreCatalogue, "OK", `Les ${PERMISSIONS_CONGES.length} permissions conges.* existent.`)];
+  const points: Point[] = [point("conges-catalogue", titreCatalogue, "OK", `Les ${PERMISSIONS_CONGES.length} permissions de congés existent (module pointage).`)];
 
   const problemes: string[] = [];
   for (const role of entree.roles) {

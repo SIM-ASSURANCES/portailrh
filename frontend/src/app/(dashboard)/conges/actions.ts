@@ -69,7 +69,7 @@ async function sessionSoumission(): Promise<
 > {
   const session = await getSession();
   if (!session) return { ok: false, state: { status: "error", message: "Non authentifié." } };
-  if (!hasPermission(session, "conges.soumettre")) {
+  if (!hasPermission(session, "pointage.demander_conge")) {
     return { ok: false, state: { status: "error", message: "Action non autorisée." } };
   }
   return { ok: true, session };
@@ -168,7 +168,7 @@ async function decider(
       demandeId: id.data,
       acteur: { id: session.user.id, rolePermissions: session.rolePermissions },
       action,
-      peutAnnulerApresDebut: session.rolePermissions.includes("conges.annuler"),
+      peutAnnulerApresDebut: session.rolePermissions.includes("pointage.annuler_conge"),
       maintenant: new Date(),
     })
   );

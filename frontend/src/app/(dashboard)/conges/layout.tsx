@@ -13,10 +13,10 @@ export default async function CongesLayout({ children }: { children: React.React
   const session = await getSession();
   if (!session) redirect("/login");
 
-  const estRH = session.rolePermissions.includes("conges.valider_rh");
+  const estRH = session.rolePermissions.includes("pointage.valider_conge");
   const estDG = session.rolePermissions.includes(PERMISSION_DG_CONGE);
-  const peutSoumettre = hasPermission(session, "conges.soumettre");
-  const consulteTous = hasPermission(session, "conges.consulter_tous");
+  const peutSoumettre = hasPermission(session, "pointage.demander_conge");
+  const consulteTous = hasPermission(session, "pointage.consulter_conges");
   // Le responsable ACTUEL d'au moins un service décide les demandes de son service sans aucune permission (comme « Mon service »
   // en Trésorerie) : il n'accède qu'à « À décider » et au détail des demandes de son service, jamais à « Mes congés ».
   const estResponsable = (await prisma.service.count({ where: { responsableId: session.user.id } })) > 0;

@@ -77,7 +77,7 @@ export interface DemandeFile {
  */
 export async function chargerFileDecisionConges(session: SessionPortail): Promise<DemandeFile[]> {
   const estRHouDG =
-    session.rolePermissions.includes("conges.valider_rh") ||
+    session.rolePermissions.includes("pointage.valider_conge") ||
     session.rolePermissions.includes(PERMISSION_DG_CONGE);
   const statutsEnAttente: StatutCircuitConge[] = ["EN_ATTENTE_RESPONSABLE", "EN_ATTENTE_RH"];
   const requete = {
@@ -109,7 +109,7 @@ export async function chargerFileDecisionConges(session: SessionPortail): Promis
   if (candidates.length === 0) return [];
 
   const [comptesRH, comptesDG] = await Promise.all([
-    comptesActifsAvecPermission(prisma, "conges.valider_rh"),
+    comptesActifsAvecPermission(prisma, "pointage.valider_conge"),
     comptesActifsAvecPermission(prisma, PERMISSION_DG_CONGE),
   ]);
   const acteur = { id: session.user.id, rolePermissions: session.rolePermissions };
@@ -199,7 +199,7 @@ export async function chargerDetailConge(id: string, session: SessionPortail) {
     demandeurId: demande.userId,
     decideur,
     adebute: aujourdHui >= dateConge(demande.dateDebut),
-    peutAnnulerApresDebut: session.rolePermissions.includes("conges.annuler"),
+    peutAnnulerApresDebut: session.rolePermissions.includes("pointage.annuler_conge"),
   });
   const [frise, joursPasses, historique] = await Promise.all([
     Promise.resolve(
