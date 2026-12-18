@@ -175,6 +175,10 @@ Tableau d'accès attendu (à confirmer avant exécution, d'après les droits du 
 | Saisir un congé | ✘ | ✘ | ✔ | ✘ | ✘ | ✘ |
 | Boîte à outils RH | ✘ | ✘ | ✔ | lecture selon droit | ✘ | ✘ |
 
+**Changement de navigation du 2026-12-18 (après la recette ci-dessous)** : « Toutes les demandes de congé » et « Saisir un congé » ne sont plus des entrées
+de menu mais des cartes de la Boîte à outils RH (mêmes droits : ✔/✘ inchangés) ; « À décider » et « Mon équipe » sont en bas de la branche, sous la
+bannière « Responsable » ; les onglets en haut des pages de congés sont supprimés. Contrôlé par `pointage-fusion-acces.mjs` (122/122).
+
 | N° | Cas | Étapes | Résultat attendu | Type | Résultat |
 |---|---|---|---|---|---|
 | C1 ★ | Une seule carte sur l'accueil | Se connecter avec chaque compte, regarder « Vos accès » | **Une** carte « Pointage RH » (plus deux) ; « Aucun accès » (jamais « Bientôt disponible ») sans droit | M | OK — ACC : une seule carte Pointage par compte, aucune adresse `/conges` |

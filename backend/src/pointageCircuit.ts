@@ -18,11 +18,21 @@
 /** Permission qui désigne le DG, dernier recours de la décision. Donnée au seul rôle DG ; jamais délégable. */
 export const PERMISSION_DG_REPLI = "treso.decider_dg";
 
-/** Service du demandeur tel que lu au moment de l'action (`null` : aucun service). */
+/**
+ * Service du demandeur tel que lu au moment de l'action (`null` : aucun service). `responsableActif` : le responsable peut décider
+ * (`responsableUtilisable` : compte actif ET permission `pointage.decider_equipe`).
+ */
 export interface ServiceCollaborateur {
   name: string;
   responsableId: string | null;
   responsableActif: boolean;
+}
+
+/** Le responsable lu avec `SELECT_RESPONSABLE_CIRCUIT` peut-il décider : compte actif dont le RÔLE porte la permission. */
+export function responsableUtilisable(
+  responsable: { isActive: boolean; role: { permissions: readonly unknown[] } } | null | undefined
+): boolean {
+  return !!responsable && responsable.isActive && responsable.role.permissions.length > 0;
 }
 
 /** Pourquoi l'étape « responsable » n'a pas de sens : la RH (ou, à défaut, le DG) décide à sa place. */

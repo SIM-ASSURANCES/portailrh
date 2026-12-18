@@ -53,6 +53,8 @@ interface SidebarProps {
   hasPointageAccess?: boolean;
   /** Ajoute le groupe "RH" du Pointage (permissions RH uniquement). */
   canAccessPointageRH?: boolean;
+  /** Voir `NavFlags.canAccessOutilsCongesRH`. */
+  canAccessOutilsCongesRH?: boolean;
   /** Affiche "Déléguer des accès" (au moins une permission treso.x ou pointage.x via son propre rôle). */
   canDelegerAcces?: boolean;
   /** `systeme.reinitialiser` (DG) ET réinitialisation pas encore effectuée. */
@@ -96,6 +98,10 @@ function branchContains(branch: NavBranch, pathname: string) {
   if (branch.key === "feedback" && (pathname === "/feedback" || pathname.startsWith("/feedback/"))) {
     return true;
   }
+  // Des écrans du Pointage n'ont pas d'entrée propre (outils de la « Boîte à Outils ») : la branche reste dépliée.
+  if (branch.key === "pointage" && pathname.startsWith("/pointage/")) {
+    return true;
+  }
   return branch.groups.some((group) => group.items.some((item) => isActive(pathname, item)));
 }
 
@@ -133,6 +139,7 @@ export function Sidebar({
   canGererCategories = false,
   hasPointageAccess = false,
   canAccessPointageRH = false,
+  canAccessOutilsCongesRH = false,
   canDelegerAcces = false,
   canReinitialiser = false,
   canReinitialiserPointage = false,
@@ -167,6 +174,7 @@ export function Sidebar({
     canGererCategories,
     hasPointageAccess,
     canAccessPointageRH,
+    canAccessOutilsCongesRH,
     canPointer,
     canConsulterHistorique,
     canRecevoirFeedback,

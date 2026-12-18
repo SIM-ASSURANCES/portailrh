@@ -35,7 +35,7 @@ export default async function MonEquipePage({ searchParams }: { searchParams: Pr
   if (!session) redirect("/login");
 
   // Accès : responsable ACTUEL d'au moins un service — revérifié ici, jamais seulement par le menu.
-  const equipe = await chargerEquipeResponsable(session.user.id);
+  const equipe = await chargerEquipeResponsable(session);
   if (equipe.services.length === 0) notFound();
 
   const sp = await searchParams;

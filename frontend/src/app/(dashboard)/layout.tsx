@@ -21,6 +21,8 @@ import { getTopbarAlert } from "@/lib/topbarAlerts";
 import { envoyerRappelsCircuit } from "@/lib/notificationsCircuit";
 import { compteurMenuJustificationsSession } from "@/lib/justificationsPointage";
 import { chargerNavConges } from "@/lib/pointage/conges/navigation";
+import { aAccesEcransRHPointage, outilsCongesRH } from "@/lib/pointage/accesRH";
+import { estResponsableConsultant, estResponsableDecideur } from "@/lib/pointage/responsable";
 
 import { PushPermissionPrompt } from "@/components/notifications/PushPermissionPrompt";
 
@@ -60,7 +62,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // si sa file n'est pas vide ou s'il a déjà décidé (`compteurMenuJustifications`, 2026-10-12).
   const justificationsADecider = await compteurMenuJustificationsSession(session);
   // Congés : entrées de menu et compteur « à décider ».
-  const congesNav = await chargerNavConges(session, servicesResponsable > 0);
+  const [decideEquipe, consulteEquipe] = await Promise.all([estResponsableDecideur(session), estResponsableConsultant(session)]);
+  const congesNav = await chargerNavConges(session, decideEquipe);
+  const outilsConges = outilsCongesRH(session);
 
   return (
     <FournisseurSignature aSignature={signature !== null}>
@@ -133,14 +137,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
         "pointage.voir_dashboard_rh",
         "pointage.voir_reporting",
       ].some((permission) => hasPermission(session, permission))}
-      canAccessPointageRH={
-        hasPermission(session, "pointage.consulter_tous") ||
-        hasPermission(session, "pointage.pointage_exceptionnel") ||
-        hasPermission(session, "pointage.corriger_pointage") ||
-        hasPermission(session, "pointage.gerer_horaires") ||
-        hasPermission(session, "pointage.voir_dashboard_rh") ||
-        hasPermission(session, "pointage.voir_reporting")
-      }
+      canAccessPointageRH={aAccesEcransRHPointage(session)}
+      canAccessOutilsCongesRH={outilsConges.toutes || outilsConges.saisie}
       // Déléguer des accès : permission explicite `treso.deleguer_acces` (2026-10-06, remplace la règle
       // « valider_demande sans approuver_validation_complete »). Lue sur `rolePermissions` (jamais `permissions`, qui
       // inclurait des permissions reçues par délégation) — même garde que `delegations/page.tsx` et
@@ -158,7 +156,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       demandesServiceAValider={demandesServiceAValider}
       demandesDGADecider={demandesDGADecider}
       justificationsADecider={justificationsADecider}
-      canVoirMonEquipe={servicesResponsable > 0}
+      canVoirMonEquipe={consulteEquipe}
       congesNav={congesNav}
       canRecevoirFeedback={session.peutRecevoirFeedback}
       unreadNotificationsCount={unreadCount}

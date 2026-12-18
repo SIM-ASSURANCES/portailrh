@@ -14,6 +14,7 @@ import {
   verifierMinimumComptes,
   verifierPermissionsConges,
   verifierPermissionJoursFeries,
+  verifierPermissionsResponsables,
   verifierResponsablesServices,
   verifierRoleDG,
   verifierRoleFinance,
@@ -311,5 +312,21 @@ describe("permission des jours fériés (fusion, lot 2)", () => {
   it("au catalogue mais portée par personne : AVERTISSEMENT (ne bloque pas)", () => {
     const p = verifierPermissionJoursFeries({ catalogue: ["pointage.gerer_jours_feries"], roles: [{ name: "RH", permissions: [] }] });
     expect(p.verdict).toBe("AVERTISSEMENT");
+  });
+});
+
+describe("droits des responsables de service", () => {
+  const catalogue = ["pointage.consulter_equipe", "pointage.decider_equipe"];
+  const compte = (rolePermissions: string[], responsableDeServices = 1) => ({ nom: "Resp", email: "r@x.test", rolePermissions, responsableDeServices });
+  it("OK quand chaque responsable porte les deux permissions ; les non-responsables sont ignorés", () => {
+    expect(verifierPermissionsResponsables({ catalogue, comptes: [compte(catalogue), compte([], 0)] }).verdict).toBe("OK");
+  });
+  it("signale le responsable à qui il manque un droit", () => {
+    const p = verifierPermissionsResponsables({ catalogue, comptes: [compte(["pointage.consulter_equipe"])] });
+    expect(p.verdict).toBe("AVERTISSEMENT");
+    expect(p.elements?.[0]).toContain("pointage.decider_equipe");
+  });
+  it("migration non appliquée : à corriger", () => {
+    expect(verifierPermissionsResponsables({ catalogue: [], comptes: [] }).verdict).toBe("A_CORRIGER");
   });
 });

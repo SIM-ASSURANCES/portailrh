@@ -6,6 +6,7 @@ import { chargerFileDecisionConges, type SessionPortail } from "@/lib/pointage/c
 /** Entrées de menu du module Congés ; les layouts du module restent les gardes d'accès. */
 export async function chargerNavConges(
   session: SessionPortail,
+  /** `estResponsableDecideur` : responsable d'un service ET `pointage.decider_equipe`. */
   estResponsableDeService: boolean
 ): Promise<ModuleCongeNav | null> {
   const soumettre = hasPermission(session, "pointage.demander_conge");
@@ -20,7 +21,5 @@ export async function chargerNavConges(
   return {
     soumettre,
     aDecider: file && (file.length > 0 || estRH || estResponsableDeService) ? file.length : null,
-    saisieRH: estRH,
-    toutes: consulteTous || estRH || estDG,
   };
 }

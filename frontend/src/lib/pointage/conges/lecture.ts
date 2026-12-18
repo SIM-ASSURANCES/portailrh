@@ -9,6 +9,9 @@ import {
   listerCongesVueEnsemble,
   PERMISSION_DG_CONGE,
   peutConsulterConge,
+  responsableUtilisable,
+  SELECT_RESPONSABLE_CIRCUIT,
+  POINTAGE_PERM,
   prisma,
   refusDecideurConge,
   type EtapeFrise,
@@ -97,7 +100,7 @@ export async function chargerFileDecisionConges(session: SessionPortail): Promis
             select: {
               name: true,
               responsableId: true,
-              responsable: { select: { isActive: true } },
+              responsable: { select: SELECT_RESPONSABLE_CIRCUIT },
             },
           },
         },
@@ -123,7 +126,7 @@ export async function chargerFileDecisionConges(session: SessionPortail): Promis
         ? {
             name: service.name,
             responsableId: service.responsableId,
-            responsableActif: service.responsable?.isActive ?? false,
+            responsableActif: responsableUtilisable(service.responsable),
           }
         : null,
       comptesRH,
@@ -181,7 +184,10 @@ export async function chargerDetailConge(id: string, session: SessionPortail) {
     !peutConsulterConge({
       acteurId: session.user.id,
       demandeurId: demande.userId,
-      responsableDuServiceId: demande.user.service?.responsableId ?? null,
+      // Le responsable ne voit la demande d'un membre que s'il porte `pointage.decider_equipe`.
+      responsableDuServiceId: session.rolePermissions.includes(POINTAGE_PERM.deciderEquipe)
+        ? (demande.user.service?.responsableId ?? null)
+        : null,
       permissions: session.permissions,
     })
   ) {

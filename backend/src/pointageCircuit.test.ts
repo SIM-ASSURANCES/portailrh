@@ -7,6 +7,7 @@ import {
   permissionDuNiveau,
   refusActeurSurDecideur,
   resoudreEtapeResponsableRh,
+  responsableUtilisable,
   resoudreNiveauRH,
   type MessagesRefusCircuit,
   type ServiceCollaborateur,
@@ -140,5 +141,23 @@ describe("indépendance : le noyau ne dépend d'aucun autre module", () => {
     const c = await import("./pointageConge");
     expect(j.PERMISSION_DG_JUSTIFICATION).toBe(PERMISSION_DG_REPLI);
     expect(c.PERMISSION_DG_CONGE).toBe(PERMISSION_DG_REPLI);
+  });
+});
+
+describe("responsableUtilisable : actif ET permission pointage.decider_equipe sur le rôle", () => {
+  const avecDroit = { permissions: [{ permissionId: "p" }] };
+  it("décide seulement s'il est actif et porte la permission", () => {
+    expect(responsableUtilisable({ isActive: true, role: avecDroit })).toBe(true);
+    expect(responsableUtilisable({ isActive: false, role: avecDroit })).toBe(false);
+    expect(responsableUtilisable({ isActive: true, role: { permissions: [] } })).toBe(false);
+    expect(responsableUtilisable(null)).toBe(false);
+  });
+
+  it("un responsable sans le droit ne décide pas : la justification revient à la RH, et il est refusé", () => {
+    const service = { name: "Commercial", responsableId: "resp", responsableActif: responsableUtilisable({ isActive: true, role: { permissions: [] } }) };
+    const decideur = resoudreDecideurJustification({ collaborateurId: "collab", service, comptesRH: ["rh"] });
+    expect(decideur.type).toBe("RH");
+    expect(refusDecideur(decideur, { id: "resp", rolePermissions: [] }, "collab")).not.toBeNull();
+    expect(destinatairesDecideur(decideur, "collab")).toMatchObject({ type: "PERMISSION" });
   });
 });

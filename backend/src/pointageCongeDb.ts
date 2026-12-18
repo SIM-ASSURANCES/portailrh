@@ -19,7 +19,8 @@ import { prisma } from "./prisma";
 import type { Prisma } from "./generated/prisma/client";
 import type { NatureConge, StatutDemandeConge } from "./generated/prisma/enums";
 import { dateDebutAbsences } from "./pointageAbsence";
-import { comptesActifsAvecPermission } from "./pointageCircuitDb";
+import { SELECT_RESPONSABLE_CIRCUIT, comptesActifsAvecPermission } from "./pointageCircuitDb";
+import { responsableUtilisable } from "./pointageCircuit";
 import {
   ACTION_HISTORIQUE_CONGE,
   MOTIF_CONGE_MAX,
@@ -122,7 +123,7 @@ export async function chargerContexteCircuit(db: Db, demandeurId: string): Promi
   const [demandeur, comptesRH, comptesDG] = await Promise.all([
     db.user.findUnique({
       where: { id: demandeurId },
-      select: { service: { select: { name: true, responsableId: true, responsable: { select: { isActive: true } } } } },
+      select: { service: { select: { name: true, responsableId: true, responsable: { select: SELECT_RESPONSABLE_CIRCUIT } } } },
     }),
     comptesActifsAvecPermission(db, PERMISSION_ETAPE_RH_CONGE),
     comptesActifsAvecPermission(db, PERMISSION_DG_CONGE),
@@ -130,7 +131,7 @@ export async function chargerContexteCircuit(db: Db, demandeurId: string): Promi
   const s = demandeur?.service ?? null;
   return {
     demandeurId,
-    service: s ? { name: s.name, responsableId: s.responsableId, responsableActif: s.responsable?.isActive ?? false } : null,
+    service: s ? { name: s.name, responsableId: s.responsableId, responsableActif: responsableUtilisable(s.responsable) } : null,
     comptesRH,
     comptesDG,
   };

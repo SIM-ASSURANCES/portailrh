@@ -1,4 +1,6 @@
+import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
+import { aAccesEcransRHPointage } from "@/lib/pointage/accesRH";
 import { PageHeader } from "@/components/ui";
 import { StatCard } from "@/components/ui/StatCard";
 import { prisma } from "backend";
@@ -18,6 +20,9 @@ export default async function PresenceDuJourPage({
 
   if (!session) {
     return null;
+  }
+  if (!aAccesEcransRHPointage(session)) {
+    redirect("/pointage/pointer?error=acces_refuse_pointage_rh");
   }
 
   const resolvedParams = await searchParams;

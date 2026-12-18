@@ -91,6 +91,8 @@ export default async function ToutesLesDemandesPage({
       <div className="space-y-6">
         <PageHeader
           title="Toutes les demandes"
+          backHref="/pointage/rh"
+          backLabel="Retour à la Boîte à Outils"
           description="Vue d’ensemble des congés et permissions exceptionnelles pour la RH et la Direction Générale."
         />
         <OngletsNavigation ongletActif={onglet} />
@@ -116,6 +118,8 @@ export default async function ToutesLesDemandesPage({
       <div className="space-y-6">
         <PageHeader
           title="Toutes les demandes"
+          backHref="/pointage/rh"
+          backLabel="Retour à la Boîte à Outils"
           description="Vue d’ensemble des congés et permissions exceptionnelles pour la RH et la Direction Générale."
         />
         <OngletsNavigation ongletActif={onglet} />
@@ -145,6 +149,8 @@ export default async function ToutesLesDemandesPage({
     <div className="space-y-6">
       <PageHeader
         title="Toutes les demandes"
+        backHref="/pointage/rh"
+        backLabel="Retour à la Boîte à Outils"
         description="Vue d’ensemble des congés et permissions exceptionnelles pour la RH et la Direction Générale."
         actions={
           resultatFiltres.ok ? (

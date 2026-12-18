@@ -1,4 +1,4 @@
-import { PERMISSIONS_CONGES, PERMISSION_JOURS_FERIES, POINTAGE_PERM, permissionsCongePourCles } from "./pointagePermissions";
+import { PERMISSIONS_CONGES, PERMISSIONS_RESPONSABLE, PERMISSION_JOURS_FERIES, POINTAGE_PERM, permissionsCongePourCles } from "./pointagePermissions";
 import { PERMISSIONS_SIGNATAIRES } from "./signatureConstantes";
 
 /**
@@ -369,7 +369,7 @@ export interface CompteConge {
  *    RH ni annuler ; tout le personnel (pointe, crée des demandes de dépense ou décide comme DG) peut demander un congé ; un rôle
  *    d'administration ne reçoit que les droits de demande ;
  *  - au moins deux comptes actifs peuvent valider l'étape RH (continuité : la RH ne décide jamais sa propre demande) ;
- *  - les responsables de service décident l'étape « responsable » sans permission, mais doivent pouvoir demander leur propre congé.
+ *  - les responsables de service (leurs droits : `verifierPermissionsResponsables`) doivent pouvoir demander leur propre congé.
  */
 export function verifierPermissionsConges(entree: { catalogue: readonly string[]; roles: readonly RoleConfig[]; comptes: readonly CompteConge[] }): Point[] {
   const titreCatalogue = "Pointage & Congés — permissions installées";
@@ -412,10 +412,31 @@ export function verifierPermissionsConges(entree: { catalogue: readonly string[]
     .map((c) => `${c.nom} <${c.email}>`);
   points.push(
     responsablesSansDemande.length === 0
-      ? point("conges-responsables", "Pointage & Congés — responsables de service", "OK", "Tous les responsables de service actifs peuvent demander leur propre congé (ils décident l'étape « responsable » sans permission).")
+      ? point("conges-responsables", "Pointage & Congés — responsables de service", "OK", "Tous les responsables de service actifs peuvent demander leur propre congé.")
       : point("conges-responsables", "Pointage & Congés — responsables de service", "AVERTISSEMENT", `${responsablesSansDemande.length} responsable(s) de service sans ${PERMISSION_CONGE_SOUMETTRE} : ils décident les demandes de leur service mais ne peuvent pas demander leur propre congé.`, responsablesSansDemande)
   );
   return points;
+}
+
+/**
+ * Droits du responsable de service (migration 20261218090000) : un responsable actif sans `pointage.decider_equipe` ne décide rien (la RH
+ * décide à sa place), sans `pointage.consulter_equipe` il n'a pas « Mon équipe ». Absentes du catalogue = migration non appliquée.
+ */
+export function verifierPermissionsResponsables(entree: { catalogue: readonly string[]; comptes: readonly CompteConge[] }): Point {
+  const titre = "Pointage & Congés — droits des responsables de service";
+  const cles = PERMISSIONS_RESPONSABLE.map((p) => p.key as string);
+  const absentes = cles.filter((k) => !entree.catalogue.includes(k));
+  if (absentes.length > 0) {
+    return point("pointage-responsables", titre, "A_CORRIGER", "La migration 20261218090000_pointage_permissions_responsable n'est pas appliquée.", absentes.map((k) => `absente : ${k}`));
+  }
+  const sansDroit = entree.comptes
+    .filter((c) => c.responsableDeServices > 0)
+    .map((c) => ({ c, manque: cles.filter((k) => !c.rolePermissions.includes(k)) }))
+    .filter((x) => x.manque.length > 0)
+    .map((x) => `${x.c.nom} <${x.c.email}> : sans ${x.manque.join(", ")}`);
+  return sansDroit.length === 0
+    ? point("pointage-responsables", titre, "OK", "Tous les responsables de service actifs peuvent consulter leur équipe et décider pour elle.")
+    : point("pointage-responsables", titre, "AVERTISSEMENT", `${sansDroit.length} responsable(s) de service sans tous leurs droits (à cocher sur leur rôle dans /admin/roles, sauf retrait voulu).`, sansDroit);
 }
 
 /**

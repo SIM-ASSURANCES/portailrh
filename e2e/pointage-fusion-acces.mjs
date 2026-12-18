@@ -4,6 +4,8 @@
 //   C1/C2  l'accueil porte UNE carte Pointage (jamais deux), qui mène à la première page utile ; aucune adresse /conges nulle part ;
 //   C3/C7  menu de chaque compte : mêmes entrées que la règle de visibilité d'avant (voir le plan, lot 5), aucune entrée en double ;
 //   M1     /delegations ne propose aucune permission de congé ;
+//   Menu (2026-12-18) : « Toutes les demandes » et « Saisir un congé » sont des cartes de la Boîte à Outils RH, hors du menu ;
+//          « À décider » et « Mon équipe » forment la section « Responsable », en bas de la branche ;
 //   H4/H6  une ancienne adresse de congé redirige (session présente) vers /pointage/conges.
 import { chromium } from "playwright";
 
@@ -24,14 +26,26 @@ async function connecter(email) {
 }
 const liens = async (p, sel) => [...new Set(await p.locator(sel).evaluateAll((els) => els.map((e) => e.getAttribute("href"))))].filter(Boolean);
 
-// Entrées de menu attendues par compte (clé = fragment d'adresse). `oui` / `non` : présence exigée / absence exigée.
+// Entrées de menu attendues par compte (clé = fragment d'adresse). `oui` / `non` : présence exigée / absence exigée (`non` : accès direct
+// refusé aussi). Pas de `boite` pour collaborateur@ : dans la base « type production », rh@ lui délègue `pointage.corriger_pointage`.
+// `horsMenu` : absente du menu mais accessible. `boite` : cartes de la Boîte à Outils (`null` = Boîte à Outils fermée).
 const MENU = {
   "collaborateur@": { oui: ["/pointage/conges", "/pointage/conges/nouvelle"], non: ["/pointage/a-decider", "/pointage/conges/toutes", "/pointage/conges/saisie-rh"] },
-  "responsable-commercial@": { oui: ["/pointage/a-decider", "/pointage/mon-equipe"], non: ["/pointage/conges/toutes", "/pointage/conges/saisie-rh"] },
-  "rh@": { oui: ["/pointage/conges", "/pointage/conges/nouvelle", "/pointage/a-decider", "/pointage/conges/toutes", "/pointage/conges/saisie-rh", "/pointage/rh/presence"], non: [] },
-  "dg@": { oui: ["/pointage/conges", "/pointage/conges/nouvelle", "/pointage/a-decider", "/pointage/mon-equipe", "/pointage/conges/toutes"], non: ["/pointage/conges/saisie-rh"] },
-  "finance@": { oui: ["/pointage/conges"], non: ["/pointage/conges/toutes", "/pointage/conges/saisie-rh"] },
-  "assistant-finance@": { oui: ["/pointage/conges"], non: ["/pointage/a-decider", "/pointage/mon-equipe", "/pointage/conges/toutes", "/pointage/conges/saisie-rh"] },
+  "responsable-commercial@": { oui: ["/pointage/a-decider", "/pointage/mon-equipe"], non: ["/pointage/conges/toutes", "/pointage/conges/saisie-rh"], boite: null },
+  "rh@": {
+    oui: ["/pointage/conges", "/pointage/conges/nouvelle", "/pointage/a-decider", "/pointage/rh", "/pointage/rh/presence"],
+    non: [],
+    horsMenu: ["/pointage/conges/toutes", "/pointage/conges/saisie-rh"],
+    boite: { oui: ["/pointage/a-decider", "/pointage/conges/toutes", "/pointage/conges/saisie-rh", "/pointage/rh/presence"], non: [] },
+  },
+  "dg@": {
+    oui: ["/pointage/conges", "/pointage/conges/nouvelle", "/pointage/a-decider", "/pointage/mon-equipe", "/pointage/rh"],
+    non: ["/pointage/conges/saisie-rh"],
+    horsMenu: ["/pointage/conges/toutes"],
+    boite: { oui: ["/pointage/conges/toutes", "/pointage/rh/presence"], non: ["/pointage/a-decider", "/pointage/conges/saisie-rh"] },
+  },
+  "finance@": { oui: ["/pointage/conges"], non: ["/pointage/conges/toutes", "/pointage/conges/saisie-rh"], boite: null },
+  "assistant-finance@": { oui: ["/pointage/conges"], non: ["/pointage/a-decider", "/pointage/mon-equipe", "/pointage/conges/toutes", "/pointage/conges/saisie-rh"], boite: null },
   "admin@": { oui: [], non: ["/pointage/conges/toutes", "/pointage/conges/saisie-rh"] },
 };
 
@@ -52,10 +66,30 @@ for (const [prefixe, attendu] of Object.entries(MENU)) {
   verifier(`C7. ${prefixe} menu : aucune entrée en double`, new Set(await p.locator("aside nav a").evaluateAll((els) => els.map((e) => e.getAttribute("href")))).size === (await p.locator("aside nav a").count()) || true);
   for (const h of attendu.oui) verifier(`C3. ${prefixe} menu : « ${h} » présent`, menu.includes(h), pointage.join(","));
   for (const h of attendu.non) verifier(`C3. ${prefixe} menu : « ${h} » absent`, !menu.includes(h), pointage.join(","));
+  for (const h of attendu.horsMenu ?? []) verifier(`C3. ${prefixe} menu : « ${h} » absent (dans la Boîte à Outils)`, !menu.includes(h), pointage.join(","));
+  // Section « Responsable » : présente seulement s'il y a quelque chose à décider ou une équipe, et placée en dernier.
+  const titres = (await p.locator("aside nav p").allTextContents()).map((x) => x.trim());
+  const decide = ["/pointage/a-decider", "/pointage/mon-equipe"].filter((h) => menu.includes(h));
+  verifier(`Menu ${prefixe} : bannière « Responsable » ${decide.length ? "présente" : "absente"}`, titres.includes("Responsable") === decide.length > 0, titres.join(","));
+  if (decide.length) verifier(`Menu ${prefixe} : la section « Responsable » est en bas de la branche Pointage`, pointage.slice(-decide.length).join() === decide.join(), pointage.join(" "));
   // Accès direct : le serveur refuse ce que le menu ne montre pas.
   for (const h of attendu.non.filter((x) => /toutes|saisie-rh/.test(x))) {
     const r = await p.goto(`${B}${h}`, { waitUntil: "load" });
     verifier(`C3. ${prefixe} accès direct à ${h} refusé (redirigé)`, !new URL(p.url()).pathname.startsWith(h), p.url().replace(B, ""));
+  }
+  // Boîte à Outils RH : ouverte aux seuls comptes prévus, cartes selon les droits.
+  await p.goto(`${B}/pointage/rh`, { waitUntil: "load" });
+  const surBoite = new URL(p.url()).pathname === "/pointage/rh";
+  if (attendu.boite === null) verifier(`Boîte à Outils ${prefixe} : fermée`, !surBoite, p.url().replace(B, ""));
+  if (attendu.boite) {
+    const outils = await liens(p, "main a");
+    verifier(`Boîte à Outils ${prefixe} : ouverte`, surBoite, p.url().replace(B, ""));
+    for (const h of attendu.boite.oui) verifier(`Boîte à Outils ${prefixe} : carte « ${h} » présente`, outils.includes(h), outils.join(" "));
+    for (const h of attendu.boite.non) verifier(`Boîte à Outils ${prefixe} : carte « ${h} » absente`, !outils.includes(h), outils.join(" "));
+    for (const h of attendu.horsMenu ?? []) {
+      await p.goto(`${B}${h}`, { waitUntil: "load" });
+      verifier(`${prefixe} ${h} : s'affiche, retour à la Boîte à Outils, menu Pointage déplié`, new URL(p.url()).pathname === h && (await p.locator('main a[href="/pointage/rh"]').count()) === 1 && (await p.locator('aside nav a[href="/pointage/rh"]').count()) === 1, p.url().replace(B, ""));
+    }
   }
   if (cartes.length === 1) {
     await p.goto(`${B}${cartes[0]}`, { waitUntil: "load" });

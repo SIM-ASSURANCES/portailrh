@@ -12,7 +12,7 @@
 
 Les permissions du module « Système » (`systeme.reinitialiser`, `cpt.mettre_en_service`) n'apparaissent **pas** dans `/admin/roles` : elles sont posées par le seed ou la migration et ne se cochent pas à la main.
 
-Total : **66 permissions** réparties ainsi : Trésorerie 27, Pointage (congés compris) 14, Gestion Compta 21, Feedback 2, Système 2.
+Total : **68 permissions** réparties ainsi : Trésorerie 27, Pointage (congés compris) 16, Gestion Compta 21, Feedback 2, Système 2.
 
 ## Permissions réservées
 
@@ -50,6 +50,7 @@ Ne sont **jamais délégables** (même cochées, l'octroi est impossible) : `tre
 > - **Lot K — réorientation et reprise** — migration `20261026090000_circuit_reorientation_reprise` : `treso.reorienter_demande`.
 > - **Pointage — purge du Pointage seul** — migration `20261014120000_pointage_reinitialisation` : `pointage.reinitialiser`.
 > - **Pointage — calendrier des jours fériés** — migration `20261217100000_pointage_gerer_jours_feries` : `pointage.gerer_jours_feries`.
+> - **Pointage — responsable de service** — migration `20261218090000_pointage_permissions_responsable` : `pointage.consulter_equipe`, `pointage.decider_equipe`.
 > - **Module Congés (fusionné dans Pointage)** — migration `20261217090000_fusion_conges_dans_pointage` : `pointage.demander_conge`, `pointage.valider_conge`, `pointage.annuler_conge`, `pointage.consulter_conges`.
 > - **Module Gestion Compta** — migration `20261101110000_compta_permissions_roles` : `cpt.consulter`, `cpt.importer_production`, `cpt.saisir_contrat`, `cpt.importer_releves`, `cpt.identifier_encaissement`, `cpt.confirmer_rattachement`, `cpt.valider_rattachement`, `cpt.classer_pas_une_prime`, `cpt.declarer_tca`, `cpt.payer_tca`, `cpt.regler_partenaire`, `cpt.compenser`, `cpt.gerer_conventions`, `cpt.parametrer`, `cpt.preparer_ecritures`, `cpt.relancer`, `cpt.cloturer_periode`, `cpt.trancher_litige`, `cpt.mettre_en_service`.
 > - **Gestion Compta : lecture de la rémunération (Q10)** — migration `20261129090000_compta_consulter_remuneration` : `cpt.consulter_remuneration`.
@@ -69,18 +70,20 @@ Collaborateur pouvant créer des demandes.
 - Accès à la console d'administration (« Administrateur », fixé à la création) : **non**
 - Peut être bénéficiaire d'une délégation : **oui**
 - Peut recevoir un feedback (FeedbackApp) : **oui**
-- Nombre de permissions à cocher : **5**
+- Nombre de permissions à cocher : **7**
 
 **Trésorerie** (2)
 
 - [ ] `treso.creer_demande` — Créer une demande d'achat (« Nouvelle demande ») et voir ses propres demandes.
 - [ ] `treso.declarer_retour` — Déclarer un retour de caisse sur ses propres demandes réglées (date et montant).
 
-**Pointage (congés compris)** (3)
+**Pointage (congés compris)** (5)
 
 - [ ] `pointage.pointer` — Pointer son arrivée et son départ (QR code, ordinateur, géolocalisation).
 - [ ] `pointage.consulter_historique` — Consulter son propre historique de pointage.
 - [ ] `pointage.demander_conge` — Demander un congé et consulter les siens.
+- [ ] `pointage.consulter_equipe` — Consulter « Mon équipe » : la présence des membres des services dont on est le responsable désigné.
+- [ ] `pointage.decider_equipe` — Décider les justifications de pointage et les congés de l'équipe dont on est le responsable désigné. Sans elle, la RH décide à sa place. Non délégable, lue sur le rôle.
 
 ### Finance
 
@@ -89,7 +92,7 @@ Collaborateur pouvant créer des demandes.
 - Accès à la console d'administration (« Administrateur », fixé à la création) : **non**
 - Peut être bénéficiaire d'une délégation : **non**
 - Peut recevoir un feedback (FeedbackApp) : **oui**
-- Nombre de permissions à cocher : **23**
+- Nombre de permissions à cocher : **25**
 
 **Trésorerie** (22)
 
@@ -116,9 +119,11 @@ Collaborateur pouvant créer des demandes.
 - [ ] `treso.modifier_description` — Modifier la description d'une demande et le libellé de ses articles (les deux versions restent visibles).
 - [ ] `treso.reorienter_demande` — Réorienter l'étape Service d'une demande vers un autre responsable (le demandeur peut réorienter la sienne sans cette permission).
 
-**Pointage (congés compris)** (1)
+**Pointage (congés compris)** (3)
 
 - [ ] `pointage.demander_conge` — Demander un congé et consulter les siens.
+- [ ] `pointage.consulter_equipe` — Consulter « Mon équipe » : la présence des membres des services dont on est le responsable désigné.
+- [ ] `pointage.decider_equipe` — Décider les justifications de pointage et les congés de l'équipe dont on est le responsable désigné. Sans elle, la RH décide à sa place. Non délégable, lue sur le rôle.
 
 ### DG
 
@@ -127,7 +132,7 @@ Direction générale.
 - Accès à la console d'administration (« Administrateur », fixé à la création) : **non**
 - Peut être bénéficiaire d'une délégation : **non**
 - Peut recevoir un feedback (FeedbackApp) : **oui**
-- Nombre de permissions à cocher : **20**
+- Nombre de permissions à cocher : **22**
 
 **Trésorerie** (7)
 
@@ -139,7 +144,7 @@ Direction générale.
 - [ ] `treso.creer_demande` — Créer une demande d'achat (« Nouvelle demande ») et voir ses propres demandes.
 - [ ] `treso.declarer_retour` — Déclarer un retour de caisse sur ses propres demandes réglées (date et montant).
 
-**Pointage (congés compris)** (6)
+**Pointage (congés compris)** (8)
 
 - [ ] `pointage.consulter_tous` — Consulter les pointages de tous les employés (présence du jour).
 - [ ] `pointage.voir_dashboard_rh` — Voir le tableau de bord RH (présences, retards, absences).
@@ -147,6 +152,8 @@ Direction générale.
 - [ ] `pointage.demander_conge` — Demander un congé et consulter les siens.
 - [ ] `pointage.consulter_conges` — Consulter les congés de tous les employés et les exporter.
 - [ ] `pointage.gerer_jours_feries` — Ajouter ou supprimer des jours fériés (ils ne comptent ni comme absences ni comme retards).
+- [ ] `pointage.consulter_equipe` — Consulter « Mon équipe » : la présence des membres des services dont on est le responsable désigné.
+- [ ] `pointage.decider_equipe` — Décider les justifications de pointage et les congés de l'équipe dont on est le responsable désigné. Sans elle, la RH décide à sa place. Non délégable, lue sur le rôle.
 
 **Gestion Compta** (3)
 
@@ -171,11 +178,13 @@ Administrateur du portail.
 - Accès à la console d'administration (« Administrateur », fixé à la création) : **oui**
 - Peut être bénéficiaire d'une délégation : **non**
 - Peut recevoir un feedback (FeedbackApp) : **non**
-- Nombre de permissions à cocher : **2**
+- Nombre de permissions à cocher : **4**
 
-**Pointage (congés compris)** (1)
+**Pointage (congés compris)** (3)
 
 - [ ] `pointage.reinitialiser` — Purger les données du Pointage avant sa mise en service, puis le mettre en service. Jamais délégable.
+- [ ] `pointage.consulter_equipe` — Consulter « Mon équipe » : la présence des membres des services dont on est le responsable désigné.
+- [ ] `pointage.decider_equipe` — Décider les justifications de pointage et les congés de l'équipe dont on est le responsable désigné. Sans elle, la RH décide à sa place. Non délégable, lue sur le rôle.
 
 **Feedback** (1)
 
@@ -190,9 +199,9 @@ Gère le pointage, les retards, absences et reportings RH.
 - Accès à la console d'administration (« Administrateur », fixé à la création) : **non**
 - Peut être bénéficiaire d'une délégation : **non**
 - Peut recevoir un feedback (FeedbackApp) : **oui**
-- Nombre de permissions à cocher : **15**
+- Nombre de permissions à cocher : **17**
 
-**Pointage (congés compris)** (13)
+**Pointage (congés compris)** (15)
 
 - [ ] `pointage.pointer` — Pointer son arrivée et son départ (QR code, ordinateur, géolocalisation).
 - [ ] `pointage.consulter_historique` — Consulter son propre historique de pointage.
@@ -207,6 +216,8 @@ Gère le pointage, les retards, absences et reportings RH.
 - [ ] `pointage.annuler_conge` — Annuler un congé, même déjà commencé (demandeur : seulement avant le début, sans cette permission).
 - [ ] `pointage.consulter_conges` — Consulter les congés de tous les employés et les exporter.
 - [ ] `pointage.gerer_jours_feries` — Ajouter ou supprimer des jours fériés (ils ne comptent ni comme absences ni comme retards).
+- [ ] `pointage.consulter_equipe` — Consulter « Mon équipe » : la présence des membres des services dont on est le responsable désigné.
+- [ ] `pointage.decider_equipe` — Décider les justifications de pointage et les congés de l'équipe dont on est le responsable désigné. Sans elle, la RH décide à sa place. Non délégable, lue sur le rôle.
 
 **Feedback** (2)
 
@@ -220,7 +231,7 @@ Exécute les règlements/décaissements et réceptionne les retours de caisse (s
 - Accès à la console d'administration (« Administrateur », fixé à la création) : **non**
 - Peut être bénéficiaire d'une délégation : **oui**
 - Peut recevoir un feedback (FeedbackApp) : **oui**
-- Nombre de permissions à cocher : **6**
+- Nombre de permissions à cocher : **8**
 
 **Trésorerie** (5)
 
@@ -230,9 +241,11 @@ Exécute les règlements/décaissements et réceptionne les retours de caisse (s
 - [ ] `treso.creer_demande` — Créer une demande d'achat (« Nouvelle demande ») et voir ses propres demandes.
 - [ ] `treso.declarer_retour` — Déclarer un retour de caisse sur ses propres demandes réglées (date et montant).
 
-**Pointage (congés compris)** (1)
+**Pointage (congés compris)** (3)
 
 - [ ] `pointage.demander_conge` — Demander un congé et consulter les siens.
+- [ ] `pointage.consulter_equipe` — Consulter « Mon équipe » : la présence des membres des services dont on est le responsable désigné.
+- [ ] `pointage.decider_equipe` — Décider les justifications de pointage et les congés de l'équipe dont on est le responsable désigné. Sans elle, la RH décide à sa place. Non délégable, lue sur le rôle.
 
 ### Compta – Production
 
@@ -241,7 +254,12 @@ Service technique : saisit et importe les contrats, corrige les contrats signal�
 - Accès à la console d'administration (« Administrateur », fixé à la création) : **non**
 - Peut être bénéficiaire d'une délégation : **non**
 - Peut recevoir un feedback (FeedbackApp) : **oui**
-- Nombre de permissions à cocher : **5**
+- Nombre de permissions à cocher : **7**
+
+**Pointage (congés compris)** (2)
+
+- [ ] `pointage.consulter_equipe` — Consulter « Mon équipe » : la présence des membres des services dont on est le responsable désigné.
+- [ ] `pointage.decider_equipe` — Décider les justifications de pointage et les congés de l'équipe dont on est le responsable désigné. Sans elle, la RH décide à sa place. Non délégable, lue sur le rôle.
 
 **Gestion Compta** (5)
 
@@ -258,7 +276,12 @@ Identifie les encaissements sans contrat, confirme les rattachements avec le re�
 - Accès à la console d'administration (« Administrateur », fixé à la création) : **non**
 - Peut être bénéficiaire d'une délégation : **non**
 - Peut recevoir un feedback (FeedbackApp) : **oui**
-- Nombre de permissions à cocher : **4**
+- Nombre de permissions à cocher : **6**
+
+**Pointage (congés compris)** (2)
+
+- [ ] `pointage.consulter_equipe` — Consulter « Mon équipe » : la présence des membres des services dont on est le responsable désigné.
+- [ ] `pointage.decider_equipe` — Décider les justifications de pointage et les congés de l'équipe dont on est le responsable désigné. Sans elle, la RH décide à sa place. Non délégable, lue sur le rôle.
 
 **Gestion Compta** (4)
 
@@ -274,7 +297,12 @@ Valide les rattachements, classe « pas une prime », déclare et paie la taxe, 
 - Accès à la console d'administration (« Administrateur », fixé à la création) : **non**
 - Peut être bénéficiaire d'une délégation : **non**
 - Peut recevoir un feedback (FeedbackApp) : **oui**
-- Nombre de permissions à cocher : **15**
+- Nombre de permissions à cocher : **17**
+
+**Pointage (congés compris)** (2)
+
+- [ ] `pointage.consulter_equipe` — Consulter « Mon équipe » : la présence des membres des services dont on est le responsable désigné.
+- [ ] `pointage.decider_equipe` — Décider les justifications de pointage et les congés de l'équipe dont on est le responsable désigné. Sans elle, la RH décide à sa place. Non délégable, lue sur le rôle.
 
 **Gestion Compta** (15)
 
@@ -301,7 +329,12 @@ Stagiaire comptable : importe les relevés et la production, prépare les listes
 - Accès à la console d'administration (« Administrateur », fixé à la création) : **non**
 - Peut être bénéficiaire d'une délégation : **non**
 - Peut recevoir un feedback (FeedbackApp) : **oui**
-- Nombre de permissions à cocher : **4**
+- Nombre de permissions à cocher : **6**
+
+**Pointage (congés compris)** (2)
+
+- [ ] `pointage.consulter_equipe` — Consulter « Mon équipe » : la présence des membres des services dont on est le responsable désigné.
+- [ ] `pointage.decider_equipe` — Décider les justifications de pointage et les congés de l'équipe dont on est le responsable désigné. Sans elle, la RH décide à sa place. Non délégable, lue sur le rôle.
 
 **Gestion Compta** (4)
 
@@ -317,7 +350,12 @@ Direction générale : consulte tous les tableaux de bord, tranche les litiges, 
 - Accès à la console d'administration (« Administrateur », fixé à la création) : **non**
 - Peut être bénéficiaire d'une délégation : **non**
 - Peut recevoir un feedback (FeedbackApp) : **oui**
-- Nombre de permissions à cocher : **4**
+- Nombre de permissions à cocher : **6**
+
+**Pointage (congés compris)** (2)
+
+- [ ] `pointage.consulter_equipe` — Consulter « Mon équipe » : la présence des membres des services dont on est le responsable désigné.
+- [ ] `pointage.decider_equipe` — Décider les justifications de pointage et les congés de l'équipe dont on est le responsable désigné. Sans elle, la RH décide à sa place. Non délégable, lue sur le rôle.
 
 **Gestion Compta** (4)
 
@@ -328,24 +366,24 @@ Direction générale : consulte tous les tableaux de bord, tranche les litiges, 
 
 ### Responsable de service (pas un rôle)
 
-Un responsable de service est désigné dans **Admin > Services** (champ responsable). Il n'a besoin d'**aucune permission** pour valider l'étape Service des demandes de son équipe, décider les justifications de pointage de son équipe, décider les congés de son service et consulter « Mon équipe ». Son compte porte un rôle ordinaire (Collaborateur dans le seed). **Rien à cocher.**
+Un responsable de service est désigné dans **Admin > Services** (champ responsable). La désignation dit **quelle équipe**. Pour le pointage et les congés, son rôle doit en plus porter `pointage.consulter_equipe` (« Mon équipe ») et `pointage.decider_equipe` (justifications et congés), cochées par défaut sur tous les rôles : **ne les décocher que pour retirer ces fonctions**. Aucune ne donne un droit RH. L'étape Service des demandes d'achat ne demande toujours aucune permission. Son compte porte un rôle ordinaire (Collaborateur dans le seed).
 
 ## Synthèse : nombre de permissions par rôle et par module
 
 | Rôle | Trésorerie | Pointage (congés compris) | Gestion Compta | Feedback | Système | Total |
 |---|---:|---:|---:|---:|---:|---:|
-| Collaborateur | 2 | 3 | 0 | 0 | 0 | 5 |
-| Finance | 22 | 1 | 0 | 0 | 0 | 23 |
-| DG | 7 | 6 | 3 | 2 | 2 | 20 |
-| Admin | 0 | 1 | 0 | 1 | 0 | 2 |
-| RH | 0 | 13 | 0 | 2 | 0 | 15 |
-| Assistant Finance | 5 | 1 | 0 | 0 | 0 | 6 |
-| Compta – Production | 0 | 0 | 5 | 0 | 0 | 5 |
-| Compta – Commercial | 0 | 0 | 4 | 0 | 0 | 4 |
-| Compta – RFCRH | 0 | 0 | 15 | 0 | 0 | 15 |
-| Compta – Comptable | 0 | 0 | 4 | 0 | 0 | 4 |
-| Compta – Direction | 0 | 0 | 4 | 0 | 0 | 4 |
-| **Catalogue** | 27 | 14 | 21 | 2 | 2 | 66 |
+| Collaborateur | 2 | 5 | 0 | 0 | 0 | 7 |
+| Finance | 22 | 3 | 0 | 0 | 0 | 25 |
+| DG | 7 | 8 | 3 | 2 | 2 | 22 |
+| Admin | 0 | 3 | 0 | 1 | 0 | 4 |
+| RH | 0 | 15 | 0 | 2 | 0 | 17 |
+| Assistant Finance | 5 | 3 | 0 | 0 | 0 | 8 |
+| Compta – Production | 0 | 2 | 5 | 0 | 0 | 7 |
+| Compta – Commercial | 0 | 2 | 4 | 0 | 0 | 6 |
+| Compta – RFCRH | 0 | 2 | 15 | 0 | 0 | 17 |
+| Compta – Comptable | 0 | 2 | 4 | 0 | 0 | 6 |
+| Compta – Direction | 0 | 2 | 4 | 0 | 0 | 6 |
+| **Catalogue** | 27 | 16 | 21 | 2 | 2 | 68 |
 
 ## À VALIDER PAR LE DG
 
@@ -356,7 +394,7 @@ Cas où le code ne tranche pas : une décision de l'organisation est nécessaire
 - **À VALIDER PAR LE DG — V4. Qui accède à l'Accueil Finance.** L'Assistant Finance n'a pas `treso.voir_dashboard_finance` : il n'a donc pas d'« Accueil Finance » (seulement « Accueil »). Le DG et la Finance l'ont. Décision de permission, pas de libellé : à confirmer.
 - **À VALIDER PAR LE DG — V5. Congés des rôles estAdmin.** Un rôle « Administrateur » (`estAdmin`) ne reçoit que `pointage.demander_conge`. `pointage.valider_conge`, `pointage.annuler_conge` et `pointage.consulter_conges` se cochent à la main ; ils ne doivent pas l'être pour un compte technique. Vérifier quels comptes de la production portent un rôle `estAdmin` : ils pourront demander un congé.
 - **À VALIDER PAR LE DG — V6. Un seul rôle par compte et rôles combinés.** Un compte n'a qu'un rôle. Une personne qui cumule des fonctions (ex. Finance et RH) exige un rôle combiné créé dans /admin/roles. Éviter les combinaisons qui contournent la séparation des tâches : `treso.decider_finance` avec `treso.decider_dg`, ou `treso.decider_finance` avec `treso.effectuer_reglement`. Le code applique la règle « deux personnes » par compte, mais un rôle combiné rend la séparation fragile.
-- **À VALIDER PAR LE DG — V7. Responsable de service.** « Responsable de service » n'est pas un rôle : il est désigné dans Admin > Services (`Service.responsableId`) et n'a besoin d'aucune permission pour valider l'étape Service, décider les justifications de pointage de son équipe et les congés de son service. Les comptes responsables du seed portent le rôle Collaborateur. À confirmer qu'aucun rôle dédié n'est voulu.
+- **À VALIDER PAR LE DG — V7. Responsable de service.** « Responsable de service » n'est pas un rôle : il est désigné dans Admin > Services (`Service.responsableId`). Il n'a besoin d'aucune permission pour valider l'étape Service (demandes d'achat) ; pour le pointage et les congés, son rôle doit porter `pointage.consulter_equipe` et `pointage.decider_equipe`, cochées par défaut sur tous les rôles. Les comptes responsables du seed portent le rôle Collaborateur. À confirmer qu'aucun rôle dédié n'est voulu.
 - **À VALIDER PAR LE DG — V8. Rôle RH et DG sur les congés.** La RH décide l'étape RH des congés (`pointage.valider_conge`, `pointage.annuler_conge`). Le DG n'y décide qu'en repli, quand aucun autre compte RH n'existe (point ouvert O1 du module Congés, provisoire). À confirmer.
 - **À VALIDER PAR LE DG — V10. Permissions attribuées par la migration sur une production déjà seedée.** La production n'est plus re-seedée : seules les migrations y ajoutent des permissions, en les donnant aux rôles qui portent la permission « sœur ». Si un rôle de la production a été modifié à la main depuis le premier seed (cases cochées ou décochées dans /admin/roles), il peut différer de ce document. Comparer avec `roles-et-permissions-base.md` (script `lister-roles-permissions.ts`) avant de cocher.
 
@@ -416,6 +454,8 @@ Vérifié le 2026-10-22 sur deux bases jetables : (1) toutes les migrations seul
 | `pointage.annuler_conge` | Pointage RH | Annuler un congé, même commencé | Annuler un congé, même déjà commencé (demandeur : seulement avant le début, sans cette permission). | RH |
 | `pointage.consulter_conges` | Pointage RH | Consulter les congés de tous les employés et les exporter | Consulter les congés de tous les employés et les exporter. | DG, RH |
 | `pointage.gerer_jours_feries` | Pointage RH | Gérer le calendrier des jours fériés | Ajouter ou supprimer des jours fériés (ils ne comptent ni comme absences ni comme retards). | DG, RH |
+| `pointage.consulter_equipe` | Pointage RH | Responsable de service : consulter son équipe (« Mon équipe ») | Consulter « Mon équipe » : la présence des membres des services dont on est le responsable désigné. | Collaborateur, Finance, DG, Admin, RH, Assistant Finance, Compta – Production, Compta – Commercial, Compta – RFCRH, Compta – Comptable, Compta – Direction |
+| `pointage.decider_equipe` | Pointage RH | Responsable de service : décider les justifications et les congés de son équipe | Décider les justifications de pointage et les congés de l'équipe dont on est le responsable désigné. Sans elle, la RH décide à sa place. Non délégable, lue sur le rôle. | Collaborateur, Finance, DG, Admin, RH, Assistant Finance, Compta – Production, Compta – Commercial, Compta – RFCRH, Compta – Comptable, Compta – Direction |
 | `cpt.consulter` | Gestion Compta | Gestion Compta : consulter et exporter | Gestion Compta : consulter les référentiels (sauf les conventions), contrats, encaissements et rattachements, et exporter. | DG, Compta – Production, Compta – Commercial, Compta – RFCRH, Compta – Comptable, Compta – Direction |
 | `cpt.consulter_remuneration` | Gestion Compta | Gestion Compta : voir la rémunération des partenaires | Gestion Compta : voir la rémunération des partenaires (rubrique « Partenaires », relevés et leurs exports, onglet Conventions). Aucune permission d'écriture ne l'implique. | DG, Compta – RFCRH, Compta – Direction |
 | `cpt.importer_production` | Gestion Compta | Gestion Compta : importer le bordereau de production | Gestion Compta : déposer le bordereau de production et traiter ses anomalies. | Compta – Production, Compta – Comptable |

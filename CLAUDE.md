@@ -5854,7 +5854,8 @@ que dans les logs du serveur).
 
 ### 17. Fiabilisation du pointage — phase 5 : « Mon équipe » du responsable (2026-10-14)
 
-- **Accès** : être **responsable ACTUEL d'au moins un service** (`Service.responsableId`, désignation dans Admin > Services) — **aucune permission**.
+- **Accès** : être **responsable ACTUEL d'au moins un service** (`Service.responsableId`, désignation dans Admin > Services) **ET** porter
+  `pointage.consulter_equipe` sur son rôle (2026-12-18, voir « Droits du responsable » en section 21).
   Revérifié côté serveur sur chaque page (`chargerEquipeResponsable`, `frontend/src/lib/equipe.ts`, relu à chaque requête : un changement de
   responsable ou de service prend effet immédiatement) ; sinon `notFound()` (404). Entrée de menu « Mon équipe » (`NavFlags.canVoirMonEquipe`,
   branche Pointage) visible à cette seule condition.
@@ -6027,13 +6028,28 @@ Quatre permissions de congés (depuis la fusion : module `pointage`, source uniq
   déploiement** : quels comptes portent un rôle `estAdmin` (ils pourront demander un congé).
 - **Lues sur le RÔLE** : `pointage.valider_conge` (étape RH, saisie RH ; non délégable, `PERMISSIONS_DECISION_NON_DELEGABLES`), `treso.decider_dg` (repli),
   `pointage.annuler_conge`. `soumettre` et `consulter_tous` passent par `hasPermission` (rôle + délégations).
-- **Responsable de service, sans permission** : désigné par `Service.responsableId`, comme « Mon équipe » ; il accède à « À décider » et au détail des
+- **Droits du responsable (2026-12-18)** : deux permissions distinctes de toute permission RH, `pointage.consulter_equipe` (« Mon équipe ») et
+  `pointage.decider_equipe` (« À décider » : justifications et congés de son équipe, détail des demandes de son service). **Il faut LES DEUX choses** :
+  la désignation (`Service.responsableId`, quelle équipe) et la permission du RÔLE (quoi faire) ; non délégables. Un responsable sans
+  `decider_equipe` est traité comme un responsable désactivé : la RH (à défaut le DG) décide, y compris les demandes déjà en attente
+  (`responsableUtilisable`, `pointageCircuit.ts`, lue avec `SELECT_RESPONSABLE_CIRCUIT`). La migration
+  `20261218090000_pointage_permissions_responsable` les coche sur **tous les rôles existants** (personne ne perd un accès) ; **un rôle créé ensuite
+  ne les a pas** : les cocher dans `/admin/roles`. `verifier-mise-en-production.ts` signale un responsable à qui il en manque une.
+  **L'étape Service de la Trésorerie ne demande toujours aucune permission** (inchangée). Test : `e2e/pointage-responsable-droits.mjs`.
+- **Responsable de service** : désigné par `Service.responsableId`, comme « Mon équipe » ; il accède à « À décider » et au détail des
   demandes de son service. Sans `pointage.demander_conge`, `/pointage/conges` et `/pointage/conges/nouvelle` le redirigent vers « À décider ».
 
 #### Écrans et routes (`frontend/src/app/(dashboard)/pointage/conges/`)
 
 Le layout garde la session (accès : `soumettre`, `valider_rh`, `consulter_tous`, responsable de service ou DG, sinon `/?error=acces_refuse_conges`) ;
-chaque page revérifie. Menu « Congés » et compteur « À décider » : `lib/pointage/conges/navigation.ts` ; carte dans « Mon équipe ».
+chaque page revérifie. Compteur « À décider » : `lib/pointage/conges/navigation.ts` ; carte dans « Mon équipe ».
+
+**Navigation (2026-12-18)** : la branche « Pointage de Présence » a, de haut en bas, les fonctions du collaborateur (Pointer, Mon historique, Mes congés,
+Nouvelle demande de congé), la section **« RH »**, puis en bas la section **« Responsable »** (« À décider », « Mon équipe »). « Toutes les demandes de
+congé » et « Saisir un congé » n'ont plus d'entrée de menu : ce sont des cartes de la **Boîte à Outils RH** (`/pointage/rh`, avec un raccourci « À décider »
+pour les comptes RH) et les onglets en haut des pages de congés sont supprimés. La Boîte à Outils s'ouvre aussi avec les seuls droits de congés
+(`lib/pointage/accesRH.ts`, seule source de ces conditions) ; les écrans RH du pointage, eux, exigent toujours une permission RH du pointage — chaque page de
+`/pointage/rh` revérifie la sienne, le layout ne suffit jamais. « À décider » reste hors de la Boîte à Outils : un responsable sans droit RH doit y accéder.
 - `/pointage/conges` « Mes congés » et `/pointage/conges/nouvelle` (aperçu des jours ouvrés, `apercuConge`, mêmes contrôles que le dépôt) : `pointage.demander_conge`.
 - `/pointage/conges/a-decider` : responsable de service, `valider_rh` ou DG ; chacun ne voit que ce qu'il peut décider **maintenant** (`chargerFileDecisionConges`,
   du plus ancien au plus récent). `/pointage/conges/[id]` : frise (`friseConge`), historique, actions ; `/pointage/conges/[id]/modifier` : le demandeur.
@@ -7719,6 +7735,8 @@ etc.) ont déjà leur migration. **Toute nouvelle permission ajoutée au seed do
 - **Libellés** : « Responsable Finance » n'est pas un rôle. Les textes visibles disent désormais « Finance » (le rôle
   réel) ; « Assistant Finance » est un rôle réel et reste. Les textes d'historique déjà enregistrés en base ne sont
   pas réécrits.
+
+**Responsable de service** (module `pointage`, aucun droit RH) : `pointage.consulter_equipe`, `pointage.decider_equipe` (avec la désignation).
 
 **Pointage RH** (`pointage.*`) : `pointer`, `consulter_historique`,
 `consulter_tous`, `pointage_exceptionnel`, `corriger_pointage`,

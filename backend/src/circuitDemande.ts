@@ -69,6 +69,9 @@ export const PERMISSIONS_DECISION_NON_DELEGABLES: readonly string[] = [
   "pointage.demander_conge",
   "pointage.valider_conge",
   "pointage.annuler_conge",
+  // Responsable de service (2026-12-18) : lues sur le rôle, liées à la désignation dans Admin > Services.
+  "pointage.consulter_equipe",
+  "pointage.decider_equipe",
   "pointage.consulter_conges",
 ];
 

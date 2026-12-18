@@ -9,7 +9,7 @@
  *
  * Aucune règle métier ici : ces listes sont celles du seed, déplacées telles quelles (même ordre, mêmes clés).
  */
-import { MODULE_POINTAGE_KEY, MODULE_POINTAGE_LABEL, PERMISSIONS_CONGES, PERMISSION_JOURS_FERIES, permissionsCongePourCles, permissionsJoursFeriesPourCles } from "./pointagePermissions";
+import { MODULE_POINTAGE_KEY, MODULE_POINTAGE_LABEL, PERMISSIONS_CONGES, PERMISSION_JOURS_FERIES, PERMISSIONS_RESPONSABLE, permissionsCongePourCles, permissionsJoursFeriesPourCles } from "./pointagePermissions";
 import {
   CPT_MODULE_KEY,
   CPT_MODULE_LABEL,
@@ -103,6 +103,7 @@ export const PERMISSIONS_CATALOGUE: readonly PermissionCatalogue[] = [
   // Congés (source unique : pointagePermissions.ts), rangés sous le module « pointage ».
   ...PERMISSIONS_CONGES.map((c): PermissionCatalogue => ({ key: c.key, label: c.label, moduleKey: MODULE_POINTAGE_KEY })),
   { key: PERMISSION_JOURS_FERIES.key, label: PERMISSION_JOURS_FERIES.label, moduleKey: MODULE_POINTAGE_KEY },
+  ...PERMISSIONS_RESPONSABLE.map((p): PermissionCatalogue => ({ key: p.key, label: p.label, moduleKey: MODULE_POINTAGE_KEY })),
   // Gestion Compta (source unique : cptPermissions.ts). La mise en service va au module technique « systeme ».
   ...CPT_PERMISSIONS.map((c): PermissionCatalogue => ({ key: c.key, label: c.label, moduleKey: CPT_MODULE_KEY })),
   { ...CPT_PERMISSION_MISE_EN_SERVICE, moduleKey: "systeme" },
@@ -260,6 +261,8 @@ export const ROLES_CIBLES: readonly RoleCible[] = ROLES_BASE.map(({ permissionsB
     ...permissionsBase,
     ...permissionsCongePourCles(permissionsBase, role.estAdmin),
     ...permissionsJoursFeriesPourCles(permissionsBase, role.estAdmin),
+    // Responsable de service : tous les rôles (n'importe quel compte peut être désigné ; sans désignation, elles ne donnent rien).
+    ...PERMISSIONS_RESPONSABLE.map((p) => p.key),
   ],
 }));
 

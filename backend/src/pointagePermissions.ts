@@ -1,8 +1,9 @@
 // Module Pointage : permissions (source unique) — le module absorbe les Congés (fusion, lot 1).
 //
-// Treize permissions sous UN module `pointage` : les 9 du Pointage d'origine (clés inchangées) et les 4 des Congés (renommées de
-// `conges.*` en `pointage.*_conge` par la migration 20261217090000_fusion_conges_dans_pointage). Les rôles et les délégations
-// référencent l'IDENTIFIANT de la permission : le renommage ne leur fait rien perdre.
+// Seize permissions sous UN module `pointage` : celles du Pointage d'origine (clés inchangées), celles des Congés (renommées de
+// `conges.*` en `pointage.*_conge` par la migration 20261217090000_fusion_conges_dans_pointage) et les 2 du responsable de service
+// (migration 20261218090000_pointage_permissions_responsable). Les rôles et les délégations référencent l'IDENTIFIANT de la
+// permission : un renommage ne leur fait rien perdre.
 //
 // Les 4 permissions de congés sont reprises à l'identique par le seed ET par la migration historique 20261030090000_conges_permissions_absence
 // (sous leur ANCIENNE clé, `ancienneCle` : cette migration n'est jamais réécrite), puis renommées par la migration de fusion. Un test de
@@ -15,7 +16,7 @@
 export const MODULE_POINTAGE_KEY = "pointage";
 export const MODULE_POINTAGE_LABEL = "Pointage RH";
 
-/** Les 14 permissions du module. Aucune clé littérale `"pointage.xxx"` ni `"conges.xxx"` n'est à écrire ailleurs pour les 4 de congés. */
+/** Les 16 permissions du module. Aucune clé littérale `"pointage.xxx"` ni `"conges.xxx"` n'est à écrire ailleurs pour les 4 de congés. */
 export const POINTAGE_PERM = {
   // Pointage (clés d'origine, inchangées)
   pointer: "pointage.pointer",
@@ -34,6 +35,9 @@ export const POINTAGE_PERM = {
   validerConge: "pointage.valider_conge",
   annulerConge: "pointage.annuler_conge",
   consulterConges: "pointage.consulter_conges",
+  // Responsable de service (2026-12-18) : distinctes de toute permission RH
+  consulterEquipe: "pointage.consulter_equipe",
+  deciderEquipe: "pointage.decider_equipe",
 } as const;
 
 export type ClePermissionPointage = (typeof POINTAGE_PERM)[keyof typeof POINTAGE_PERM];
@@ -106,6 +110,25 @@ export const CLE_CONGE_ORIGINE_VERS_ACTUELLE: Readonly<Record<string, string>> =
 );
 
 /**
+ * Permissions du RESPONSABLE DE SERVICE (2026-12-18), sans aucun droit RH. La désignation (`Service.responsableId`) dit QUELLE équipe,
+ * la permission du RÔLE dit QUOI faire : il faut les deux. La migration 20261218090000 les donne à TOUS les rôles existants (personne
+ * ne perd un accès au déploiement) ; on les décoche ensuite dans /admin/roles. Un responsable sans `decider_equipe` ne décide pas :
+ * la RH décide à sa place, comme pour un responsable désactivé.
+ */
+export const PERMISSIONS_RESPONSABLE = [
+  {
+    key: POINTAGE_PERM.consulterEquipe,
+    label: "Responsable de service : consulter son équipe (« Mon équipe »)",
+    module: MODULE_POINTAGE_KEY,
+  },
+  {
+    key: POINTAGE_PERM.deciderEquipe,
+    label: "Responsable de service : décider les justifications et les congés de son équipe",
+    module: MODULE_POINTAGE_KEY,
+  },
+] as const;
+
+/**
  * Permissions du module qu'un compte ne peut PAS recevoir par délégation (décision D5 du plan de fusion). Le module `pointage` est
  * délégable (`MODULES_DELEGABLES`) ; les permissions de congés y sont entrées par la fusion mais n'ont jamais été délégables : sans cette
  * liste, elles le deviendraient par effet de bord. `reinitialiser` (purge du Pointage) ne l'est pas non plus.
@@ -113,6 +136,8 @@ export const CLE_CONGE_ORIGINE_VERS_ACTUELLE: Readonly<Record<string, string>> =
 export const PERMISSIONS_POINTAGE_NON_DELEGABLES: readonly string[] = [
   POINTAGE_PERM.reinitialiser,
   ...PERMISSIONS_CONGES.map((p) => p.key),
+  // Liées à la désignation comme responsable, lues sur le rôle : une délégation n'aurait pas de sens.
+  ...PERMISSIONS_RESPONSABLE.map((p) => p.key),
 ];
 
 /**

@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { getSession } from "@/lib/auth";
+import { ROUTE_A_DECIDER, ROUTES_CONGES } from "backend/client";
+import { aAccesEcransRHPointage, aRaccourciADeciderRH, outilsCongesRH } from "@/lib/pointage/accesRH";
 import { PageHeader } from "@/components/ui";
 import { Card } from "@/components/ui/Card";
 import { Icon, type IconName } from "@/components/icons";
@@ -85,6 +87,29 @@ const tools: DashboardItem[] = [
   }
 ];
 
+/** Outils RH des congés et raccourci de décision : chacun n'apparaît qu'aux comptes qui ont le droit de la page visée. */
+const outilADecider: DashboardItem = {
+  title: "À décider",
+  description: "Congés et justifications en attente de votre décision.",
+  href: ROUTE_A_DECIDER,
+  icon: "check-circle",
+  available: true,
+};
+const outilToutesLesDemandes: DashboardItem = {
+  title: "Toutes les demandes de congé",
+  description: "Qui est en congé, les congés à venir, l'historique et l'export Excel.",
+  href: ROUTES_CONGES.toutes,
+  icon: "file-text",
+  available: true,
+};
+const outilSaisirConge: DashboardItem = {
+  title: "Saisir un congé",
+  description: "Enregistrer un congé déjà validé pour un salarié.",
+  href: ROUTES_CONGES.saisieRH,
+  icon: "plus-circle",
+  available: true,
+};
+
 export default async function RHToolsPage() {
   const session = await getSession();
 
@@ -92,12 +117,20 @@ export default async function RHToolsPage() {
     return null;
   }
 
+  const conges = outilsCongesRH(session);
+  const outils = [
+    ...(aAccesEcransRHPointage(session) ? tools : []),
+    ...(aRaccourciADeciderRH(session) ? [outilADecider] : []),
+    ...(conges.toutes ? [outilToutesLesDemandes] : []),
+    ...(conges.saisie ? [outilSaisirConge] : []),
+  ];
+
   return (
     <div className="mx-auto max-w-6xl space-y-4 px-4 py-2 font-sans sm:px-6 md:space-y-8 md:py-8">
       <div className="hidden md:block">
         <PageHeader
           title="Boîte à Outils RH"
-          description="Accédez à l'ensemble des modules d'administration pour la gestion des pointages."
+          description="Accédez à l'ensemble des modules d'administration pour la gestion des pointages et des congés."
         />
       </div>
       {/* Mobile : titre compact en gras, sans description (même traitement que le tableau de bord). */}
@@ -105,7 +138,7 @@ export default async function RHToolsPage() {
 
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-3">
-          {tools.map((tool) => {
+          {outils.map((tool) => {
             if (tool.available) {
               return (
                 <Link key={tool.href} href={tool.href} className="group">

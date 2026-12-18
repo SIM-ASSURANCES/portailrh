@@ -8,6 +8,7 @@ import { getAccessibleModules, getSession, hasPermission, isAdmin } from "@/lib/
 import { DEMANDES_A_TRAITER_FINANCE_WHERE, getServicesSansResponsable, prisma, getMesRetoursADeclarer } from "backend";
 import { explicationServicesSansResponsable } from "@/components/admin/ServicesSansResponsableBanniere";
 import { getTopbarAlert } from "@/lib/topbarAlerts";
+import { estResponsableDecideur } from "@/lib/pointage/responsable";
 import { DashboardNotificationsSection, type DashboardAlertItem } from "@/components/dashboard/DashboardNotificationsSection";
 
 /**
@@ -140,7 +141,7 @@ export default async function DashboardHomePage({
   const session = await getSession();
   const modules = await getAccessibleModules(session);
   // Responsable d'au moins un service : « À décider » des congés et permissions sans permission de module.
-  const estResponsableDeService = session ? (await prisma.service.count({ where: { responsableId: session.user.id } })) > 0 : false;
+  const estResponsableDeService = session ? await estResponsableDecideur(session) : false;
   const moduleCards = modules.map((module_) => ({
     ...module_,
     ...getModuleCardState(module_.key, session, estResponsableDeService),

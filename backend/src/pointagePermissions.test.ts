@@ -9,10 +9,11 @@ import {
   MODULE_POINTAGE_KEY,
   PERMISSIONS_CONGES,
   PERMISSIONS_POINTAGE_NON_DELEGABLES,
+  PERMISSIONS_RESPONSABLE,
   POINTAGE_PERM,
   permissionsCongePourCles,
 } from "./pointagePermissions";
-import { MODULES_CATALOGUE, PERMISSIONS_CATALOGUE } from "./rolesCibles";
+import { MODULES_CATALOGUE, PERMISSIONS_CATALOGUE, ROLES_CIBLES } from "./rolesCibles";
 
 const lire = (relatif: string) => readFileSync(path.resolve(__dirname, relatif), "utf8");
 const migrationHistorique = lire("../prisma/migrations/20261030090000_conges_permissions_absence/migration.sql");
@@ -57,11 +58,11 @@ describe("Pointage (Congés compris) — source unique et migrations synchronis�
     expect([...tablesTouchees].sort()).toEqual(["Module", "Permission"]);
   });
 
-  it("les 14 permissions sont toutes sous le module `pointage` ; plus aucun module `conges`", () => {
+  it("les 16 permissions sont toutes sous le module `pointage` ; plus aucun module `conges`", () => {
     expect(MODULES_CATALOGUE.map((m) => m.key)).not.toContain("conges");
     const duModule = PERMISSIONS_CATALOGUE.filter((p) => p.moduleKey === MODULE_POINTAGE_KEY).map((p) => p.key);
     expect(new Set(duModule)).toEqual(new Set(Object.values(POINTAGE_PERM)));
-    expect(duModule).toHaveLength(14);
+    expect(duModule).toHaveLength(16);
     expect(PERMISSIONS_CATALOGUE.filter((p) => p.key.startsWith("conges."))).toEqual([]);
   });
 
@@ -72,16 +73,27 @@ describe("Pointage (Congés compris) — source unique et migrations synchronis�
       "pointage.annuler_conge",
       "pointage.consulter_conges",
     ]);
-    expect(new Set(Object.values(POINTAGE_PERM)).size).toBe(14);
+    expect(new Set(Object.values(POINTAGE_PERM)).size).toBe(16);
   });
 
   it("aucune permission de congé n'est délégable (décision D5), ni la purge du Pointage", () => {
     expect([...PERMISSIONS_POINTAGE_NON_DELEGABLES].sort()).toEqual(
-      [POINTAGE_PERM.reinitialiser, ...PERMISSIONS_CONGES.map((p) => p.key)].sort()
+      [POINTAGE_PERM.reinitialiser, ...PERMISSIONS_CONGES.map((p) => p.key), ...PERMISSIONS_RESPONSABLE.map((p) => p.key)].sort()
     );
     for (const cle of PERMISSIONS_POINTAGE_NON_DELEGABLES) {
       expect(PERMISSIONS_DECISION_NON_DELEGABLES, `délégable par effet de bord : ${cle}`).toContain(cle);
     }
+  });
+
+  it("responsable de service : la migration crée les 2 permissions (mêmes libellés) pour tous les rôles, comme le seed", () => {
+    const sql = lire("../prisma/migrations/20261218090000_pointage_permissions_responsable/migration.sql").replace(/^--.*$/gm, "");
+    for (const p of PERMISSIONS_RESPONSABLE) {
+      expect(sql, p.key).toContain(`${q(p.key)}, ${q(p.label)}`);
+      for (const r of ROLES_CIBLES) expect(r.permissions, `${r.name} : ${p.key}`).toContain(p.key);
+    }
+    expect(sql).toMatch(/CROSS JOIN "Permission"/);
+    const tables = new Set([...sql.matchAll(/(?:UPDATE|INSERT INTO|DELETE FROM)\s+"(\w+)"/g)].map((m) => m[1]));
+    expect([...tables].sort()).toEqual(["Permission", "RolePermission"]);
   });
 
   it("un rôle estAdmin ne reçoit que le droit de demande ; le DG ne reçoit jamais la validation RH", () => {

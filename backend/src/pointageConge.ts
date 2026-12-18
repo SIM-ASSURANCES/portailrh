@@ -1,5 +1,5 @@
 // Congés — circuit de validation (module simplifié, 2026-10-19). Moteur PUR : aucun accès base, aucun envoi.
-//   - Étape responsable : `Service.responsableId` désigne le décideur, SANS permission (comme « Mon équipe » et les
+//   - Étape responsable : `Service.responsableId` désigne le décideur ; son rôle doit porter `pointage.decider_equipe` (comme les
 //     justifications de retard). Non requise quand elle n'a pas de sens (voir `resoudreParcoursConge`).
 //   - Étape RH : un compte actif dont le RÔLE porte `pointage.valider_conge` ; à défaut d'un autre compte RH que le demandeur,
 //     le DG (`treso.decider_dg`, repli PROVISOIRE, point ouvert O1 : une seule condition, dans `resoudreEtapeRH`) ; à défaut,

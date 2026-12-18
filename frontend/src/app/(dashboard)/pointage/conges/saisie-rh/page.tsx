@@ -25,6 +25,8 @@ export default async function SaisieRHCongePage() {
       <PageHeader
         title="Saisir un congé"
         description="Enregistrez un congé déjà validé pour un autre salarié actif."
+        backHref="/pointage/rh"
+        backLabel="Retour à la Boîte à Outils"
       />
       {salaries.length === 0 ? (
         <EmptyState icon="users" message="Aucun autre salarié actif ne peut être sélectionné." />

@@ -13,13 +13,16 @@ import {
   resoudreDecideurJustification,
   PERMISSION_DG_JUSTIFICATION,
   PERMISSION_RH_POINTAGE,
+  SELECT_RESPONSABLE_CIRCUIT,
   compteurMenuJustifications,
+  responsableUtilisable,
   type DecideurJustification,
   type MessageJustification,
   type Prisma,
   type StatutJustificationPointage,
 } from "backend";
 import { notify, notifyByPermission } from "@/lib/notifications";
+import { estResponsableDecideur } from "@/lib/pointage/responsable";
 
 /**
  * Prévient le décideur d'une justification : le responsable actuel du service, sinon les comptes RH, sinon le DG (repli) ; jamais le collaborateur
@@ -48,7 +51,7 @@ export const SELECT_COLLABORATEUR_JUSTIFICATION = {
     select: {
       name: true,
       responsableId: true,
-      responsable: { select: { isActive: true, fullName: true } },
+      responsable: { select: { ...SELECT_RESPONSABLE_CIRCUIT, fullName: true } },
     },
   },
 } satisfies Prisma.UserSelect;
@@ -71,7 +74,7 @@ export function decideurDuCollaborateur(
   const s = collaborateur.service;
   return resoudreDecideurJustification({
     collaborateurId: collaborateur.id,
-    service: s ? { name: s.name, responsableId: s.responsableId, responsableActif: s.responsable?.isActive ?? false } : null,
+    service: s ? { name: s.name, responsableId: s.responsableId, responsableActif: responsableUtilisable(s.responsable) } : null,
     comptesRH,
   });
 }
@@ -86,14 +89,13 @@ export interface SessionDecideur {
 }
 
 /**
- * Le compte peut-il avoir des justifications à décider : responsable d'au moins un service, RH du pointage, ou DG
+ * Le compte peut-il avoir des justifications à décider : responsable d'au moins un service avec `pointage.decider_equipe`, RH du pointage, ou DG
  * quand le repli est possible (au plus un compte RH actif : le seul RH ne décide pas sa propre justification) ou qu'il
  * a déjà décidé (onglet « Traitées »).
  */
 export async function estDecideurJustifications(session: SessionDecideur): Promise<boolean> {
   if (session.rolePermissions.includes(PERMISSION_RH_POINTAGE)) return true;
-  const n = await prisma.service.count({ where: { responsableId: session.user.id } });
-  if (n > 0) return true;
+  if (await estResponsableDecideur(session)) return true;
   if (!session.rolePermissions.includes(PERMISSION_DG_JUSTIFICATION)) return false;
   if ((await chargerComptesRH()).length <= 1) return true;
   return (await prisma.justificationPointage.count({ where: { decideurId: session.user.id } })) > 0;
@@ -106,7 +108,7 @@ export async function estDecideurJustifications(session: SessionDecideur): Promi
 export async function compteurMenuJustificationsSession(session: SessionDecideur): Promise<number | null> {
   const estRH = session.rolePermissions.includes(PERMISSION_RH_POINTAGE);
   const estDG = session.rolePermissions.includes(PERMISSION_DG_JUSTIFICATION);
-  const estResponsable = (await prisma.service.count({ where: { responsableId: session.user.id } })) > 0;
+  const estResponsable = await estResponsableDecideur(session);
   if (!estRH && !estDG && !estResponsable) return null;
   const file = (await chargerJustificationsDecideur(session, ["SOUMISE"])).length;
   const dejaDecide =

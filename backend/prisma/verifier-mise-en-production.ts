@@ -22,6 +22,7 @@ import {
   verifierMinimumComptes,
   verifierPermissionsConges,
   verifierPermissionJoursFeries,
+  verifierPermissionsResponsables,
   verifierResponsablesServices,
   verifierRoleDG,
   verifierRoleFinance,
@@ -155,6 +156,10 @@ async function main() {
             delegations.map((d) => ({ donneur: d.donneur.fullName, beneficiaire: d.beneficiaire.fullName, depuis: jourDe(d.createdAt) as string }))
           ),
           verifierPermissionJoursFeries({ catalogue: cataloguePermissions, roles }),
+          verifierPermissionsResponsables({
+            catalogue: cataloguePermissions,
+            comptes: actifs.map((u) => ({ nom: u.fullName, email: u.email, rolePermissions: u.role.permissions.map((rp) => rp.permission.key), responsableDeServices: u._count.servicesResponsable })),
+          }),
           verifierSeuilsCaisse(parametrages, jour),
           verifierBudgetsCategories(parametrages, jour),
           verifierDateCategorisation(jourDe(regle?.valeurDate ?? null), jour),

@@ -22,7 +22,7 @@ export default async function HistoriqueMembrePage({
   if (!session) redirect("/login");
   const { userId } = await params;
 
-  const equipe = await chargerEquipeResponsable(session.user.id);
+  const equipe = await chargerEquipeResponsable(session);
   const membre = equipe.membres.find((m) => m.id === userId);
   if (!membre) notFound();
 

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { VARIANTE_STATUT_CONGE } from "@/components/conges/statutConge";
 import { getSession } from "@/lib/auth";
+import { estResponsableDecideur } from "@/lib/pointage/responsable";
 import {
   LIBELLE_NATURE_CONGE,
   LIBELLE_STATUT_CONGE,
@@ -14,7 +15,6 @@ import {
   dateCourte,
   descriptionAnomalie,
   presentationCollaborateur,
-  prisma,
   routeConge,
 } from "backend";
 import {
@@ -47,7 +47,7 @@ export default async function ADeciderPage({ searchParams }: { searchParams: Pro
   const accesJustifications = await estDecideurJustifications(session);
   const peutDeciderCongesParRole =
     session.rolePermissions.includes(PERMISSION_ETAPE_RH_CONGE) || session.rolePermissions.includes(PERMISSION_DG_CONGE);
-  const accesConges = peutDeciderCongesParRole || (await prisma.service.count({ where: { responsableId: session.user.id } })) > 0;
+  const accesConges = peutDeciderCongesParRole || (await estResponsableDecideur(session));
   if (!accesJustifications && !accesConges) redirect("/?error=acces_refuse_justifications");
 
   const { onglet } = await searchParams;

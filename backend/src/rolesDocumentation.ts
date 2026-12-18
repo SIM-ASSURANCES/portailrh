@@ -65,6 +65,10 @@ export const DESCRIPTIONS: Readonly<Record<string, string>> = {
   "pointage.voir_reporting": "Voir et exporter le reporting RH du pointage.",
   "pointage.gerer_jours_feries": "Ajouter ou supprimer des jours fériés (ils ne comptent ni comme absences ni comme retards).",
   "pointage.reinitialiser": "Purger les données du Pointage avant sa mise en service, puis le mettre en service. Jamais délégable.",
+  // Responsable de service (aucun droit RH ; sans désignation dans Admin > Services, ces droits n'ouvrent rien)
+  "pointage.consulter_equipe": "Consulter « Mon équipe » : la présence des membres des services dont on est le responsable désigné.",
+  "pointage.decider_equipe":
+    "Décider les justifications de pointage et les congés de l'équipe dont on est le responsable désigné. Sans elle, la RH décide à sa place. Non délégable, lue sur le rôle.",
   // Congés
   "pointage.demander_conge": "Demander un congé et consulter les siens.",
   "pointage.valider_conge": "Valider un congé à l'étape RH et enregistrer un congé pour un salarié. Non délégable, lue sur le rôle.",
@@ -159,6 +163,11 @@ export const PERMISSIONS_RECENTES: readonly { lot: string; migration: string; cl
     cles: ["pointage.gerer_jours_feries"],
   },
   {
+    lot: "Pointage — responsable de service",
+    migration: "20261218090000_pointage_permissions_responsable",
+    cles: ["pointage.consulter_equipe", "pointage.decider_equipe"],
+  },
+  {
     lot: "Module Congés (fusionné dans Pointage)",
     migration: "20261217090000_fusion_conges_dans_pointage",
     cles: ["pointage.demander_conge", "pointage.valider_conge", "pointage.annuler_conge", "pointage.consulter_conges"],
@@ -247,7 +256,7 @@ export const POINTS_A_VALIDER: readonly PointAValider[] = [
     id: "V7",
     titre: "Responsable de service",
     texte:
-      "« Responsable de service » n'est pas un rôle : il est désigné dans Admin > Services (`Service.responsableId`) et n'a besoin d'aucune permission pour valider l'étape Service, décider les justifications de pointage de son équipe et les congés de son service. Les comptes responsables du seed portent le rôle Collaborateur. À confirmer qu'aucun rôle dédié n'est voulu.",
+      "« Responsable de service » n'est pas un rôle : il est désigné dans Admin > Services (`Service.responsableId`). Il n'a besoin d'aucune permission pour valider l'étape Service (demandes d'achat) ; pour le pointage et les congés, son rôle doit porter `pointage.consulter_equipe` et `pointage.decider_equipe`, cochées par défaut sur tous les rôles. Les comptes responsables du seed portent le rôle Collaborateur. À confirmer qu'aucun rôle dédié n'est voulu.",
   },
   {
     id: "V8",
@@ -411,7 +420,7 @@ export function genererDocRoles(): string {
 
   o.push("### Responsable de service (pas un rôle)");
   o.push("");
-  o.push("Un responsable de service est désigné dans **Admin > Services** (champ responsable). Il n'a besoin d'**aucune permission** pour valider l'étape Service des demandes de son équipe, décider les justifications de pointage de son équipe, décider les congés de son service et consulter « Mon équipe ». Son compte porte un rôle ordinaire (Collaborateur dans le seed). **Rien à cocher.**");
+  o.push("Un responsable de service est désigné dans **Admin > Services** (champ responsable). La désignation dit **quelle équipe**. Pour le pointage et les congés, son rôle doit en plus porter `pointage.consulter_equipe` (« Mon équipe ») et `pointage.decider_equipe` (justifications et congés), cochées par défaut sur tous les rôles : **ne les décocher que pour retirer ces fonctions**. Aucune ne donne un droit RH. L'étape Service des demandes d'achat ne demande toujours aucune permission. Son compte porte un rôle ordinaire (Collaborateur dans le seed).");
   o.push("");
 
   // Synthèse par rôle

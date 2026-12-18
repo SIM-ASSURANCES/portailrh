@@ -33,10 +33,6 @@ export interface ModuleCongeNav {
   /** `<module>.soumettre` : « Mes … » et « Nouvelle demande ». */
   soumettre: boolean;
   aDecider: number | null;
-  /** « Saisir un congé » : la RH (permission du rôle), comme le layout du module. */
-  saisieRH: boolean;
-  /** « Toutes les demandes » : DG (permission du rôle), RH ou consultation de tous. */
-  toutes: boolean;
 }
 
 export interface NavGroup {
@@ -144,6 +140,8 @@ export interface NavFlags {
    * côté serveur par `pointage/rh/layout.tsx`, jamais que côté nav.
    */
   canAccessPointageRH: boolean;
+  /** Outils RH des congés (« Toutes les demandes », « Saisir un congé ») : ouvre la « Boîte à Outils » sans ouvrir les écrans RH du pointage. */
+  canAccessOutilsCongesRH?: boolean;
   canPointer: boolean;
   canConsulterHistorique: boolean;
   /** `Role.peutRecevoirFeedback` : active l'accès à "Mes critiques reçues". */
@@ -260,6 +258,7 @@ export function getNavBranches({
   canGererCategories,
   hasPointageAccess,
   canAccessPointageRH,
+  canAccessOutilsCongesRH = false,
   canPointer,
   canConsulterHistorique,
   canRecevoirFeedback,
@@ -277,6 +276,14 @@ export function getNavBranches({
     justificationsADecider === null && (congesNav?.aDecider ?? null) === null
       ? null
       : (justificationsADecider ?? 0) + (congesNav?.aDecider ?? 0);
+  // Section « Responsable », en bas de la branche Pointage : ce qui sert à décider pour d'autres.
+  const itemsResponsable: NavItem[] = [
+    // UNE seule entrée « À décider » : la file unifiée (justifications + congés). Visible dès que l'une des deux l'était ; compteur = somme.
+    ...(aDeciderTotal !== null
+      ? [{ label: "À décider", href: ROUTE_A_DECIDER, icon: "check-circle", compteur: aDeciderTotal } satisfies NavItem]
+      : []),
+    ...(canVoirMonEquipe ? [{ label: "Mon équipe", href: "/pointage/mon-equipe", icon: "users" } satisfies NavItem] : []),
+  ];
   const branches: NavBranch[] = [
     {
       key: "achat",
@@ -440,30 +447,26 @@ export function getNavBranches({
                   { label: "Nouvelle demande de congé", href: ROUTES_CONGES.nouvelle, icon: "plus-circle" } satisfies NavItem,
                 ]
               : []),
-            // UNE seule entrée « À décider » : la file unifiée (justifications + congés). Visible dès que l'une des deux l'était ; compteur = somme.
-            ...(aDeciderTotal !== null
-              ? [{ label: "À décider", href: ROUTE_A_DECIDER, icon: "check-circle", compteur: aDeciderTotal } satisfies NavItem]
-              : []),
-            ...(canVoirMonEquipe
-              ? [{ label: "Mon équipe", href: "/pointage/mon-equipe", icon: "users" } satisfies NavItem]
-              : []),
-            ...(congesNav?.toutes ? [{ label: "Toutes les demandes de congé", href: ROUTES_CONGES.toutes, icon: "file-text" } satisfies NavItem] : []),
-            ...(congesNav?.saisieRH ? [{ label: "Saisir un congé", href: ROUTES_CONGES.saisieRH, icon: "plus-circle" } satisfies NavItem] : []),
           ],
         },
-        ...(canAccessPointageRH
+        ...(canAccessPointageRH || canAccessOutilsCongesRH
           ? [
               {
                 title: "RH",
                 items: [
-                  { label: "Boîte à Outils", href: "/pointage/rh", icon: "layout-grid", exact: true },
-                  { label: "Présence du jour", href: "/pointage/rh/presence", icon: "check-circle", exact: true },
-                  { label: "Tous les pointages", href: "/pointage/rh/pointages", icon: "file-text", exact: true },
-                  { label: "Absences", href: "/pointage/rh/absences", icon: "alert-triangle" },
+                  { label: "Boîte à Outils", href: "/pointage/rh", icon: "layout-grid", exact: true } satisfies NavItem,
+                  ...(canAccessPointageRH
+                    ? [
+                        { label: "Présence du jour", href: "/pointage/rh/presence", icon: "check-circle", exact: true } satisfies NavItem,
+                        { label: "Tous les pointages", href: "/pointage/rh/pointages", icon: "file-text", exact: true } satisfies NavItem,
+                        { label: "Absences", href: "/pointage/rh/absences", icon: "alert-triangle" } satisfies NavItem,
+                      ]
+                    : []),
                 ],
               } satisfies NavGroup,
             ]
           : []),
+        ...(itemsResponsable.length > 0 ? [{ title: "Responsable", items: itemsResponsable } satisfies NavGroup] : []),
       ],
     },
     {

@@ -179,7 +179,7 @@ Vous avez bien pointé votre arrivée à 07h40, mais vous êtes parti à 17h san
 Le système ignore scrupuleusement les samedis et dimanches ainsi que tous les jours fériés enregistrés dans le calendrier de l'entreprise. Aucune absence automatique ne peut être générée sur ces journées.
 
 ### 3 bis. Congés et permissions
-Les congés font partie du module Pointage (menu **Pointage de Présence** : *Mes congés*, *Nouvelle demande de congé*, *À décider*, *Toutes les demandes de congé*, *Saisir un congé* ; adresses `/pointage/conges/…`, les anciennes adresses `/conges/…` redirigent). Le circuit complet (dépôt, responsable de service, RH, repli sur le DG) est décrit dans [GUIDE_CONGES_RH.md](GUIDE_CONGES_RH.md).
+Les congés font partie du module Pointage (menu **Pointage de Présence** : *Mes congés*, *Nouvelle demande de congé*, puis *À décider* dans la section **Responsable** en bas du menu ; *Toutes les demandes de congé* et *Saisir un congé* sont dans la **Boîte à Outils RH** ; adresses `/pointage/conges/…`, les anciennes adresses `/conges/…` redirigent). Le circuit complet (dépôt, responsable de service, RH, repli sur le DG) est décrit dans [GUIDE_CONGES_RH.md](GUIDE_CONGES_RH.md).
 Un jour entièrement couvert par un congé ou une permission autorisée n'est jamais compté comme une absence ; le collaborateur apparaît dans l'onglet **Absence autorisée** de la présence du jour, et ses jours de congé s'affichent en lecture seule dans **Mon historique** (section *Mes congés*).
 La gestion du calendrier des jours fériés (`/pointage/rh/calendrier`) demande la permission `pointage.gerer_jours_feries` (RH et DG par défaut) ; sans elle l'écran est en lecture seule.
 
