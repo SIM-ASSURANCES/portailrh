@@ -34,10 +34,10 @@ export * from "./montant";
 export * from "./retourNul";
 export * from "./retourExterneRattache";
 export * from "./regularisationDepenses";
-// Pas de congé dans le passé : phrase et règle partagées avec le formulaire (pure, importe seulement congesCalcul).
-export * from "./congesCalcul";
-export * from "./congesPasse";
-export * from "./congesVueEnsemble";
+// Pas de congé dans le passé : phrase et règle partagées avec le formulaire (pure, importe seulement pointageCongeCalcul).
+export * from "./pointageCongeCalcul";
+export * from "./pointageCongePasse";
+export * from "./pointageCongeVueEnsemble";
 export * from "./regularisationArticle";
 export * from "./clotureDemande";
 export * from "./dateLivraisonArticle";
@@ -49,7 +49,12 @@ export * from "./dateLivraisonArticle";
 // documenté ci-dessus pour `"./prisma"` (constaté concrètement : "Module
 // not found: Can't resolve 'dns'" via `pg` en Client Component). Voir
 // `./feedback-constants.ts`, qui n'importe rien de Prisma par construction.
-export { FEEDBACK_CONTENT_MIN, FEEDBACK_CONTENT_MAX } from "./feedback-constants";
+export {
+  FEEDBACK_CONTENT_MIN,
+  FEEDBACK_CONTENT_MAX,
+  MESSAGE_QUOTA_COLLABORATION,
+  MESSAGE_QUOTA_CONDITIONS_TRAVAIL,
+} from "./feedback-constants";
 // Définitions de questions (notation structurée) — nécessaires au Client
 // Component qui affiche le formulaire (étoiles/curseurs/choix, libellés,
 // options). `./feedback-questions.ts` n'importe que `./feedback-constants`
@@ -72,5 +77,15 @@ export * from "./motifEchange";
 // Gestion Compta : libellés des énumérations et suggestions des formulaires de référentiels (pur, n'importe que ./montant).
 export * from "./cptReferentiels";
 export * from "./cptCorrespondancesOdoo";
+// Rémunération des partenaires (GC-9e) : libellés et valeurs des formulaires (module pur).
+export { MODES_PAIEMENT_PARTENAIRE_CPT, LIBELLE_MODE_PAIEMENT_PARTENAIRE_CPT } from "./cptReglementPartenaire";
+export { CASE_AUCUN_VERSEMENT_CPT, CASE_VERSEMENT_EFFECTUE_CPT, type TypeOperationRemunerationCpt } from "./cptAnnulationRemuneration";
 export * from "./cptRelances";
+export { MOTIF_ANOMALIE_MIN_CPT, PERMISSION_TRAITER_ANOMALIE_CPT, PREFIXE_TYPE_IMPORT_CPT, TYPE_ECART_ANOMALIE_CPT } from "./cptDetection";
 export * from "./reinitialisationEtapes";
+
+// Permissions du module Pointage (Congés compris) : fichier pur, sûr pour un composant client.
+export * from "./pointagePermissions";
+
+// Adresses du module Pointage (congés compris) : pures, sans dépendance.
+export * from "./pointageRoutes";

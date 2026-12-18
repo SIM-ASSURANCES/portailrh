@@ -79,6 +79,7 @@ La suite détaille chaque étape technique et sert de référence à l'équipe t
 | 8 | Vérification finale et parcours de test | `verifier-mise-en-production.ts --final` | non |
 | 9 | Retour arrière | restauration de la sauvegarde | — |
 | 10 | Levée du verrou de réinitialisation | une commande SQL (jamais l'application) | oui |
+| 11 | Gestion Compta : vérification, sauvegarde, remise à zéro et mise en service du module (usage unique) | écrans `/compta/mise-en-service` | oui |
 
 > **État actuel de la production.** La réinitialisation globale a **déjà été exécutée** le 26/09/2026 (ligne `ReinitialisationSysteme`, verrou actif). Pour
 > purger de nouveau les données de test avant l'ouverture, il faut **lever ce verrou par la commande SQL du § 10** (étape 10, à faire AVANT l'étape 5) : l'application ne peut pas le faire. La ligne d'audit du 26/09 est conservée.
@@ -91,10 +92,11 @@ La suite détaille chaque étape technique et sert de référence à l'équipe t
    démarrée), ou afficher la page de maintenance du serveur frontal. Les scripts n'ont pas besoin du service `app` démarré.
 2. **Sauvegarde de la base** (format personnalisé, restaurable table par table) — depuis le serveur :
    ```bash
-   docker exec <conteneur-db> pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB" > sauvegarde-portail-$(date +%F-%H%M).dump
+   docker exec <conteneur-db> pg_dump -U "$POSTGRES_USER" -Fc --exclude-table-data='"FeedbackQuota"' "$POSTGRES_DB" > sauvegarde-portail-$(date +%F-%H%M).dump
    ls -lh sauvegarde-portail-*.dump          # taille non nulle
    docker exec -i <conteneur-db> pg_restore -l < sauvegarde-portail-AAAA-MM-JJ-HHMM.dump | head   # le fichier se relit
    ```
+   L'option `--exclude-table-data='"FeedbackQuota"'` est à garder dans **toute** commande de sauvegarde (guillemets compris) : cette table contient la trace chiffrée de la limite d'un avis FeedbackApp par jour, qui doit disparaître le lendemain et non durer autant que la sauvegarde (une restauration donne une table vide : au pire, un employé pourra redonner un avis le jour de la restauration). Une sauvegarde automatique de l'hébergeur qui ne permet pas cette exclusion, une copie des fichiers de la base ou les journaux WAL conservent la trace.
 3. **Sauvegarde des fichiers** (pièces jointes, volume `uploads`) :
    ```bash
    docker run --rm -v <projet>_uploads:/u -v "$PWD":/b alpine tar czf /b/uploads-$(date +%F-%H%M).tgz -C /u .
@@ -163,9 +165,10 @@ Points à retenir : **Finance et Admin ne portent pas** `treso.approuver_validat
 - **Au moins 2 Assistants Finance actifs** (continuité : personne ne règle sa propre demande) et **au moins 2 comptes RH** portant `pointage.corriger_pointage`.
 - **Chaque compte actif a un service** ; **chacun des 8 services a un responsable actif** (`/admin/services`).
 - **Délégations de `pointage.corriger_pointage`** : le script de vérification les liste pour contrôle manuel (`/admin/delegations`).
-- **Congés** (`conges.*`, posées par la migration `20261030090000_conges_permissions_absence`, par permission « sœur » : jamais par nom de rôle) : la RH (`pointage.corriger_pointage`) porte les quatre ; le DG porte `conges.soumettre` et
-  `conges.consulter_tous`, **jamais** `conges.valider_rh` ni `conges.annuler` ; tout le personnel (`pointage.pointer`, `treso.creer_demande` ou `treso.decider_dg`) porte `conges.soumettre` ; un rôle d'administration ne reçoit que
-  `conges.soumettre`. **Au moins 2 comptes actifs** pouvant valider l'étape RH (`conges.valider_rh`). Le responsable d'un service décide l'étape « responsable » sans permission. La purge du Pointage seul est refusée dès qu'une demande de
+- **Pointage & Congés** (une seule section du rapport ; les congés sont des permissions du module `pointage` : `pointage.demander_conge`, `pointage.valider_conge`, `pointage.annuler_conge`, `pointage.consulter_conges`, renommées depuis `conges.*` par la migration
+  `20261217090000_fusion_conges_dans_pointage`, par permission « sœur » : jamais par nom de rôle) : la RH (`pointage.corriger_pointage`) porte les quatre ; le DG porte `pointage.demander_conge` et
+  `pointage.consulter_conges`, **jamais** `pointage.valider_conge` ni `pointage.annuler_conge` ; tout le personnel (`pointage.pointer`, `treso.creer_demande` ou `treso.decider_dg`) porte `pointage.demander_conge` ; un rôle d'administration ne reçoit que
+  `pointage.demander_conge`. **Au moins 2 comptes actifs** pouvant valider l'étape RH (`pointage.valider_conge`). `pointage.gerer_jours_feries` (calendrier des jours fériés, migration `20261217100000`) est portée par RH et DG ; si aucun rôle ne la porte, le script avertit. Le responsable d'un service décide l'étape « responsable » sans permission. La purge du Pointage seul est refusée dès qu'une demande de
   congé existe (mettre le Pointage en service avant d'ouvrir les congés) ; la réinitialisation globale, elle, purge aussi les demandes de congé de test.
 
 ### 4.3 Signatures manuscrites
@@ -197,8 +200,7 @@ Corriger tous les « À CORRIGER » sauf ceux qui concernent explicitement les c
 
 Ce que fait la purge (tableau complet en annexe A) : supprime **toutes les données de test** — demandes, articles, règlements, retours, remboursements, retours exceptionnels et externes,
 journaux de caisse et de banque, pièces jointes (et leurs fichiers), confirmations de dépassement, réorientations et reprises (portées par l'historique), actions signées, notifications de
-Trésorerie/RH/Pointage, historiques liés, pointages, justifications, corrections, absences et plages d'absence, demandes de congé et de permission (avec leur historique et leurs notifications), feedbacks, journaux techniques, et les données de test d'Encaissements
-(seulement tant que le module n'est pas mis en service). Elle **conserve** les comptes, rôles, permissions, délégations, services et responsables, catégories et objets, budgets et seuils validés
+Trésorerie/RH/Pointage, historiques liés, pointages, justifications, corrections, absences et plages d'absence, demandes de congé et de permission (avec leur historique et leurs notifications), feedbacks, journaux techniques. Elle **conserve** les comptes, rôles, permissions, délégations, services et responsables, catégories et objets, budgets et seuils validés
 (avec leur historique de validation), paramètres (dont la date de catégorisation), **signatures enrôlées**, horaires, jours fériés, jetons de notification et l'audit d'administration.
 
 ### 5.1 Simulation
@@ -234,7 +236,6 @@ La sauvegarde JSON ne contient **pas** les fichiers de `uploads/` (seulement leu
 - La numérotation `DEM-AAAA-NNNNNN` **repart de 1**.
 - Les **tâches planifiées** repartent proprement : la détection des absences ne remonte jamais avant le lendemain de la purge (la date est enregistrée à l'audit) — **aucune variable
   `SYSTEM_START_DATE` à régler**.
-- Un partenaire ou une branche d'Encaissements créé(e) par un import de test est **conservé(e)** (configuration) : à contrôler à la main dans `/encaissements/branches` et les partenaires.
 - Le compte du DG qui a lancé la purge ne peut plus être supprimé (il figure à l'audit).
 
 ### 5.4 Comptes de test
@@ -277,7 +278,7 @@ echo $?                                                      # attendu : 0
 ```
 Ce que le script contrôle : toutes les migrations appliquées ; rôle Finance (sans `approuver_validation_complete`, avec `soumettre_dg`, `decider_finance`, `cloturer_demande`,
 `modifier_budget_categorie`, `reorienter_demande`) ; rôle DG (`approuver_validation_complete`, `systeme.reinitialiser`, `valider_budget`, et `valider_budget` détenue par le DG seul) ; au moins 2
-Assistants Finance et 2 RH avec `pointage.corriger_pointage` ; permissions du module Congés (catalogue installé, permissions des rôles selon la règle des permissions sœurs, le DG sans `conges.valider_rh` ni `conges.annuler`, au moins 2 comptes pouvant valider l'étape RH, responsables de service pouvant demander leur congé) ; un service par compte actif ; un responsable actif par service ; une signature par compte qui doit signer ; seuils de caisse en vigueur et
+Assistants Finance et 2 RH avec `pointage.corriger_pointage` ; section « Pointage & Congés » (comptes RH, catalogue des permissions installé, permissions des rôles selon la règle des permissions sœurs, le DG sans `pointage.valider_conge` ni `pointage.annuler_conge`, permission des jours fériés, au moins 2 comptes pouvant valider l'étape RH, responsables de service pouvant demander leur congé) ; un service par compte actif ; un responsable actif par service ; une signature par compte qui doit signer ; seuils de caisse en vigueur et
 validés par le DG ; budgets de catégorie en vigueur validés ; date de catégorisation (avertissement si absente ou non future) ; variables `AUTH_URL` (https public), `AUTH_SECRET`, `CRON_SECRET`, `DATABASE_URL`
 (valeurs jamais affichées) ; comptes `*@simassurances.test` (en `--final`, un compte de test **actif** est « À CORRIGER ») ; délégations actives de `pointage.corriger_pointage` (à contrôler à la main).
 
@@ -322,6 +323,49 @@ SELECT id, verrou FROM "ReinitialisationSysteme";
 
 ---
 
+## 11. Gestion Compta : mise en service du module
+
+Propre au module (il n'est jamais touché par la réinitialisation des étapes 5 et 10). **Usage unique** : après la mise en service, rien ne s'efface plus. Réservée au compte qui porte `cpt.mettre_en_service` (rôle DG), depuis l'application.
+
+### 11.1 Préparer
+
+1. L'image déployée contient Gestion Compta et les migrations sont appliquées (étape 2). Ce lot n'ajoute aucune migration.
+2. Rôles et comptes **réels** (`/admin/roles`, `/admin/users`) : au moins deux comptes qui règlent les partenaires, un compte qui peut annuler un rattachement validé sans être validateur, des comptes pour les anomalies et la clôture.
+3. Référentiels (`/compta/referentiels`) : partenaires, produits, **taux de taxe**, conventions, comptes d'encaissement ; formats d'import et paramètres (`/compta/parametres`).
+4. **Retirer ou désactiver les fiches saisies pour les essais** (un import d'essai crée des clients) : la remise à zéro ne les efface pas, et un taux ou une convention ne se supprime plus après la mise en service.
+5. Désactiver les comptes de test (`*@simassurances.test`) : panneau de `/systeme/reinitialisation` (étape B5) ou `/admin/users`. On désactive, on ne supprime jamais.
+
+### 11.2 Vérifier
+
+Le DG ouvre **Gestion Compta → Mise en service → « Voir la vérification avant mise en service »** (`/compta/mise-en-service/verification`). La page ne modifie rien et **ne bloque rien** : lire chaque point « À compléter » et décider. Le point « Signature des validations (D5) » reste « à compléter » tant qu'elle n'est pas branchée.
+
+### 11.3 Sauvegarder
+
+La personne qui déploie fait une sauvegarde complète de la base **et** des fichiers (commandes de l'étape 1), copiées hors du serveur. La sauvegarde JSON de l'écran ne remplace pas `pg_dump` : elle ne contient ni les référentiels ni les fichiers déposés.
+
+### 11.4 Remettre à zéro et mettre en service
+
+Personne ne saisit pendant l'opération. Sur `/compta/mise-en-service` :
+1. lire le décompte (ce qui sera effacé, ce qui sera conservé) ;
+2. **Télécharger la sauvegarde** (JSON, empreinte affichée) et la garder hors du serveur ;
+3. saisir `METTRE-EN-SERVICE-COMPTA`, puis **Remettre à zéro et mettre en service**. Tout se fait en une transaction : en cas d'échec, rien n'est effacé ni activé. Si une écriture a eu lieu depuis la sauvegarde, l'application le dit : retélécharger.
+
+Résultat : toutes les données de faits sont effacées (contrats, relevés, encaissements, rattachements, taxe, rémunération, clôtures, audit, pièces déposées, numérotation, qui repart de 1) ; les référentiels, formats et paramètres sont intacts ; l'écran affiche « en service depuis le … ». Une seconde exécution est impossible.
+
+### 11.5 Ordre imposé : reprise des données, puis première clôture
+
+1. **Reprise des données depuis 2025** : après la mise en service. L'outil de reprise **n'existe pas encore** (lot 11a, en attente du classeur et de la date de bascule, Q13). Une ligne reprise par erreur ne se supprimera pas : toujours répéter la reprise sur une copie de la base avant.
+2. ⚠️ **Relances** : le premier passage des tâches après la mise en service réserve sans envoi les seules lignes présentes à ce moment-là. Des données reprises **ensuite** seraient traitées comme en retard et **relancées** (notifications aux comptes concernés). L'outil de reprise devra l'empêcher (Q71) ; ne pas lancer de reprise sans avoir réglé ce point.
+3. **Première clôture** : seulement une fois la reprise terminée et contrôlée. Un mois clôturé ferme aussi **tous les mois antérieurs**, définitivement : des données non reprises ne pourraient plus l'être à leur date.
+
+### 11.6 Retour arrière
+
+- **Avant** la mise en service : rien n'est définitif.
+- **Après**, il n'existe aucun bouton ni commande pour revenir en arrière. La seule voie est la **restauration complète** de la sauvegarde `pg_dump` et des fichiers de l'étape 11.3 (procédure de l'étape 9), qui ramène **tout le portail** à cet instant : tout ce qui a été saisi depuis dans les autres modules est perdu aussi. À décider tout de suite après l'opération, avant la reprise de l'activité.
+- Ne jamais supprimer à la main la ligne `CptMiseEnService` ni désactiver les protections de la base.
+
+---
+
 ## Annexe A — Table par table : purgée / conservée
 
 Source unique : `backend/src/reinitialisationClassification.ts`. Un test unitaire lit `schema.prisma` et **échoue si une table n'est pas classée** (ou si une entité d'historique écrite par le code ne l'est pas) :
@@ -335,14 +379,6 @@ aucune table de données métier ne peut être oubliée quand un lot en ajoute u
 | `Demande` | **purgée** | demandes (avec chronomètres, motifs d'échange, circuit) |
 | `DemandeConge` | **purgée** | demandes de congé et de permission (données de test), avec leurs plages, leur historique (entité `DemandeConge`) et leurs notifications (catégorie RH) ; aucun paramètre de congés en base (ni solde ni jours par an), `JourFerie` conservé |
 | `DepenseLigne` | **purgée** | dépenses détaillées |
-| `EncAudit` | **purgée** | audit du module — supprimable seulement avant la mise en service d'Encaissements |
-| `EncContrat` | **purgée** | contrats importés pour test — seulement avant la mise en service d'Encaissements |
-| `EncContratMot` | **purgée** | index de recherche des contrats (supprimé avec eux) |
-| `EncEncaissement` | **purgée** | encaissements de test — seulement avant la mise en service d'Encaissements |
-| `EncImport` | **purgée** | imports de test — seulement avant la mise en service d'Encaissements |
-| `EncPieceJointe` | **purgée** | fichiers déposés (imports de test) — seulement avant la mise en service d'Encaissements |
-| `EncSequence` | **purgée** | compteurs PAI : remis à zéro (recréés à la demande) — seulement avant la mise en service d'Encaissements |
-| `EncSignalement` | **purgée** | signalements d'import de test — seulement avant la mise en service d'Encaissements |
 | `ExecutionTache` | **purgée** | historique d'exécution du planificateur (hors empreinte : réécrit en continu) |
 | `Feedback` | **purgée** | avis FeedbackApp |
 | `JournalBanque` | **purgée** | traçabilité des mouvements banque |
@@ -368,15 +404,9 @@ aucune table de données métier ne peut être oubliée quand un lot en ajoute u
 | `CptAudit` | conservée | audit de Gestion Compta : remise à zéro propre au module avant sa mise en service (lot GC-11) |
 | `CptMiseEnService` | conservée | verrou de mise en service de Gestion Compta : s'il existe, TOUT le module est conservé (triggers d'immuabilité) |
 | `CptParametre` | conservée | paramètres de Gestion Compta |
-| `CptPeriode` | conservée | périodes comptables de Gestion Compta : une période clôturée est définitive (trigger) |
+| `CptPeriode` | conservée | périodes comptables de Gestion Compta : une période clôturée est définitive (trigger) ; vidées par la remise à zéro du module avant sa mise en service (GC-11) |
 | `CptPieceJointe` | conservée | pièces jointes de Gestion Compta : remise à zéro propre au module (lot GC-11) |
 | `CptSequence` | conservée | compteurs de numérotation de Gestion Compta : remise à zéro propre au module (lot GC-11) |
-| `EncBeneficiaireHonoraires` | conservée | bénéficiaire des honoraires daté |
-| `EncBranche` | conservée | branches |
-| `EncMiseEnService` | conservée | verrou de mise en service du module : s'il existe, TOUT le module est conservé (triggers d'immuabilité) |
-| `EncParametre` | conservée | paramètres du module |
-| `EncPartenaire` | conservée | partenaires et parts d'accessoires (configuration ; ceux créés par un import de test sont à contrôler à la main) |
-| `EncTauxControle` | conservée | taux de contrôle |
 | `FcmToken` | conservée | jetons push des appareils |
 | `JourFerie` | conservée | jours fériés |
 | `MarqueurUnique` | conservée | repères uniques (signatures.mise_en_service, pointage.cloture_initiale…) |

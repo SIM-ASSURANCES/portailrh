@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { LiensExportCpt } from "@/components/compta/LiensExportCpt";
 import {
   formaterMoisCpt,
   LIBELLE_STATUT_ENCAISSEMENT_CPT,
@@ -8,12 +9,15 @@ import {
   LIBELLE_TYPE_FLUX_CPT,
   libelleAnomalieReleve,
 } from "@/components/compta/libellesEncaissements";
+import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { formaterDateCpt, formaterDateHeureCpt, formaterMontantCpt } from "@/components/compta/libellesProduction";
 import { Badge, Button, PageHeader, Select, StatCard } from "@/components/ui";
+import { peutAccederRubriqueCompta } from "@/components/layout/navCompta";
 import { getSession, hasPermission } from "@/lib/auth";
-import { chargerControleMensuelReleves, prisma, texteDepuisCentimes, TYPE_RELEVE_PAR_TYPE_COMPTE, type TypeFluxCpt } from "backend";
+import { chargerControleMensuelReleves, lireFiltresEncaissementsCpt, prisma, texteDepuisCentimes, TYPE_RELEVE_PAR_TYPE_COMPTE, whereListeEncaissementsCpt } from "backend";
 
 import { AnomaliesReleves } from "./AnomaliesReleves";
+import { CaisseSection } from "./CaisseSection";
 import { ImportReleveCptForm } from "./ImportReleveCptForm";
 
 const LIGNES_PAR_PAGE = 50;
@@ -22,7 +26,8 @@ const LIGNES_ANOMALIES = 50;
 const STATUTS = Object.keys(LIBELLE_STATUT_ENCAISSEMENT_CPT);
 const FLUX = Object.keys(LIBELLE_TYPE_FLUX_CPT);
 
-type Recherche = { compte?: string; statut?: string; flux?: string; page?: string };
+type Recherche = {
+  reference?: string; compte?: string; statut?: string; flux?: string; page?: string };
 
 /** Lit un champ texte ou numérique d'un JSON libre (bilan d'import, détail d'anomalie) sans jamais supposer sa forme. */
 function champ(json: unknown, cle: string): string | number | null {
@@ -34,11 +39,11 @@ function champ(json: unknown, cle: string): string | number | null {
 /**
  * Encaissements (lot GC-4e, docs/PLAN_GESTION_COMPTA.md) : import des relevés, contrôle mensuel par compte, encaissements, historique
  * des relevés et anomalies à traiter. Lecture : `cpt.consulter` (layout, revérifiée ici). Import : `cpt.importer_releves`, revérifiée
- * par `importerReleveCptAction` et par la route de dépôt — le formulaire masqué n'est qu'un confort.
+ * par `importerReleveCptAction` et par la route de dépôt — le formulaire masqué n'est qu'un confort. Chèques et espèces : `CaisseSection`.
  */
 export default async function EncaissementsPage({ searchParams }: { searchParams: Promise<Recherche> }) {
   const session = await getSession();
-  if (!session || !hasPermission(session, "cpt.consulter")) {
+  if (!session || !peutAccederRubriqueCompta("encaissements", (p) => hasPermission(session, p))) {
     redirect("/?error=acces_refuse_compta");
   }
   const peutImporter = hasPermission(session, "cpt.importer_releves");
@@ -47,16 +52,11 @@ export default async function EncaissementsPage({ searchParams }: { searchParams
 
   const recherche = await searchParams;
   const comptes = await prisma.cptCompte.findMany({ orderBy: { libelle: "asc" }, select: { id: true, libelle: true, type: true, actif: true } });
-  const compteFiltre = comptes.some((c) => c.id === recherche.compte) ? (recherche.compte as string) : "";
-  const statutFiltre = STATUTS.includes(recherche.statut ?? "") ? (recherche.statut as string) : "";
-  const fluxFiltre = FLUX.includes(recherche.flux ?? "") ? (recherche.flux as string) : "";
+  // Mêmes filtres que l'export (GC-10 10d) : une seule définition.
+  const filtres = lireFiltresEncaissementsCpt(recherche, comptes.map((c) => c.id));
+  const { compteId: compteFiltre, statut: statutFiltre, flux: fluxFiltre, reference: referenceFiltre } = filtres;
   const pageDemandee = Math.max(1, Math.floor(Number(recherche.page)) || 1);
-
-  const where = {
-    ...(compteFiltre ? { compteId: compteFiltre } : {}),
-    ...(statutFiltre ? { statut: statutFiltre as "A_RATTACHER" | "SOLDE" | "SANS_OBJET" } : {}),
-    ...(fluxFiltre ? { typeFlux: fluxFiltre as TypeFluxCpt } : {}),
-  };
+  const where = whereListeEncaissementsCpt(filtres);
   const filtreAnomalies = { statut: "A_TRAITER" as const, import: { type: { not: "PRODUCTION" as const } } };
 
   const [aRattacher, nbReleves, controle, total, encaissements, releves, nbAnomalies, anomalies] = await Promise.all([
@@ -101,6 +101,8 @@ export default async function EncaissementsPage({ searchParams }: { searchParams
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-10">
       <PageHeader title="Encaissements" description="Relevés des comptes d'encaissement, contrôle mensuel et lignes à rattacher." />
+      <LiensExportCpt liste="encaissements" libelle="Exporter les encaissements filtrés" filtres={{ compte: compteFiltre, statut: statutFiltre, flux: fluxFiltre, reference: referenceFiltre }} />
+      <LiensExportCpt liste="controle-releves" libelle="Exporter le contrôle mensuel" />
 
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard
@@ -115,6 +117,8 @@ export default async function EncaissementsPage({ searchParams }: { searchParams
 
       {peutImporter && <ImportReleveCptForm comptes={comptesImportables} />}
 
+      <CaisseSection peutSaisir={peutImporter} peutImpaye={hasPermission(session, "cpt.classer_pas_une_prime")} />
+
       <section className="space-y-3" data-controle-mensuel>
         <h2 className="text-base font-bold text-foreground">Contrôle mensuel par compte</h2>
         <p className="text-sm text-muted-foreground">
@@ -126,7 +130,7 @@ export default async function EncaissementsPage({ searchParams }: { searchParams
             Aucun relevé importé : le contrôle apparaît dès le premier import.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
+          <TableCartesCpt className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
             <table className="w-full min-w-[860px] text-left text-sm">
               <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
@@ -157,7 +161,7 @@ export default async function EncaissementsPage({ searchParams }: { searchParams
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableCartesCpt>
         )}
       </section>
 
@@ -195,7 +199,7 @@ export default async function EncaissementsPage({ searchParams }: { searchParams
             Aucun encaissement ne correspond.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
+          <TableCartesCpt className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
             <table className="w-full min-w-[900px] text-left text-sm">
               <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
@@ -214,7 +218,14 @@ export default async function EncaissementsPage({ searchParams }: { searchParams
                 {encaissements.map((e) => (
                   <tr key={e.id} className="border-b border-border last:border-0" data-encaissement-reference={e.reference} data-encaissement-flux={e.typeFlux}>
                     <td className="whitespace-nowrap px-3 py-2 font-semibold text-foreground">{e.reference}</td>
-                    <td className="whitespace-nowrap px-3 py-2">{formaterDateCpt(e.dateValeur)}</td>
+                    <td className="whitespace-nowrap px-3 py-2">
+                      {formaterDateCpt(e.dateValeur)}
+                      {e.dateOrigine && (
+                        <span data-date-origine className="block text-xs text-muted-foreground">
+                          origine {formaterDateCpt(e.dateOrigine)}
+                        </span>
+                      )}
+                    </td>
                     <td className="px-3 py-2">{e.compte.libelle}</td>
                     <td className="px-3 py-2">
                       {e.payeur ?? "—"}
@@ -231,7 +242,7 @@ export default async function EncaissementsPage({ searchParams }: { searchParams
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableCartesCpt>
         )}
         <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
           <span data-encaissements-total>
@@ -275,7 +286,7 @@ export default async function EncaissementsPage({ searchParams }: { searchParams
         {releves.length === 0 ? (
           <p className="rounded-lg border border-border bg-muted/40 px-4 py-6 text-center text-sm text-muted-foreground">Aucun relevé importé pour l&apos;instant.</p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
+          <TableCartesCpt className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
             <table className="w-full min-w-[820px] text-left text-sm">
               <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
@@ -304,7 +315,7 @@ export default async function EncaissementsPage({ searchParams }: { searchParams
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableCartesCpt>
         )}
       </section>
     </div>

@@ -63,8 +63,16 @@ export const PERMISSIONS_DECISION_NON_DELEGABLES: readonly string[] = [
   "treso.soumettre_dg",
   "treso.decider_dg",
   "treso.approuver_validation_complete",
-  // Étape RH des congés (le droit de décider se lit sur le RÔLE).
-  "conges.valider_rh",
+  // Congés (fusion dans le module Pointage) : aucune permission de congé n'est délégable. L'étape RH se lit sur le RÔLE ; demander,
+  // annuler et consulter n'ont jamais été délégables (leur ancien module ne l'était pas) : liste explicite pour que le module
+  // « pointage », délégable, ne les rende pas délégables par effet de bord (décision D5). Test : pointagePermissions.test.ts.
+  "pointage.demander_conge",
+  "pointage.valider_conge",
+  "pointage.annuler_conge",
+  // Responsable de service (2026-12-18) : lues sur le rôle, liées à la désignation dans Admin > Services.
+  "pointage.consulter_equipe",
+  "pointage.decider_equipe",
+  "pointage.consulter_conges",
 ];
 
 /** Permissions du RÔLE du demandeur (jamais celles reçues par délégation) et son rattachement. */

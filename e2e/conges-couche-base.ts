@@ -1,4 +1,4 @@
-// Congés — vérification de la COUCHE BASE (backend/src/congesDb.ts) sur une base PostgreSQL jetable, sans navigateur.
+// Congés — vérification de la COUCHE BASE (backend/src/pointageCongeDb.ts) sur une base PostgreSQL jetable, sans navigateur.
 //
 //   DATABASE_URL=postgresql://postgres:pw@localhost:5432/jetable npx tsx e2e/conges-couche-base.ts
 //
@@ -138,6 +138,10 @@ async function main() {
   verifier("motif de 2 caractères refusé", !courtMotif.ok && courtMotif.champ === "motif", courtMotif);
   const inversee = await soumettre(collab.id, entree(lundi(7), plus(lundi(7), -1)));
   verifier("fin avant le début refusée", !inversee.ok && inversee.champ === "dateFin", inversee);
+  const permissionLongue = await soumettre(collab.id, { ...entree(lundi(20), plus(lundi(20), 1)), nature: "PERMISSION_EXCEPTIONNELLE" as never });
+  verifier("permission exceptionnelle sur deux jours refusée", !permissionLongue.ok && permissionLongue.champ === "dateFin" && permissionLongue.erreur.includes("une seule journée"), permissionLongue);
+  const permissionJour = await soumettre(collab.id, { ...entree(lundi(20), lundi(20)), nature: "PERMISSION_EXCEPTIONNELLE" as never });
+  verifier("permission exceptionnelle d'une journée acceptée", permissionJour.ok, permissionJour);
   if (suivant.ok) await agir(collab, suivant.valeur.id, { type: "ANNULER", motif: "Plus nécessaire" });
 
   // ── Refus avant le début : plages supprimées ─────────────────────────────────────────────────────────────────────────
@@ -194,9 +198,9 @@ async function main() {
   verifier("le demandeur n'annule plus un congé commencé", !refusDem.ok && refusDem.erreur.includes("déjà commencé"), refusDem);
   verifier("aucune plage supprimée par ce refus", (await plages(enCours.id)).length === joursEnCours.length);
   const refusSansDroit = await agir(rh, enCours.id, { type: "ANNULER", motif: "Sans droit" }, false);
-  verifier("sans conges.annuler, la RH n'annule pas non plus", !refusSansDroit.ok, refusSansDroit);
+  verifier("sans pointage.annuler_conge, la RH n'annule pas non plus", !refusSansDroit.ok, refusSansDroit);
   const anRH = await agir(rh, enCours.id, { type: "ANNULER", motif: "Retour anticipé du collaborateur" }, true);
-  verifier("avec conges.annuler, annulation après le début", anRH.ok && anRH.valeur.statut === "ANNULEE", anRH);
+  verifier("avec pointage.annuler_conge, annulation après le début", anRH.ok && anRH.valeur.statut === "ANNULEE", anRH);
   const reste = await plages(enCours.id);
   const attendu = joursEnCours.filter((j) => j <= aujourdhui);
   verifier(`seules les plages jusqu'à aujourd'hui restent (${attendu.length})`, reste.length === attendu.length && reste.every((p) => jc(p.date) <= aujourdhui), reste.map((p) => jc(p.date)));

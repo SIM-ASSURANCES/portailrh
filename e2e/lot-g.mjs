@@ -94,7 +94,7 @@ const telecharger = async (p, url, nom) => {
   const r = await p.request.get(`${B}${url}`);
   const fichier = join(dossier, nom);
   if (r.status() === 200) writeFileSync(fichier, await r.body());
-  return { statut: r.status(), texte: r.status() === 200 ? net(execFileSync("pdftotext", ["-layout", fichier, "-"]).toString()) : "" };
+  return { statut: r.status(), texte: r.status() === 200 ? net(execFileSync("pdftotext", ["-enc", "UTF-8", "-layout", fichier, "-"]).toString("utf8")) : "" };
 };
 
 // ======================================================================================================================

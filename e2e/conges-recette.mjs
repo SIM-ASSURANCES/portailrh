@@ -10,6 +10,7 @@ import fs from "fs";
 import pg from "pg";
 import { chromium } from "playwright";
 import ExcelJS from "exceljs";
+import { allerA, attendreQue, declencherAction } from "./attente.mjs";
 
 const B = process.env.E2E_BASE_URL ?? "http://localhost:3100";
 const DB = process.env.E2E_DATABASE_URL ?? "postgresql://postgres:pw@localhost:55497/e2e";
@@ -122,7 +123,7 @@ async function connecter(email, viewport) {
   const p = await ctx.newPage();
   p.on("pageerror", (e) => erreursJs.push(`[${email}] ${e.message}`));
   if (sessions.has(email)) return { ctx, p };
-  await p.goto(`${B}/login`);
+  await allerA(p, `${B}/login`, 'input[name="email"]');
   await p.fill('input[name="email"]', email);
   await p.fill('input[name="password"]', "password123");
   await Promise.all([
@@ -134,23 +135,23 @@ async function connecter(email, viewport) {
 }
 
 /**
- * Clique sur le bouton d'envoi et attend que l'URL change vers /conges/<id>
+ * Clique sur le bouton d'envoi et attend que l'URL change vers /pointage/conges/<id>
  * (exclut explicitement l'écran de départ et /modifier pour ne pas résoudre prématurément).
  */
-async function soumettreEtAttendreId(page, ancienChemin = "/conges/nouvelle") {
+async function soumettreEtAttendreId(page, ancienChemin = "/pointage/conges/nouvelle") {
   const btn = page.getByRole("button", { name: /Envoyer la demande|Renvoyer la demande/ });
   await btn.waitFor({ state: "visible" });
   await Promise.all([
     page.waitForURL(
       (u) =>
-        u.pathname.startsWith("/conges/") &&
+        u.pathname.startsWith("/pointage/conges/") &&
         u.pathname !== ancienChemin &&
         !u.pathname.endsWith("/modifier")
     ),
     btn.click(),
   ]);
   const url = page.url();
-  return url.split("/conges/")[1].split("?")[0];
+  return url.split("/pointage/conges/")[1].split("?")[0];
 }
 
 // ── Scénario 1 ───────────────────────────────────────────────────────────────────────────────────────
@@ -173,13 +174,12 @@ let requeteSoumissionValide = null;
     }
   });
 
-  await a.p.goto(`${B}/conges/nouvelle`);
+  await allerA(a.p, `${B}/pointage/conges/nouvelle`, "form");
   await a.p.getByLabel("Motif").fill("Congé annuel 3 jours collaborateur");
   await a.p.getByLabel("Date de début").fill(iso(debut1));
   await a.p.getByLabel("Date de fin").fill(iso(fin1));
-  await a.p.waitForTimeout(400);
 
-  demandeId1 = await soumettreEtAttendreId(a.p, "/conges/nouvelle");
+  demandeId1 = await soumettreEtAttendreId(a.p, "/pointage/conges/nouvelle");
   await a.ctx.close();
 
   const d1 = (await q('SELECT * FROM "DemandeConge" WHERE id = $1', [demandeId1]))[0];
@@ -193,7 +193,7 @@ let requeteSoumissionValide = null;
 
   // Validation par le responsable commercial
   const b = await connecter("responsable-commercial@simassurances.test");
-  await b.p.goto(`${B}/conges/${demandeId1}`);
+  await allerA(b.p, `${B}/pointage/conges/${demandeId1}`);
   await b.p.getByRole("button", { name: "Valider" }).click();
   for (let i = 0; i < 30; i++) {
     const check = (await q('SELECT statut FROM "DemandeConge" WHERE id = $1', [demandeId1]))[0];
@@ -212,7 +212,7 @@ let requeteSoumissionValide = null;
 
   // Validation par la RH avec observation
   const c = await connecter("rh@simassurances.test");
-  await c.p.goto(`${B}/conges/${demandeId1}`);
+  await allerA(c.p, `${B}/pointage/conges/${demandeId1}`);
   await c.p.getByLabel(/Observation RH/i).fill("Observation RH : Bonnes vacances");
   await c.p.getByRole("button", { name: "Valider" }).click();
   for (let i = 0; i < 30; i++) {
@@ -234,7 +234,7 @@ let requeteSoumissionValide = null;
 
   // Contrôle côté collaborateur : statut « Validé » à l'écran et plages définitives
   const d = await connecter("collaborateur@simassurances.test");
-  await d.p.goto(`${B}/conges/${demandeId1}`);
+  await allerA(d.p, `${B}/pointage/conges/${demandeId1}`);
   const corps1 = await d.p.locator("main").innerText();
   const plages1_finales = await q('SELECT * FROM "PlageAbsenceAutorisee" WHERE "demandeCongeId" = $1', [demandeId1]);
   await verifier(
@@ -262,13 +262,12 @@ let demandeId2 = null;
   const fin2 = ajouterJours(debut2, 2);
 
   const a = await connecter("responsable-commercial@simassurances.test");
-  await a.p.goto(`${B}/conges/nouvelle`);
+  await allerA(a.p, `${B}/pointage/conges/nouvelle`, "form");
   await a.p.getByLabel("Motif").fill("Congé responsable commercial test");
   await a.p.getByLabel("Date de début").fill(iso(debut2));
   await a.p.getByLabel("Date de fin").fill(iso(fin2));
-  await a.p.waitForTimeout(400);
 
-  demandeId2 = await soumettreEtAttendreId(a.p, "/conges/nouvelle");
+  demandeId2 = await soumettreEtAttendreId(a.p, "/pointage/conges/nouvelle");
 
   const etapeResp = a.p.locator('li[data-etape="RESPONSABLE"]');
   const etatResp = await etapeResp.getAttribute("data-etat");
@@ -281,8 +280,8 @@ let demandeId2 = null;
     a.p
   );
 
-  await a.p.goto(`${B}/conges/a-decider`);
-  const presentDansSaPropreFile = (await a.p.locator(`a[href="/conges/${demandeId2}"]`).count()) > 0;
+  await allerA(a.p, `${B}/pointage/a-decider`);
+  const presentDansSaPropreFile = (await a.p.locator(`a[href="/pointage/conges/${demandeId2}"]`).count()) > 0;
   await verifier(
     "2.b",
     "La demande est absente de la file « À décider » de responsable-commercial@",
@@ -293,8 +292,8 @@ let demandeId2 = null;
   await a.ctx.close();
 
   const b = await connecter("rh@simassurances.test");
-  await b.p.goto(`${B}/conges/a-decider`);
-  const presentDansFileRH = (await b.p.locator(`a[href="/conges/${demandeId2}"]`).count()) > 0;
+  await allerA(b.p, `${B}/pointage/a-decider`);
+  const presentDansFileRH = (await b.p.locator(`a[href="/pointage/conges/${demandeId2}"]`).count()) > 0;
   await verifier(
     "2.c",
     "La demande est présente dans la file « À décider » de rh@",
@@ -316,31 +315,29 @@ let demandeIdAttenteResp = null;
   const fin3 = ajouterJours(debut3, 2);
 
   const a = await connecter("rh@simassurances.test");
-  await a.p.goto(`${B}/conges/nouvelle`);
+  await allerA(a.p, `${B}/pointage/conges/nouvelle`, "form");
   await a.p.getByLabel("Motif").fill("Congé annuel RH pour repli DG");
   await a.p.getByLabel("Date de début").fill(iso(debut3));
   await a.p.getByLabel("Date de fin").fill(iso(fin3));
-  await a.p.waitForTimeout(400);
 
-  demandeId3 = await soumettreEtAttendreId(a.p, "/conges/nouvelle");
+  demandeId3 = await soumettreEtAttendreId(a.p, "/pointage/conges/nouvelle");
   await a.ctx.close();
 
   // Soumission d'une demande par un collaborateur, restant en attente du responsable
   const debutAttente = prochainLundi(new Date(), 28);
   const finAttente = ajouterJours(debutAttente, 2);
   const col = await connecter("collaborateur@simassurances.test");
-  await col.p.goto(`${B}/conges/nouvelle`);
+  await allerA(col.p, `${B}/pointage/conges/nouvelle`, "form");
   await col.p.getByLabel("Motif").fill("Demande collaborateur en attente responsable");
   await col.p.getByLabel("Date de début").fill(iso(debutAttente));
   await col.p.getByLabel("Date de fin").fill(iso(finAttente));
-  await col.p.waitForTimeout(400);
-  demandeIdAttenteResp = await soumettreEtAttendreId(col.p, "/conges/nouvelle");
+  demandeIdAttenteResp = await soumettreEtAttendreId(col.p, "/pointage/conges/nouvelle");
   await col.ctx.close();
 
   // Vérifications par le DG
   const dg = await connecter("dg@simassurances.test");
-  await dg.p.goto(`${B}/conges/a-decider`);
-  const dgVoitDemandeRH = (await dg.p.locator(`a[href="/conges/${demandeId3}"]`).count()) > 0;
+  await allerA(dg.p, `${B}/pointage/a-decider`);
+  const dgVoitDemandeRH = (await dg.p.locator(`a[href="/pointage/conges/${demandeId3}"]`).count()) > 0;
   await verifier(
     "3.a",
     "rh@ demande un congé → elle va au DG : dg@ la voit dans « À décider »",
@@ -349,7 +346,7 @@ let demandeIdAttenteResp = null;
     dg.p
   );
 
-  await dg.p.goto(`${B}/conges/${demandeId3}`);
+  await allerA(dg.p, `${B}/pointage/conges/${demandeId3}`);
   const btnValiderRH = dg.p.getByRole("button", { name: "Valider" });
   const dgPeutDecider = !(await btnValiderRH.isDisabled());
   await verifier(
@@ -361,7 +358,7 @@ let demandeIdAttenteResp = null;
   );
 
   // Demande 1 (déjà validée) : aucun bouton de décision actif pour dg@
-  await dg.p.goto(`${B}/conges/${demandeId1}`);
+  await allerA(dg.p, `${B}/pointage/conges/${demandeId1}`);
   const btnValider1 = dg.p.getByRole("button", { name: "Valider" });
   const btnRefuser1 = dg.p.getByRole("button", { name: "Rejeter" });
   const boutonsDesactives1 = (await btnValider1.isDisabled()) && (await btnRefuser1.isDisabled());
@@ -374,7 +371,7 @@ let demandeIdAttenteResp = null;
   );
 
   // Demande en attente du responsable : aucun bouton de décision actif pour dg@
-  await dg.p.goto(`${B}/conges/${demandeIdAttenteResp}`);
+  await allerA(dg.p, `${B}/pointage/conges/${demandeIdAttenteResp}`);
   const btnValiderAtt = dg.p.getByRole("button", { name: "Valider" });
   const btnRefuserAtt = dg.p.getByRole("button", { name: "Rejeter" });
   const boutonsDesactivesAtt = (await btnValiderAtt.isDisabled()) && (await btnRefuserAtt.isDisabled());
@@ -408,18 +405,17 @@ let demandeId4 = null;
   const fin4 = ajouterJours(debut4, 2);
 
   const m = await connecter("membre-info@simassurances.test");
-  await m.p.goto(`${B}/conges/nouvelle`);
+  await allerA(m.p, `${B}/pointage/conges/nouvelle`, "form");
   await m.p.getByLabel("Motif").fill("Congé membre informatique");
   await m.p.getByLabel("Date de début").fill(iso(debut4));
   await m.p.getByLabel("Date de fin").fill(iso(fin4));
-  await m.p.waitForTimeout(400);
 
-  demandeId4 = await soumettreEtAttendreId(m.p, "/conges/nouvelle");
+  demandeId4 = await soumettreEtAttendreId(m.p, "/pointage/conges/nouvelle");
   await m.ctx.close();
 
   const adm = await connecter("admin@simassurances.test");
-  await adm.p.goto(`${B}/conges/a-decider`);
-  const adminVoitDansFile = (await adm.p.locator(`a[href="/conges/${demandeId4}"]`).count()) > 0;
+  await allerA(adm.p, `${B}/pointage/a-decider`);
+  const adminVoitDansFile = (await adm.p.locator(`a[href="/pointage/conges/${demandeId4}"]`).count()) > 0;
   await verifier(
     "4.a",
     "admin@ (responsable d'Informatique) voit la demande du membre d'Informatique dans « À décider »",
@@ -428,7 +424,7 @@ let demandeId4 = null;
     adm.p
   );
 
-  await adm.p.goto(`${B}/conges/${demandeId4}`);
+  await allerA(adm.p, `${B}/pointage/conges/${demandeId4}`);
   await adm.p.getByRole("button", { name: "Valider" }).click();
   for (let i = 0; i < 30; i++) {
     const check = (await q('SELECT statut FROM "DemandeConge" WHERE id = $1', [demandeId4]))[0];
@@ -457,18 +453,17 @@ let demandeId5 = null;
   const fin5_new = ajouterJours(debut5_new, 2);
 
   const col = await connecter("collaborateur@simassurances.test");
-  await col.p.goto(`${B}/conges/nouvelle`);
+  await allerA(col.p, `${B}/pointage/conges/nouvelle`, "form");
   await col.p.getByLabel("Motif").fill("Congé pour test de modification de dates");
   await col.p.getByLabel("Date de début").fill(iso(debut5_old));
   await col.p.getByLabel("Date de fin").fill(iso(fin5_old));
-  await col.p.waitForTimeout(400);
 
-  demandeId5 = await soumettreEtAttendreId(col.p, "/conges/nouvelle");
+  demandeId5 = await soumettreEtAttendreId(col.p, "/pointage/conges/nouvelle");
   await col.ctx.close();
 
   // Le responsable demande une modification
   const resp = await connecter("responsable-commercial@simassurances.test");
-  await resp.p.goto(`${B}/conges/${demandeId5}`);
+  await allerA(resp.p, `${B}/pointage/conges/${demandeId5}`);
   await resp.p.getByRole("button", { name: "Demander une modification" }).click();
   await resp.p.getByLabel("Modification demandée").fill("Merci de décaler d'une semaine");
   await resp.p.getByRole("button", { name: "Envoyer la demande de modification" }).click();
@@ -489,13 +484,12 @@ let demandeId5 = null;
 
   // Le collaborateur modifie les dates et renvoie
   const col2 = await connecter("collaborateur@simassurances.test");
-  await col2.p.goto(`${B}/conges/${demandeId5}`);
+  await allerA(col2.p, `${B}/pointage/conges/${demandeId5}`);
   await col2.p.getByRole("button", { name: "Modifier et renvoyer" }).click();
   await col2.p.waitForURL(/\/modifier$/);
   await col2.p.getByLabel("Date de début").fill(iso(debut5_new));
   await col2.p.getByLabel("Date de fin").fill(iso(fin5_new));
-  await col2.p.waitForTimeout(400);
-  await soumettreEtAttendreId(col2.p, `/conges/${demandeId5}/modifier`);
+  await soumettreEtAttendreId(col2.p, `/pointage/conges/${demandeId5}/modifier`);
 
   const d5_step2 = (await q('SELECT * FROM "DemandeConge" WHERE id = $1', [demandeId5]))[0];
   await verifier(
@@ -531,16 +525,15 @@ let demandeId6 = null;
   const fin6 = ajouterJours(debut6, 2);
 
   const col = await connecter("collaborateur@simassurances.test");
-  await col.p.goto(`${B}/conges/nouvelle`);
+  await allerA(col.p, `${B}/pointage/conges/nouvelle`, "form");
   await col.p.getByLabel("Motif").fill("Congé pour test de refus avant début");
   await col.p.getByLabel("Date de début").fill(iso(debut6));
   await col.p.getByLabel("Date de fin").fill(iso(fin6));
-  await col.p.waitForTimeout(400);
-  demandeId6 = await soumettreEtAttendreId(col.p, "/conges/nouvelle");
+  demandeId6 = await soumettreEtAttendreId(col.p, "/pointage/conges/nouvelle");
   await col.ctx.close();
 
   const resp = await connecter("responsable-commercial@simassurances.test");
-  await resp.p.goto(`${B}/conges/${demandeId6}`);
+  await allerA(resp.p, `${B}/pointage/conges/${demandeId6}`);
   await resp.p.getByRole("button", { name: "Rejeter" }).click();
   await resp.p.getByLabel("Motif du rejet").fill("Refus pour surcharge de travail");
   await resp.p.getByRole("button", { name: "Confirmer le rejet" }).click();
@@ -583,15 +576,14 @@ let demandeId7b = null;
   const finDemain = ajouterJours(demain, 2);
 
   const col = await connecter("collaborateur@simassurances.test");
-  await col.p.goto(`${B}/conges/nouvelle`);
+  await allerA(col.p, `${B}/pointage/conges/nouvelle`, "form");
   await col.p.getByLabel("Motif").fill("Congé commençant demain pour test annulation");
   await col.p.getByLabel("Date de début").fill(iso(demain));
   await col.p.getByLabel("Date de fin").fill(iso(finDemain));
-  await col.p.waitForTimeout(400);
-  demandeId7a = await soumettreEtAttendreId(col.p, "/conges/nouvelle");
+  demandeId7a = await soumettreEtAttendreId(col.p, "/pointage/conges/nouvelle");
 
   // Le demandeur annule sa demande qui commence demain
-  await col.p.goto(`${B}/conges/${demandeId7a}`);
+  await allerA(col.p, `${B}/pointage/conges/${demandeId7a}`);
   await col.p.getByRole("button", { name: "Annuler" }).click();
   await col.p.getByLabel(/Motif de l[’']annulation/i).fill("Annulation par le collaborateur");
   await col.p.getByRole("button", { name: /Confirmer l[’']annulation/i }).click();
@@ -619,15 +611,14 @@ let demandeId7b = null;
 
   // 7.c, 7.d, 7.e : Congé déjà commencé
   const rhSaisie = await connecter("rh@simassurances.test");
-  await rhSaisie.p.goto(`${B}/conges/saisie-rh`);
+  await allerA(rhSaisie.p, `${B}/pointage/conges/saisie-rh`, "form");
   await rhSaisie.p.getByLabel("Salarié").selectOption({ label: "Collaborateur Test" });
   await rhSaisie.p.getByLabel("Motif").fill("Congé commencé pour test annulation RH");
   const debutOrig7b = prochainLundi(new Date(), 63);
   const finOrig7b = ajouterJours(debutOrig7b, 4);
   await rhSaisie.p.getByLabel("Date de début").fill(iso(debutOrig7b));
   await rhSaisie.p.getByLabel("Date de fin").fill(iso(finOrig7b));
-  await rhSaisie.p.waitForTimeout(400);
-  demandeId7b = await soumettreEtAttendreId(rhSaisie.p, "/conges/saisie-rh");
+  demandeId7b = await soumettreEtAttendreId(rhSaisie.p, "/pointage/conges/saisie-rh");
   await rhSaisie.ctx.close();
 
   // Scénario 7 : antidate en base pour simuler un congé déjà commencé
@@ -650,7 +641,7 @@ let demandeId7b = null;
 
   // Contrôle côté demandeur : bouton absent ou refusé
   const col3 = await connecter("collaborateur@simassurances.test");
-  await col3.p.goto(`${B}/conges/${demandeId7b}`);
+  await allerA(col3.p, `${B}/pointage/conges/${demandeId7b}`);
   const btnAnnulerDemandeur = col3.p.getByRole("button", { name: "Annuler" });
   const interdictionPresente = (await col3.p.locator("text=Ce congé a déjà commencé").count()) > 0;
   const annulationDemandeurBloquee = (await btnAnnulerDemandeur.isDisabled()) || interdictionPresente;
@@ -665,7 +656,7 @@ let demandeId7b = null;
 
   // rh@ annule le congé commencé
   const rhAnnule = await connecter("rh@simassurances.test");
-  await rhAnnule.p.goto(`${B}/conges/${demandeId7b}`);
+  await allerA(rhAnnule.p, `${B}/pointage/conges/${demandeId7b}`);
   await rhAnnule.p.getByRole("button", { name: "Annuler" }).click();
   await rhAnnule.p.getByLabel(/Motif de l[’']annulation/i).fill("Annulation RH en cours de congé");
   await rhAnnule.p.getByRole("button", { name: /Confirmer l[’']annulation/i }).click();
@@ -709,11 +700,12 @@ let demandeId7b = null;
 let demandeId8 = null;
 {
   const a = await connecter("rh@simassurances.test");
-  await a.p.goto(`${B}/conges/saisie-rh`);
+  await allerA(a.p, `${B}/pointage/conges/saisie-rh`, "form");
 
   // Vérifier que rh@ ne peut pas se choisir elle-même
   const optionsSalaries = await a.p.locator("select").first().locator("option").allInnerTexts();
-  const rhAbsente = !optionsSalaries.some((opt) => /RH Test/i.test(opt));
+  // Nom exact : « Compta RFCRH Test » contient aussi les lettres « RH Test ».
+  const rhAbsente = optionsSalaries.length > 1 && !optionsSalaries.some((opt) => opt.trim() === "RH Test");
   await verifier(
     "8.a",
     "rh@ ne peut pas se choisir elle-même (absente de la liste des salariés)",
@@ -728,9 +720,8 @@ let demandeId8 = null;
   const fin8 = ajouterJours(debut8, 2);
   await a.p.getByLabel("Date de début").fill(iso(debut8));
   await a.p.getByLabel("Date de fin").fill(iso(fin8));
-  await a.p.waitForTimeout(400);
 
-  demandeId8 = await soumettreEtAttendreId(a.p, "/conges/saisie-rh");
+  demandeId8 = await soumettreEtAttendreId(a.p, "/pointage/conges/saisie-rh");
 
   const corps8 = await a.p.locator("main").innerText();
   await verifier(
@@ -772,13 +763,12 @@ let demandeId9 = null;
 
   // responsable-technique@ soumet une demande
   const tech = await connecter("responsable-technique@simassurances.test");
-  await tech.p.goto(`${B}/conges/nouvelle`);
+  await allerA(tech.p, `${B}/pointage/conges/nouvelle`, "form");
   await tech.p.getByLabel("Motif").fill("Congé pour test présence du jour en attente");
   const debutFutur = prochainLundi(new Date(), 77);
   await tech.p.getByLabel("Date de début").fill(iso(debutFutur));
   await tech.p.getByLabel("Date de fin").fill(iso(ajouterJours(debutFutur, 2)));
-  await tech.p.waitForTimeout(400);
-  demandeId9 = await soumettreEtAttendreId(tech.p, "/conges/nouvelle");
+  demandeId9 = await soumettreEtAttendreId(tech.p, "/pointage/conges/nouvelle");
   await tech.ctx.close();
 
   // Scénario 9 : antidate de dateDebut à aujourd'hui pour cette demande en attente
@@ -814,9 +804,9 @@ let demandeId9 = null;
 
   // « Présence du jour » de la RH
   const rh = await connecter("rh@simassurances.test");
-  await rh.p.goto(`${B}/pointage/rh/presence`);
+  await allerA(rh.p, `${B}/pointage/rh/presence`);
   await rh.p.click('button:has-text("Absence autorisée")');
-  await rh.p.waitForTimeout(300);
+  await attendreQue(async () => /Congé en attente de validation/i.test(await rh.p.locator("main").innerText()));
   const corpsPresence9 = await rh.p.locator("main").innerText();
   await verifier(
     "9.b",
@@ -839,13 +829,12 @@ let demandeId10b = null;
 
   // 10.a : collaborateur@, case cochée
   const col = await connecter("collaborateur@simassurances.test");
-  await col.p.goto(`${B}/conges/nouvelle`);
+  await allerA(col.p, `${B}/pointage/conges/nouvelle`, "form");
   await col.p.getByLabel("Motif").fill("Congé pour test de refus tardif avec absences");
   const futur10a = prochainLundi(new Date(), 84);
   await col.p.getByLabel("Date de début").fill(iso(futur10a));
   await col.p.getByLabel("Date de fin").fill(iso(ajouterJours(futur10a, 2)));
-  await col.p.waitForTimeout(400);
-  demandeId10a = await soumettreEtAttendreId(col.p, "/conges/nouvelle");
+  demandeId10a = await soumettreEtAttendreId(col.p, "/pointage/conges/nouvelle");
   await col.ctx.close();
 
   // Scénario 10a : antidatage en base à 3 jours ouvrés passés, sans pointage
@@ -871,7 +860,7 @@ let demandeId10b = null;
   ]);
 
   const rhA = await connecter("rh@simassurances.test");
-  await rhA.p.goto(`${B}/conges/${demandeId10a}`);
+  await allerA(rhA.p, `${B}/pointage/conges/${demandeId10a}`);
   await rhA.p.getByRole("button", { name: "Rejeter" }).click();
   await rhA.p.check('input[type="checkbox"]');
   await rhA.p.getByLabel("Motif du rejet").fill("Refus tardif avec comptabilisation des absences");
@@ -896,13 +885,12 @@ let demandeId10b = null;
 
   // 10.b : responsable-marketing@, case décochée
   const mkt = await connecter("responsable-marketing@simassurances.test");
-  await mkt.p.goto(`${B}/conges/nouvelle`);
+  await allerA(mkt.p, `${B}/pointage/conges/nouvelle`, "form");
   await mkt.p.getByLabel("Motif").fill("Congé pour test de refus tardif sans absences");
   const futur10b = prochainLundi(new Date(), 91);
   await mkt.p.getByLabel("Date de début").fill(iso(futur10b));
   await mkt.p.getByLabel("Date de fin").fill(iso(ajouterJours(futur10b, 2)));
-  await mkt.p.waitForTimeout(400);
-  demandeId10b = await soumettreEtAttendreId(mkt.p, "/conges/nouvelle");
+  demandeId10b = await soumettreEtAttendreId(mkt.p, "/pointage/conges/nouvelle");
   await mkt.ctx.close();
 
   // Scénario 10b : antidatage en base à 3 jours ouvrés passés, sans pointage
@@ -928,7 +916,7 @@ let demandeId10b = null;
   ]);
 
   const rhB = await connecter("rh@simassurances.test");
-  await rhB.p.goto(`${B}/conges/${demandeId10b}`);
+  await allerA(rhB.p, `${B}/pointage/conges/${demandeId10b}`);
   await rhB.p.getByRole("button", { name: "Rejeter" }).click();
   // Laisser la case décochée (par défaut non cochée)
   await rhB.p.getByLabel("Motif du rejet").fill("Refus tardif sans comptabilisation des absences");
@@ -953,33 +941,39 @@ let demandeId10b = null;
 }
 
 // ── Scénario 11 ──────────────────────────────────────────────────────────────────────────────────────
-// Congé validé couvrant aujourd'hui + une arrivée pointée aujourd'hui (pointage inséré en base, à commenter)
+// Congé validé couvrant le jour testé + une arrivée pointée ce jour (pointage inséré en base, à commenter)
 // → « Présence du jour » de rh@ affiche « Pointé pendant un congé » ; le reporting RH de la journée
 // affiche 1 jour de congé et 1 jour pointé pendant un congé pour ce compte (colonnes « Jours de congé »
 // et « Pointé pendant un congé »).
+// Le jour testé est aujourd'hui s'il est ouvré, sinon le prochain jour ouvré (ni samedi, ni dimanche, ni férié) : un congé sans jour ouvré
+// est refusé (règle R4), le script ne passait pas un week-end.
 {
-  const aujourdhuiStr = iso(new Date());
+  const feries = new Set((await q(`SELECT to_char(date, 'YYYY-MM-DD') AS j FROM "JourFerie"`)).map((f) => f.j));
+  let cible = new Date();
+  while (estWeekEnd(cible) || feries.has(iso(cible))) cible = ajouterJours(cible, 1);
+  const jourTeste = iso(cible);
+  const estAujourdhui = jourTeste === iso(new Date());
 
-  // Enregistrement d'un congé validé couvrant aujourd'hui pour collaborateur@
+  // Enregistrement d'un congé validé couvrant le jour testé pour collaborateur@
   const rh = await connecter("rh@simassurances.test");
-  await rh.p.goto(`${B}/conges/saisie-rh`);
+  await allerA(rh.p, `${B}/pointage/conges/saisie-rh`, "form");
   await rh.p.getByLabel("Salarié").selectOption({ label: "Collaborateur Test" });
   await rh.p.getByLabel("Motif").fill("Congé couvrant aujourd'hui pour test de pointage");
-  await rh.p.getByLabel("Date de début").fill(aujourdhuiStr);
-  await rh.p.getByLabel("Date de fin").fill(aujourdhuiStr);
-  await rh.p.waitForTimeout(400);
-  await soumettreEtAttendreId(rh.p, "/conges/saisie-rh");
+  await rh.p.getByLabel("Date de début").fill(jourTeste);
+  await rh.p.getByLabel("Date de fin").fill(jourTeste);
+  await soumettreEtAttendreId(rh.p, "/pointage/conges/saisie-rh");
 
-  // Scénario 11 : pointage d'arrivée inséré directement en base aujourd'hui pendant le congé validé
+  // Scénario 11 : pointage d'arrivée inséré directement en base ce jour-là pendant le congé validé (heure du script, et non `now()` de la base)
+  const heurePointage = estAujourdhui ? new Date().toISOString() : `${jourTeste}T08:00:00.000Z`;
   await q(
     `INSERT INTO "Pointage" (id, type, source, heure, "heurePrevue", "userId")
-     VALUES ('e2e-pointage-conge-11', 'ARRIVEE', 'ORDINATEUR', now(), '08:00', $1)
-     ON CONFLICT (id) DO UPDATE SET heure = now()`,
-    [collabId]
+     VALUES ('e2e-pointage-conge-11', 'ARRIVEE', 'ORDINATEUR', $2::timestamptz AT TIME ZONE 'UTC', '08:00', $1)
+     ON CONFLICT (id) DO UPDATE SET heure = EXCLUDED.heure`,
+    [collabId, heurePointage]
   );
 
-  // « Présence du jour »
-  await rh.p.goto(`${B}/pointage/rh/presence`);
+  // « Présence du jour » (du jour testé)
+  await allerA(rh.p, `${B}/pointage/rh/presence${estAujourdhui ? "" : `?date=${jourTeste}`}`);
   const badgePresent = (await rh.p.locator("[data-pointe-en-conge]").count()) > 0;
   await verifier(
     "11.a",
@@ -990,8 +984,9 @@ let demandeId10b = null;
   );
 
   // Reporting RH
-  await rh.p.goto(
-    `${B}/pointage/rh/reporting?dateDebut=${aujourdhuiStr}&dateFin=${aujourdhuiStr}&service=Commercial`
+  await allerA(
+    rh.p,
+    `${B}/pointage/rh/reporting?dateDebut=${jourTeste}&dateFin=${jourTeste}&service=Commercial`
   );
   const ligneCollab = await rh.p.locator('tr:has-text("Collaborateur Test")').first();
   const texteLigne = await ligneCollab.innerText();
@@ -1009,12 +1004,12 @@ let demandeId10b = null;
 }
 
 // ── Scénario 12 ──────────────────────────────────────────────────────────────────────────────────────
-// /conges/toutes (rh@, onglet « Toutes les demandes », statut « Tous les statuts », période couvrant tous
+// /pointage/conges/toutes (rh@, onglet « Toutes les demandes », statut « Tous les statuts », période couvrant tous
 // les congés créés) → téléchargement de l'export Excel (bouton de la page) → mêmes références, dans le
 // même ordre, que les lignes de l'écran (toutes les pages). Lire le fichier avec exceljs.
 {
   const rh = await connecter("rh@simassurances.test");
-  await rh.p.goto(`${B}/conges/toutes?onglet=toutes`);
+  await allerA(rh.p, `${B}/pointage/conges/toutes?onglet=toutes`);
   // Période limitée à 366 jours (filtresCongesDepuisRecherche) ; couvre tous les congés créés par la recette.
   await rh.p.locator('input[name="du"]').fill(iso(ajouterJours(new Date(), -60)));
   await rh.p.locator('input[name="au"]').fill(iso(ajouterJours(new Date(), 300)));
@@ -1078,11 +1073,11 @@ let demandeId10b = null;
 // la réponse ne doit créer aucune demande (vérifié en base).
 {
   const col = await connecter("collaborateur@simassurances.test");
-  await col.p.goto(`${B}/conges/nouvelle`);
+  await allerA(col.p, `${B}/pointage/conges/nouvelle`, "form");
   await col.p.getByLabel("Motif").fill("Demande de test date passée");
   await col.p.getByLabel("Date de début").fill("2025-01-10");
   await col.p.getByLabel("Date de fin").fill("2025-01-15");
-  await col.p.waitForTimeout(500);
+  await attendreQue(async () => (await col.p.locator("text=La date de début ne peut pas être dans le passé").count()) > 0);
 
   const messagePasseVisible = (await col.p.locator("text=La date de début ne peut pas être dans le passé").count()) > 0;
   await verifier(
@@ -1126,13 +1121,12 @@ let demandeId10b = null;
 let demandeId14 = null;
 {
   const col = await connecter("collaborateur@simassurances.test");
-  await col.p.goto(`${B}/conges/nouvelle`);
+  await allerA(col.p, `${B}/pointage/conges/nouvelle`, "form");
   await col.p.getByLabel("Motif").fill("Demande pour test de rappel quotidien");
   const debut14 = prochainLundi(new Date(), 98);
   await col.p.getByLabel("Date de début").fill(iso(debut14));
   await col.p.getByLabel("Date de fin").fill(iso(ajouterJours(debut14, 2)));
-  await col.p.waitForTimeout(400);
-  demandeId14 = await soumettreEtAttendreId(col.p, "/conges/nouvelle");
+  demandeId14 = await soumettreEtAttendreId(col.p, "/pointage/conges/nouvelle");
   await col.ctx.close();
 
   // Scénario 14 : antidatage de etapeDepuis de 25 h en base pour déclencher le rappel quotidien
@@ -1143,12 +1137,11 @@ let demandeId14 = null;
   await q(`DELETE FROM "Notification" WHERE category = 'RH'`);
 
   const adm = await connecter("admin@simassurances.test");
-  await adm.p.goto(`${B}/admin/journal-technique?onglet=taches`);
+  await allerA(adm.p, `${B}/admin/journal-technique?onglet=taches`);
 
   // Cliquer sur « Lancer maintenant » sur la carte « Rappels des congés en attente »
   const carteRappels = adm.p.locator('[data-tache="RAPPELS_CONGES"]');
-  await carteRappels.getByRole("button", { name: "Lancer maintenant" }).click();
-  await adm.p.waitForTimeout(1000);
+  await declencherAction(adm.p, () => carteRappels.getByRole("button", { name: "Lancer maintenant" }).click());
 
   const notifsDecideur = await q(
     `SELECT * FROM "Notification" WHERE "userId" = $1 AND titre = 'Demande de congé en attente'`,
@@ -1173,8 +1166,7 @@ let demandeId14 = null;
   );
 
   // Relancer immédiatement
-  await carteRappels.getByRole("button", { name: "Lancer maintenant" }).click();
-  await adm.p.waitForTimeout(1000);
+  await declencherAction(adm.p, () => carteRappels.getByRole("button", { name: "Lancer maintenant" }).click());
 
   const notifsDecideur2 = await q(
     `SELECT * FROM "Notification" WHERE "userId" = $1 AND titre = 'Demande de congé en attente'`,
@@ -1191,23 +1183,23 @@ let demandeId14 = null;
 }
 
 // ── Scénario 15 ──────────────────────────────────────────────────────────────────────────────────────
-// Largeur 390 px : /conges, /conges/nouvelle, /conges/a-decider, /conges/toutes, /conges/<id>,
-// /conges/saisie-rh → aucune page ne défile horizontalement (document.documentElement.scrollWidth <= 390).
+// Largeur 390 px : /pointage/conges, /pointage/conges/nouvelle, /pointage/a-decider, /pointage/conges/toutes, /pointage/conges/<id>,
+// /pointage/conges/saisie-rh → aucune page ne défile horizontalement (document.documentElement.scrollWidth <= 390).
 {
   const col = await connecter("collaborateur@simassurances.test", { width: 390, height: 844 });
   const rh = await connecter("rh@simassurances.test", { width: 390, height: 844 });
 
   const pagesATester = [
-    { p: col.p, url: `${B}/conges`, code: "15.a", nom: "/conges" },
-    { p: col.p, url: `${B}/conges/nouvelle`, code: "15.b", nom: "/conges/nouvelle" },
-    { p: rh.p, url: `${B}/conges/a-decider`, code: "15.c", nom: "/conges/a-decider" },
-    { p: rh.p, url: `${B}/conges/toutes`, code: "15.d", nom: "/conges/toutes" },
-    { p: col.p, url: `${B}/conges/${demandeId1}`, code: "15.e", nom: `/conges/${demandeId1}` },
-    { p: rh.p, url: `${B}/conges/saisie-rh`, code: "15.f", nom: "/conges/saisie-rh" },
+    { p: col.p, url: `${B}/pointage/conges`, code: "15.a", nom: "/pointage/conges" },
+    { p: col.p, url: `${B}/pointage/conges/nouvelle`, code: "15.b", nom: "/pointage/conges/nouvelle" },
+    { p: rh.p, url: `${B}/pointage/a-decider`, code: "15.c", nom: "/pointage/a-decider" },
+    { p: rh.p, url: `${B}/pointage/conges/toutes`, code: "15.d", nom: "/pointage/conges/toutes" },
+    { p: col.p, url: `${B}/pointage/conges/${demandeId1}`, code: "15.e", nom: `/pointage/conges/${demandeId1}` },
+    { p: rh.p, url: `${B}/pointage/conges/saisie-rh`, code: "15.f", nom: "/pointage/conges/saisie-rh" },
   ];
 
   for (const pageTest of pagesATester) {
-    await pageTest.p.goto(pageTest.url);
+    await allerA(pageTest.p, pageTest.url);
     const scrollWidth = await pageTest.p.evaluate(() => document.documentElement.scrollWidth);
     await verifier(
       pageTest.code,

@@ -4,7 +4,7 @@
  * recalculées), les absences autorisées et les absents de la même lecture que la page « Présence » de la RH.
  */
 
-import type { EtatPlageConge } from "./circuitConge";
+import type { EtatPlageConge } from "./pointageConge";
 
 export type CodeEtatJour =
   | "A_L_HEURE"
@@ -26,7 +26,7 @@ export interface SourceEtatJour {
   departAnticipe: boolean;
   /** Journée entièrement couverte par un congé ou une permission. */
   absenceAutorisee: boolean;
-  /** État du congé qui couvre la journée (`etatCongeDuJour`, congesPointage.ts) ; absent ou `null` : pas un congé. */
+  /** État du congé qui couvre la journée (`etatCongeDuJour`, pointageAbsence.ts) ; absent ou `null` : pas un congé. */
   etatConge?: EtatPlageConge | null;
   /** Absence enregistrée pour ce jour (cron des absences). */
   absent: boolean;

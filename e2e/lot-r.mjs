@@ -253,7 +253,7 @@ try {
   sauvegarde = null;
 }
 const empreinteAffichee = await dg.p.locator("[data-empreinte]").getAttribute("data-empreinte");
-verifier("3. la sauvegarde téléchargée est un JSON valide avec la demande, le règlement et l'audit Encaissements", !!sauvegarde && sauvegarde.tables.demande.length === 1 && sauvegarde.tables.reglement.length === 1 && Array.isArray(sauvegarde.tables.encAudit));
+verifier("3. la sauvegarde téléchargée est un JSON valide avec la demande et le règlement", !!sauvegarde && sauvegarde.tables.demande.length === 1 && sauvegarde.tables.reglement.length === 1);
 verifier("3. l'empreinte affichée est celle du fichier (meta.empreinteSha256)", !!sauvegarde && /^[0-9a-f]{64}$/.test(empreinteAffichee ?? "") && sauvegarde.meta.empreinteSha256 === empreinteAffichee);
 const traceSauv = await traces("sauvegarde_reinitialisation");
 verifier("3. la sauvegarde est tracée avec son empreinte (qui, quand)", traceSauv.length === 1 && (traceSauv[0].detail ?? "").includes(empreinteAffichee) && traceSauv[0].email === "dg@simassurances.test");

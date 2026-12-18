@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Fragment } from "react";
 
+import { LiensExportCpt } from "@/components/compta/LiensExportCpt";
+import { HistoriqueActes } from "@/components/compta/HistoriqueActes";
 import {
   formaterDateCpt,
   formaterDateHeureCpt,
@@ -9,13 +12,16 @@ import {
   libelleAnomalieProduction,
 } from "@/components/compta/libellesProduction";
 import { Button, Input, PageHeader, StatCard } from "@/components/ui";
+import { peutAccederRubriqueCompta } from "@/components/layout/navCompta";
 import { getSession, hasPermission } from "@/lib/auth";
-import { prisma, rechercherCpt } from "backend";
+import { ANOMALIE_CONTRAT_A_CREER_CPT, jourTexteCpt, prisma, rechercherCpt, vueHistoriqueActesCpt } from "backend";
 
 import { AnomaliesProduction } from "./AnomaliesProduction";
 import { ImportProductionCptForm } from "./ImportProductionCptForm";
 
 const LIGNES_CONTRATS = 50;
+// Anomalies de la production : celles de ses imports, et les contrats signalés à créer par le commercial (C-88).
+const ANOMALIES_PRODUCTION = { statut: "A_TRAITER" as const, OR: [{ import: { type: "PRODUCTION" as const } }, { type: ANOMALIE_CONTRAT_A_CREER_CPT }] };
 const LIGNES_IMPORTS = 20;
 const LIGNES_ANOMALIES = 50;
 
@@ -33,7 +39,7 @@ function champ(json: unknown, cle: string): string | number | null {
  */
 export default async function ProductionPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const session = await getSession();
-  if (!session || !hasPermission(session, "cpt.consulter")) {
+  if (!session || !peutAccederRubriqueCompta("production", (p) => hasPermission(session, p))) {
     redirect("/?error=acces_refuse_compta");
   }
   const peutImporter = hasPermission(session, "cpt.importer_production");
@@ -48,12 +54,18 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
   const [nbContrats, nbImports, nbAnomalies, contrats, imports, anomalies] = await Promise.all([
     prisma.cptContrat.count(),
     prisma.cptImport.count({ where: { type: "PRODUCTION" } }),
-    prisma.cptAnomalie.count({ where: { statut: "A_TRAITER", import: { type: "PRODUCTION" } } }),
+    prisma.cptAnomalie.count({ where: ANOMALIES_PRODUCTION }),
     prisma.cptContrat.findMany({
       where: filtreContrats,
       orderBy: [{ creeAt: "desc" }, { numPolice: "asc" }],
       take: LIGNES_CONTRATS,
-      include: { client: { select: { id: true, nom: true } }, produit: { select: { code: true } }, partenaireApporteur: { select: { nom: true } } },
+      include: {
+        client: { select: { id: true, nom: true } },
+        produit: { select: { code: true } },
+        partenaireApporteur: { select: { nom: true } },
+        actes: { orderBy: [{ date: "asc" }, { creeAt: "asc" }] },
+        echeances: { select: { periodeEffet: true, etat: true, montantDu: true, montantRegle: true } },
+      },
     }),
     prisma.cptImport.findMany({
       where: { type: "PRODUCTION" },
@@ -61,8 +73,10 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
       take: LIGNES_IMPORTS,
       include: { creePar: { select: { fullName: true } }, fichier: { select: { nomOrigine: true } } },
     }),
-    prisma.cptAnomalie.findMany({ where: { statut: "A_TRAITER", import: { type: "PRODUCTION" } }, orderBy: { creeAt: "desc" }, take: LIGNES_ANOMALIES }),
+    prisma.cptAnomalie.findMany({ where: ANOMALIES_PRODUCTION, orderBy: { creeAt: "desc" }, take: LIGNES_ANOMALIES }),
   ]);
+
+  const aujourdhui = jourTexteCpt(new Date());
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-10">
@@ -70,6 +84,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
         title="Production"
         description="Bordereaux de production, contrats enregistrés et anomalies à traiter."
       />
+      <LiensExportCpt liste="contrats" libelle="Exporter les contrats" filtres={{ q }} />
 
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard icon="file-text" label="Contrats enregistrés" value={nbContrats.toLocaleString("fr-FR")} tone="info" />
@@ -115,8 +130,11 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
                 </tr>
               </thead>
               <tbody>
-                {contrats.map((c) => (
-                  <tr key={c.id} className="border-b border-border last:border-0" data-contrat-police={c.numPolice}>
+                {contrats.map((c) => {
+                  const historique = vueHistoriqueActesCpt(c, aujourdhui);
+                  return (
+                  <Fragment key={c.id}>
+                  <tr data-contrat-police={c.numPolice}>
                     <td className="whitespace-nowrap px-3 py-2 font-semibold text-foreground">{c.numPolice}</td>
                     <td className="px-3 py-2">
                       <Link href={`/compta/clients/${c.client.id}`} className="font-semibold text-primary hover:underline" data-lien-fiche-client>
@@ -131,7 +149,21 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
                     <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums">{formaterMontantCpt(c.primeTtc)}</td>
                     <td className="px-3 py-2">{LIBELLE_STATUT_CONTRAT_CPT[c.statut] ?? c.statut}</td>
                   </tr>
-                ))}
+                  <tr className="border-b border-border last:border-0">
+                    <td colSpan={7} className="px-3 pb-2">
+                      <details data-actes-contrat={c.numPolice}>
+                        <summary className="cursor-pointer text-xs font-semibold text-primary">
+                          Actes et périodes ({historique.nbActes} acte{historique.nbActes > 1 ? "s" : ""}, {historique.periodes.length} période{historique.periodes.length > 1 ? "s" : ""})
+                        </summary>
+                        <div className="mt-2 max-w-[calc(100vw-4rem)]">
+                          <HistoriqueActes historique={historique} />
+                        </div>
+                      </details>
+                    </td>
+                  </tr>
+                  </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>

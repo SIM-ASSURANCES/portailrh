@@ -5,6 +5,7 @@
 // - les chiffres de la période sont IDENTIQUES à ceux du reporting RH (même période, même service) ;
 // - 390 px sans défilement horizontal.
 import { chromium } from "playwright";
+import { assurerSignatures } from "./signatures-auto.mjs";
 import pg from "pg";
 
 const B = process.env.E2E_BASE_URL ?? "http://localhost:3100";
@@ -13,6 +14,7 @@ if (!/localhost:55497|e2e/.test(DB)) throw new Error("E2E_DATABASE_URL doit vise
 
 const db = new pg.Client({ connectionString: DB });
 await db.connect();
+await assurerSignatures(db);
 const q = async (sql, params = []) => (await db.query(sql, params)).rows;
 const userId = async (email) => (await q(`SELECT id FROM "User" WHERE email = $1`, [email]))[0].id;
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -62,7 +64,7 @@ await q(`INSERT INTO "Absence"(id, date, statut, "userId", "updatedAt") VALUES (
 await pointage({ uid: resp, type: "ARRIVEE", heure: jourDuMois(1, 9, 0), retard: 75 });
 await pointage({ uid: techResp, type: "ARRIVEE", heure: jourDuMois(1, 9, 5), retard: 80 });
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.E2E_CHROMIUM ? { executablePath: process.env.E2E_CHROMIUM } : {});
 const erreursJs = [];
 async function connecter(email, viewport) {
   const ctx = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": "10.9.9.9" }, ...(viewport ? { viewport } : {}) });
@@ -84,7 +86,7 @@ let valeursEquipe;
 {
   const { ctx, p } = await connecter("responsable-commercial@simassurances.test");
   // La branche Pointage du menu ne s'ouvre que sur une page du Pointage.
-  await p.goto(`${B}/pointage/justifications`);
+  await p.goto(`${B}/pointage/a-decider`);
   verifier("Menu « Mon équipe » visible pour le responsable", (await p.locator('a[href="/pointage/mon-equipe"]').count()) > 0);
   const rep = await p.goto(`${B}/pointage/mon-equipe?${periode}`);
   verifier("Mon équipe : 200 pour le responsable", rep.status() === 200);
@@ -93,7 +95,7 @@ let valeursEquipe;
   verifier("Mon équipe : le responsable ne se voit pas lui-même", !corps.includes("Responsable Commercial Test") || !(await p.locator(`[data-membre="${resp}"]`).count()));
   verifier("Mon équipe : aucune ligne pour le responsable ni pour un autre service", (await p.locator(`[data-membre="${resp}"], [data-membre="${techResp}"]`).count()) === 0);
   verifier("Aujourd'hui : section présente, 2 lignes de membres", (await p.locator('[data-section="aujourdhui"] tr[data-membre]').count()) === 2);
-  verifier("À décider : lien vers les justifications", (await p.locator('a[href="/pointage/justifications"]').count()) > 0);
+  verifier("À décider : lien vers la file unifiée", (await p.locator('a[href="/pointage/a-decider"]').count()) > 0);
 
   const lire = async (uid) => ({
     retards: Number(await p.locator(`[data-membre-periode="${uid}"] [data-col="retards"]`).innerText()),

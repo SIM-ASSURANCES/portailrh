@@ -113,7 +113,7 @@ for (let i = 0; i < 60; i++) {
 const tmp = mkdtempSync(path.join(os.tmpdir(), "lot-n-"));
 const uploads = path.join(tmp, "uploads");
 mkdirSync(uploads);
-for (const f of ["lot-n-test.pdf", "lot-n-test-2.pdf", "enc-lot-n.xlsx"]) writeFileSync(path.join(uploads, f), "x");
+for (const f of ["lot-n-test.pdf", "lot-n-test-2.pdf"]) writeFileSync(path.join(uploads, f), "x");
 const sauvegardes = path.join(tmp, "sauvegardes");
 
 // ---------- 3. Simulation et refus : rien n'est écrit ----------
@@ -161,9 +161,9 @@ try {
 } catch {
   sauvegarde = null;
 }
-verifier("4. la sauvegarde contient les lignes supprimées (demande, règlement, pointage, encAudit)", !!sauvegarde && sauvegarde.tables.demande.length === 1 && sauvegarde.tables.reglement.length === 1 && sauvegarde.tables.pointage.length === 1 && sauvegarde.tables.encAudit.length === 1);
+verifier("4. la sauvegarde contient les lignes supprimées (demande, règlement, pointage)", !!sauvegarde && sauvegarde.tables.demande.length === 1 && sauvegarde.tables.reglement.length === 1 && sauvegarde.tables.pointage.length === 1);
 verifier("4. la sauvegarde porte l'empreinte et le décompte", !!sauvegarde && /^[0-9a-f]{64}$/.test(sauvegarde.meta.empreinteSha256) && sauvegarde.meta.decompte.demande === 1);
-verifier("4. fichiers de uploads/ supprimés", !existsSync(path.join(uploads, "lot-n-test.pdf")) && !existsSync(path.join(uploads, "lot-n-test-2.pdf")) && !existsSync(path.join(uploads, "enc-lot-n.xlsx")));
+verifier("4. fichiers de uploads/ supprimés", !existsSync(path.join(uploads, "lot-n-test.pdf")) && !existsSync(path.join(uploads, "lot-n-test-2.pdf")));
 
 // Table par table
 const apres = {};
@@ -306,7 +306,7 @@ verifier("7. la simulation voit le verrou « libre »", /Verrou de réinitialisa
   } catch {
     web = null;
   }
-  verifier("7. écran : la sauvegarde téléchargée est un JSON valide (BigInt d'EncAudit compris) avec la demande du parcours neuf", !!web && web.tables.demande.length === 1 && Array.isArray(web.tables.encAudit));
+  verifier("7. écran : la sauvegarde téléchargée est un JSON valide avec la demande du parcours neuf", !!web && web.tables.demande.length === 1);
   await dg.p.locator('[data-champ="phrase-purge"]').fill("REINITIALISE");
   verifier("7. écran : phrase incomplète → toujours grisé", await confirmer.isDisabled());
   await dg.p.locator('[data-champ="phrase-purge"]').fill("REINITIALISER");

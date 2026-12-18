@@ -1,25 +1,39 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { LiensExportCpt } from "@/components/compta/LiensExportCpt";
+import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { formaterDateCpt, formaterMontantCpt } from "@/components/compta/libellesProduction";
 import { Badge, Button, PageHeader, Select, StatCard } from "@/components/ui";
+import { peutAccederRubriqueCompta } from "@/components/layout/navCompta";
 import { getSession, hasPermission } from "@/lib/auth";
+import { peutVoirRemunerationCpt } from "@/lib/compta/droitsRemuneration";
 import {
   BRANCHES_CPT,
   chargerAvancesNonImputeesCpt,
   chargerIndicateursHebdoCpt,
   chargerOptionsFiltresSuiviCpt,
+  chargerParametresCpt,
+  chargerRemisesCpt,
   libelleAgeCpt,
   LIBELLE_BRANCHE_CPT,
   lireFiltresSuiviCpt,
+  listerContratsACreerCpt,
   listerContratsSansEncaissementCpt,
+  LIBELLE_NATURE_REMUNERATION_CPT,
+  listerEcartsRemunerationCpt,
   listerEncaissementsSansContratCpt,
   pageDemandeeCpt,
   prisma,
   TAILLE_PAGE_SUIVI_CPT,
+  totalTropVerseARecupererCpt,
   type FiltresSuiviCpt,
+  type ListeEcartsRemunerationCpt,
   type RechercheBruteCpt,
+  type RemiseSuivieCpt,
 } from "backend";
+
+import { TraiterEcart } from "./TraiterEcart";
 
 /**
  * Contrôle hebdomadaire (lot GC-6, docs/PLAN_GESTION_COMPTA.md) : les deux listes de travail issues du rapprochement. Lecture :
@@ -29,7 +43,7 @@ import {
  */
 export default async function ControleHebdomadairePage({ searchParams }: { searchParams: Promise<RechercheBruteCpt> }) {
   const session = await getSession();
-  if (!session || !hasPermission(session, "cpt.consulter")) redirect("/?error=acces_refuse_compta");
+  if (!session || !peutAccederRubriqueCompta("controle", (p) => hasPermission(session, p))) redirect("/?error=acces_refuse_compta");
 
   const recherche = await searchParams;
   const options = await chargerOptionsFiltresSuiviCpt(prisma);
@@ -38,6 +52,13 @@ export default async function ControleHebdomadairePage({ searchParams }: { searc
   const pageCon = pageDemandeeCpt(recherche.pageContrats);
   const maintenant = new Date();
   const avancesNonImputees = await chargerAvancesNonImputeesCpt(prisma);
+  // Montants de rémunération : lus seulement avec la lecture réservée (C-36) ; sans elle, la liste n'est même pas chargée.
+  const ecarts = peutVoirRemunerationCpt(session) ? await listerEcartsRemunerationCpt(prisma) : null;
+  const tropVerse = peutVoirRemunerationCpt(session) ? await totalTropVerseARecupererCpt(prisma) : null;
+  const delaiRemise = (await chargerParametresCpt(prisma))["remise.delai_alerte_jours"];
+  const remises = await chargerRemisesCpt(prisma, { maintenant, delaiJours: delaiRemise });
+
+  const aCreer = await listerContratsACreerCpt(prisma);
 
   const [indicateurs, encaissements, contrats] = await Promise.all([
     chargerIndicateursHebdoCpt(prisma, maintenant),
@@ -59,6 +80,7 @@ export default async function ControleHebdomadairePage({ searchParams }: { searc
   };
   const nbPagesEnc = Math.max(1, Math.ceil(encaissements.total / TAILLE_PAGE_SUIVI_CPT));
   const nbPagesCon = Math.max(1, Math.ceil(contrats.total / TAILLE_PAGE_SUIVI_CPT));
+  const filtresExport = { du: filtres.du, au: filtres.au, compte: filtres.compteId, partenaire: filtres.partenaireId, branche: filtres.branche };
   const champ = "w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground";
 
   return (
@@ -67,6 +89,10 @@ export default async function ControleHebdomadairePage({ searchParams }: { searc
         title="Contrôle hebdomadaire"
         description="Ce qui reste à traiter : l'argent reçu qu'aucun contrat n'a encore absorbé, et les contrats déclarés payés dont on ne voit pas l'argent."
       />
+      <div className="flex flex-col gap-1">
+        <LiensExportCpt liste="controle-encaissements" libelle="Encaissements sans contrat" filtres={filtresExport} />
+        <LiensExportCpt liste="controle-contrats" libelle="Déclarés payés sans encaissement" filtres={filtresExport} />
+      </div>
 
       <section className="space-y-2" data-indicateurs-hebdo>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -107,9 +133,25 @@ export default async function ControleHebdomadairePage({ searchParams }: { searc
               tone={Number(indicateurs.ecartTechniqueReel.ecart) === 0 ? "success" : "warning"}
             />
           </div>
+          {tropVerse && (
+            <div data-indicateur="trop-verse" className="sm:col-span-2 lg:col-span-3">
+              <StatCard
+                icon="alert-triangle"
+                label="Trop-versé aux partenaires encore à récupérer"
+                value={`${formaterMontantCpt(Number(tropVerse.reste) / 100)} FCFA`}
+                hint={`${tropVerse.creances.toLocaleString("fr-FR")} créance(s) ouverte(s) : détail sur la fiche de chaque partenaire`}
+                tone={tropVerse.reste > BigInt(0) ? "danger" : "success"}
+                href="/compta/partenaires"
+              />
+            </div>
+          )}
         </div>
         <p className="text-xs text-muted-foreground">Les chiffres ci-dessus portent sur toutes les lignes, sans tenir compte des filtres des listes.</p>
       </section>
+
+      {ecarts && <EcartsRemuneration ecarts={ecarts} autorise={hasPermission(session, "cpt.gerer_conventions")} />}
+
+      <RemisesNonRetrouvees remises={remises.nonRetrouvees.filter((r) => r.etat === "NON_RETROUVEE")} total={remises.nbNonRetrouvees} delai={delaiRemise} />
 
       <form method="get" className="flex flex-wrap items-end gap-3" data-filtres-controle>
         <label className="block w-full text-sm sm:w-40">
@@ -169,7 +211,7 @@ export default async function ControleHebdomadairePage({ searchParams }: { searc
             Aucun encaissement sans contrat.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
+          <TableCartesCpt className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
             <table className="w-full min-w-[820px] text-left text-sm">
               <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
@@ -203,7 +245,7 @@ export default async function ControleHebdomadairePage({ searchParams }: { searc
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableCartesCpt>
         )}
         <Pagination
           nom="encaissement(s)"
@@ -213,6 +255,41 @@ export default async function ControleHebdomadairePage({ searchParams }: { searc
           precedent={pageEnc > 1 ? lien(filtres, { page: pageEnc - 1, pageContrats: pageCon }) : null}
           suivant={pageEnc < nbPagesEnc ? lien(filtres, { page: pageEnc + 1, pageContrats: pageCon }) : null}
         />
+      </section>
+
+      <section className="space-y-3" data-contrats-a-creer={aCreer.total}>
+        <h2 className="text-base font-bold text-foreground">
+          Contrats à créer <span className="text-sm font-normal text-muted-foreground">({aCreer.total.toLocaleString("fr-FR")})</span>
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Encaissements dont le commercial n&apos;a pas trouvé le contrat. La production le saisit ou l&apos;importe, puis marque l&apos;anomalie traitée depuis « Production ».
+        </p>
+        {aCreer.lignes.length === 0 ? (
+          <p className="rounded-lg border border-border bg-muted/40 px-4 py-6 text-center text-sm text-muted-foreground" data-liste-vide>
+            Aucun contrat signalé à créer.
+          </p>
+        ) : (
+          <ul className="divide-y divide-border rounded-xl border border-border bg-card shadow-elevated">
+            {aCreer.lignes.map((s) => (
+              <li key={s.id} className="space-y-1 px-3 py-2 text-sm [overflow-wrap:anywhere]" data-contrat-a-creer={s.encaissement}>
+                <div className="font-semibold text-foreground">
+                  {s.encaissement}
+                  {s.reste !== null && <span className="tabular-nums"> · {formaterMontantCpt(s.reste)} à rattacher</span>}
+                </div>
+                <div className="text-foreground">
+                  {[s.produit && `Produit : ${s.produit}`, s.client && `Client : ${s.client}`, s.partenaire && `Partenaire : ${s.partenaire}`].filter(Boolean).join(" · ")}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  {s.justification} — signalé le {formaterDateCpt(s.signaleLe)}
+                  {s.signalePar ? ` par ${s.signalePar}` : ""}
+                  {s.payeur ? ` · payeur ${s.payeur}` : ""}
+                  {s.telephone ? ` (${s.telephone})` : ""}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {aCreer.total > aCreer.lignes.length && <p className="text-xs text-muted-foreground">Les {aCreer.lignes.length} plus anciens sont affichés.</p>}
       </section>
 
       <section className="space-y-3" data-liste-contrats-sans-encaissement>
@@ -228,7 +305,7 @@ export default async function ControleHebdomadairePage({ searchParams }: { searc
             Aucun contrat déclaré payé sans encaissement.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
+          <TableCartesCpt className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
             <table className="w-full min-w-[860px] text-left text-sm">
               <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
@@ -267,7 +344,7 @@ export default async function ControleHebdomadairePage({ searchParams }: { searc
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableCartesCpt>
         )}
         <Pagination
           nom="contrat(s)"
@@ -279,6 +356,138 @@ export default async function ControleHebdomadairePage({ searchParams }: { searc
         />
       </section>
     </div>
+  );
+}
+
+/** Remises en banque sans ligne de relevé au-delà du délai (GC-4f). Toutes, sans tenir compte des filtres des listes. */
+function RemisesNonRetrouvees({ remises, total, delai }: { remises: RemiseSuivieCpt[]; total: number; delai: number }) {
+  return (
+    <section className="space-y-2" data-remises-non-retrouvees={total}>
+      <h2 className="text-base font-bold text-foreground">
+        Remises en banque non retrouvées sur un relevé <span className="text-sm font-normal text-muted-foreground">({total.toLocaleString("fr-FR")})</span>
+      </h2>
+      <p className="text-sm text-muted-foreground">
+        Chèques remis ou espèces déposées depuis {delai} jours ou plus qu&apos;aucune ligne de relevé n&apos;a rejoints. Importez le relevé de la banque, ou rapprochez la remise depuis
+        « Encaissements ».
+      </p>
+      {remises.length === 0 ? (
+        <p className="rounded-lg border border-border bg-muted/40 px-4 py-4 text-center text-sm text-muted-foreground">Aucune remise à signaler.</p>
+      ) : (
+        <ul className="divide-y divide-border rounded-xl border border-border bg-card shadow-elevated">
+          {remises.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm" data-remise-signalee={r.reference}>
+              <span className="font-semibold tabular-nums">{libelleAgeCpt(r.age)}</span>
+              <Link href="/compta/encaissements" className="font-semibold text-primary hover:underline">
+                {r.reference}
+              </Link>
+              <span>
+                {r.type === "CHEQUES" ? "Remise de chèques" : "Dépôt d'espèces"} du {formaterDateCpt(new Date(`${r.date}T00:00:00.000Z`))} vers {r.compteBanque}
+              </span>
+              <span className="font-semibold tabular-nums">{formaterMontantCpt(r.total)} FCFA</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function TableEcarts({
+  lignes,
+  etat,
+  autorise = false,
+}: {
+  lignes: ListeEcartsRemunerationCpt["aTraiter"];
+  etat: "a-traiter" | "traitee" | "sous-tolerance";
+  autorise?: boolean;
+}) {
+  return (
+    <TableCartesCpt className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
+      <table className="w-full min-w-[720px] text-left text-sm">
+        <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
+          <tr>
+            {["Police", "Nature", "Bordereau", "D'après les conventions", "Écart", "Relevé le", ...(etat === "a-traiter" ? ["Traitement"] : etat === "traitee" ? ["Traitée"] : [])].map((t) => (
+              <th key={t} className="px-3 py-2">
+                {t}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {lignes.map((e) => {
+            const cle = `${e.numPolice}-${e.nature}`;
+            return (
+              <tr
+                key={e.id}
+                className="border-b border-border last:border-0 align-top"
+                {...(etat === "a-traiter" ? { "data-ecart": cle } : etat === "traitee" ? { "data-ecart-traite": cle } : { "data-ecart-sous-tolerance": cle })}
+              >
+                <td className="whitespace-nowrap px-3 py-2 font-semibold text-foreground">{e.numPolice}</td>
+                <td className="px-3 py-2">{LIBELLE_NATURE_REMUNERATION_CPT[e.nature]}</td>
+                <td className="whitespace-nowrap px-3 py-2 tabular-nums">{formaterMontantCpt(e.declare)}</td>
+                <td className="whitespace-nowrap px-3 py-2 tabular-nums">{formaterMontantCpt(e.attendu)}</td>
+                <td className="whitespace-nowrap px-3 py-2 font-semibold tabular-nums" data-montant-ecart>
+                  {formaterMontantCpt(e.ecart)}
+                </td>
+                <td className="whitespace-nowrap px-3 py-2">{formaterDateCpt(e.detecteLe)}</td>
+                {etat === "a-traiter" && (
+                  <td className="px-3 py-2">
+                    <TraiterEcart alerteId={e.id} autorise={autorise} />
+                  </td>
+                )}
+                {etat === "traitee" && e.traitement && (
+                  <td className="px-3 py-2">
+                    {formaterDateCpt(e.traitement.le)} · {e.traitement.par}
+                    <span className="block text-xs text-muted-foreground">{e.traitement.motif}</span>
+                  </td>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </TableCartesCpt>
+  );
+}
+
+function EcartsRemuneration({ ecarts, autorise }: { ecarts: ListeEcartsRemunerationCpt; autorise: boolean }) {
+  return (
+    <section className="space-y-3" data-ecarts-remuneration>
+      <h2 className="text-base font-bold text-foreground">
+        Écarts de commission et de frais de gestion à traiter{" "}
+        <span className="text-sm font-normal text-muted-foreground">({ecarts.nbATraiter.toLocaleString("fr-FR")})</span>
+      </h2>
+      <p className="text-sm text-muted-foreground">
+        Montants du bordereau de production différents du total calculé avec les conventions, relevés à l&apos;import. Montants en FCFA, au moment de la détection. Tolérance
+        actuelle : {formaterMontantCpt(ecarts.toleranceFcfa)} FCFA (réglable dans « Paramètres »).
+      </p>
+      {ecarts.aTraiter.length === 0 ? (
+        <p className="rounded-lg border border-border bg-muted/40 px-4 py-6 text-center text-sm text-muted-foreground" data-aucun-ecart>
+          Aucun écart à traiter.
+        </p>
+      ) : (
+        <TableEcarts lignes={ecarts.aTraiter} etat="a-traiter" autorise={autorise} />
+      )}
+      {ecarts.nbATraiter > ecarts.aTraiter.length && <p className="text-xs text-muted-foreground">Les {ecarts.aTraiter.length} plus récents sont affichés.</p>}
+      {ecarts.nbTraitees > 0 && (
+        <details data-ecarts-traites>
+          <summary className="cursor-pointer text-sm font-semibold text-primary">Alertes traitées ({ecarts.nbTraitees.toLocaleString("fr-FR")})</summary>
+          <div className="mt-2">
+            <TableEcarts lignes={ecarts.traitees} etat="traitee" />
+          </div>
+        </details>
+      )}
+      {ecarts.nbSousTolerance > 0 && (
+        <details data-ecarts-sous-tolerance>
+          <summary className="cursor-pointer text-sm font-semibold text-primary">
+            Écarts couverts par la tolérance actuelle, non traités ({ecarts.nbSousTolerance.toLocaleString("fr-FR")})
+          </summary>
+          <div className="mt-2">
+            <TableEcarts lignes={ecarts.sousTolerance} etat="sous-tolerance" />
+          </div>
+        </details>
+      )}
+    </section>
   );
 }
 

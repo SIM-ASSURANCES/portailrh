@@ -1,4 +1,4 @@
-import { messagePalierCpt, permissionsDestinatairesCpt, prioritePalierCpt, prisma, reserverRappelsTcaCpt, reserverRelancesCpt, reserverResumeHebdoCpt, utilisateursAvecPermission } from "backend";
+import { appliquerActesEchusCpt, messagePalierCpt, permissionsDestinatairesCpt, prioritePalierCpt, prisma, reserverRappelsTcaCpt, reserverRelancesCpt, reserverResumeHebdoCpt, utilisateursAvecPermission } from "backend";
 import { notify } from "@/lib/notifications";
 import { journaliserIncident } from "@/lib/journalTechnique";
 
@@ -95,6 +95,8 @@ async function tracerSansDestinataire(typeObjet: string, palier: string, permiss
 
 /** Relance 7 / 30 / 60 jours. Les horloges et le client sont injectables pour les tests d'intégration. */
 export async function executerComptaRelances(maintenant: Date = new Date()): Promise<BilanTacheCompta> {
+  // Retraits et annulations dont la date d'effet est arrivée (C-58) : avant les listes, et même avant la mise en service.
+  await prisma.$transaction((tx) => appliquerActesEchusCpt(tx, { maintenant }));
   const r = await reserverRelancesCpt(prisma, maintenant);
   if (!r.moduleMisEnService) return { ...BILAN_MODULE_NON_MIS_EN_SERVICE };
   const bilan: BilanTacheCompta = {

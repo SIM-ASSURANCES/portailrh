@@ -1,10 +1,12 @@
 import { redirect } from "next/navigation";
 
+import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { AvertissementTaxe, OngletsTaxe } from "@/components/compta/AvertissementTaxe";
 import { formaterDateCpt, formaterDateHeureCpt, formaterMontantCpt } from "@/components/compta/libellesProduction";
 import { Badge, Button, Input, PageHeader, StatCard } from "@/components/ui";
+import { peutAccederRubriqueCompta } from "@/components/layout/navCompta";
 import { getSession, hasPermission } from "@/lib/auth";
-import { chargerCalculMoisCpt, chargerParametresCpt, dateLimiteTcaCpt, listerTauxManquantsCpt, prisma } from "backend";
+import { chargerCalculMoisCpt, chargerParametresCpt, dateLimiteTcaCpt, listerTauxManquantsCpt, listerTaxeARegulariserCpt, prisma, taxeARegulariserDuMoisCpt } from "backend";
 
 import { AvanceForm, DeclarerMoisBouton, PaiementForm, RattraperBouton } from "./TaxeActions";
 
@@ -28,7 +30,7 @@ function moisDemande(brut: string | undefined, maintenant: Date): string {
  */
 export default async function TaxePage({ searchParams }: { searchParams: Promise<{ mois?: string }> }) {
   const session = await getSession();
-  if (!session || !hasPermission(session, "cpt.consulter")) redirect("/?error=acces_refuse_compta");
+  if (!session || !peutAccederRubriqueCompta("tca", (p) => hasPermission(session, p))) redirect("/?error=acces_refuse_compta");
   const peutDeclarer = hasPermission(session, "cpt.declarer_tca");
   const peutPayer = hasPermission(session, "cpt.payer_tca");
   const peutTaxer = peutDeclarer || hasPermission(session, "cpt.identifier_encaissement");
@@ -36,12 +38,15 @@ export default async function TaxePage({ searchParams }: { searchParams: Promise
   const maintenant = new Date();
   const mois = moisDemande((await searchParams).mois, maintenant);
   const aujourdhui = maintenant.toISOString().slice(0, 10);
-  const [etat, parametres, manquants, declarations] = await Promise.all([
+  const [etat, parametres, manquants, declarations, aRegulariser] = await Promise.all([
     chargerCalculMoisCpt(prisma, mois, maintenant),
     chargerParametresCpt(prisma),
     listerTauxManquantsCpt(prisma, 50),
     prisma.cptDeclarationTca.findMany({ orderBy: { mois: "desc" }, take: 12 }),
+    listerTaxeARegulariserCpt(prisma),
   ]);
+  const totalARegulariser = aRegulariser.reduce((s, l) => s + l.montant, BigInt(0));
+  const duMois = taxeARegulariserDuMoisCpt(aRegulariser, mois);
   const c = etat.calcul;
   const dateLimite = dateLimiteTcaCpt(mois, parametres["tca.jour_limite_paiement"]);
   const declaration = etat.declaration ? await prisma.cptDeclarationTca.findUnique({ where: { id: etat.declaration.id } }) : null;
@@ -79,6 +84,20 @@ export default async function TaxePage({ searchParams }: { searchParams: Promise
 
       <section className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-elevated" data-declaration>
         <h2 className="text-base font-bold text-foreground">Déclaration du mois</h2>
+        {duMois.lignes.length > 0 && (
+          <div role="alert" className="space-y-1 rounded-lg border border-danger/40 bg-danger-bg px-4 py-3 text-sm text-foreground" data-avertissement-taxe-a-regulariser>
+            <p className="font-bold text-danger">
+              Attention : {montant(duMois.montant)} FCFA de taxe à régulariser {declaration ? "dans cette déclaration" : "entrent dans ce mois"} ({duMois.lignes.length} ligne{duMois.lignes.length > 1 ? "s" : ""}).
+            </p>
+            <p>
+              Ces lignes viennent de rattachements annulés depuis. Si le même argent est rattaché ailleurs, la taxe peut être payée deux fois. La déclaration reste possible
+              (échéance légale) ; la clôture du mois les signalera. {" "}
+              <a href="#taxe-a-regulariser" className="font-semibold text-primary underline" data-lien-lignes-a-regulariser>
+                Voir les lignes
+              </a>
+            </p>
+          </div>
+        )}
         {declaration ? (
           <div className="space-y-3 text-sm" data-declaration-existante>
             <p>
@@ -107,6 +126,30 @@ export default async function TaxePage({ searchParams }: { searchParams: Promise
         )}
       </section>
 
+      {aRegulariser.length > 0 && (
+        <section id="taxe-a-regulariser" className="scroll-mt-24 space-y-3 rounded-xl border border-warning/40 bg-warning-bg p-4" data-taxe-a-regulariser>
+          <h2 className="text-base font-bold text-warning">
+            Taxe à régulariser : {montant(totalARegulariser)} FCFA ({aRegulariser.length} ligne{aRegulariser.length > 1 ? "s" : ""})
+          </h2>
+          <p className="text-sm text-foreground">
+            Lignes nées de rattachements annulés depuis. Aucune n&apos;est modifiée ni supprimée : celles qui ne sont pas encore déclarées restent comptées dans leur mois. Un
+            nouveau rattachement du même argent porte sa propre taxe. La correction attend une décision.
+          </p>
+          <ul className="divide-y divide-border text-sm">
+            {aRegulariser.map((l) => (
+              <li key={l.id} className="break-words py-2" data-ligne-a-regulariser={l.police}>
+                <span className="tabular-nums">
+                  Mois {l.mois.slice(0, 7)} · {l.police} · {l.encaissement} · <strong>{montant(l.montant)} FCFA</strong> · {l.declaration ? `déclarée (${l.declaration})` : "pas encore déclarée"}
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  Annulé le {l.annuleLe.split("-").reverse().join("/")} — {l.motif}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section className="space-y-3" data-taux-manquants>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-bold text-foreground">Taux manquant ({manquants.total})</h2>
@@ -120,7 +163,7 @@ export default async function TaxePage({ searchParams }: { searchParams: Promise
             Aucun taux manquant.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
+          <TableCartesCpt className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
             <table className="min-w-full divide-y divide-border">
               <thead>
                 <tr>
@@ -143,7 +186,7 @@ export default async function TaxePage({ searchParams }: { searchParams: Promise
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableCartesCpt>
         )}
       </section>
 
@@ -162,7 +205,7 @@ export default async function TaxePage({ searchParams }: { searchParams: Promise
         {declarations.length === 0 ? (
           <p className="rounded-lg border border-border bg-muted/40 px-4 py-4 text-center text-sm text-muted-foreground">Aucune déclaration pour l&apos;instant.</p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
+          <TableCartesCpt className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
             <table className="min-w-full divide-y divide-border">
               <thead>
                 <tr>
@@ -185,7 +228,7 @@ export default async function TaxePage({ searchParams }: { searchParams: Promise
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableCartesCpt>
         )}
       </section>
     </div>

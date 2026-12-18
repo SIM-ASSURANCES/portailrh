@@ -8,6 +8,7 @@
 //  5. lecture seule (Direction) : aucune case ni bouton ; mobile 390 px sans défilement horizontal, aucune erreur JavaScript.
 import { chromium } from "playwright";
 import pg from "pg";
+import { attendreElement } from "./attente.mjs";
 
 const B = process.env.E2E_BASE_URL ?? "http://localhost:3100";
 const DB = process.env.E2E_DATABASE_URL ?? "postgresql://postgres:pw@localhost:55497/e2e";
@@ -40,8 +41,7 @@ async function ouvrir(email, chemin = "/compta/rattachements") {
   const p = await ctx.newPage();
   p.on("pageerror", (e) => erreursJs.push(`${email} : ${e.message}`));
   await p.goto(`${B}${chemin}`);
-  await p.waitForSelector("h1");
-  await p.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+  await attendreElement(p);
   return p;
 }
 
@@ -101,7 +101,7 @@ verifier("avant le rapprochement : 4 encaissements sans proposition", (await tex
 await p.locator("[data-rapprochement-lancer]").click();
 verifier("le rapprochement crée 3 propositions (E4 reste sans proposition)", await attendre(async () => (await compter(`SELECT count(*) n FROM "CptRattachement"`)) === 3));
 await p.reload();
-await p.waitForSelector("h1");
+await attendreElement(p);
 const classes = (await db.query(`SELECT e.reference, r.methode, r."niveauPreuve", r.statut FROM "CptRattachement" r JOIN "CptEncaissement" e ON e.id = r."encaissementId" ORDER BY e.reference`)).rows;
 verifier(
   "E1 référence exacte (preuve), E3 montant et date (déduction), E5 probable (à confirmer)",
@@ -124,7 +124,7 @@ verifier("« Confirmer » devient actif avec le reçu", await boutonConfirmer.is
 await boutonConfirmer.click();
 verifier("E3 est confirmée par le commercial avec son reçu", await attendre(async () => (await compter(`SELECT count(*) n FROM "CptRattachement" WHERE statut = 'CONFIRME' AND "recuReference" = 'REÇU-0042'`)) === 1));
 await p.reload();
-await p.waitForSelector("h1");
+await attendreElement(p);
 verifier("E3 passe dans « À valider » avec le nom du confirmateur et le reçu", (await p.locator('[data-rattachements-table="valider"] tbody tr').count()) === 2 && (await texte(p)).includes("Reçu : REÇU-0042"));
 await p.close();
 
@@ -157,7 +157,7 @@ await p.locator('[data-rattachements-valider] input[name="motif"]').fill("Cette 
 await p.locator("[data-rattachements-bouton-rejeter]").click();
 verifier("E5 est rejetée avec son motif", await attendre(async () => (await compter(`SELECT count(*) n FROM "CptRattachement" WHERE statut = 'REJETE' AND "motifRejet" = 'Cette échéance est déjà soldée'`)) === 1));
 await p.reload();
-await p.waitForSelector("h1");
+await attendreElement(p);
 const sansProp = await texte(p);
 verifier("E5 et E4 sont de nouveau « sans proposition » (E5 après son rejet)", sansProp.includes("CPE-2026-000004") && sansProp.includes("CPE-2026-000005"));
 
@@ -220,7 +220,7 @@ await cx.fill('input[name="password"]', "password123");
 await Promise.all([cx.waitForURL((u) => !u.pathname.startsWith("/login")), cx.click('button[type="submit"]')]);
 cx.on("pageerror", (e) => erreursJs.push(`mobile : ${e.message}`));
 await cx.goto(`${B}/compta/rattachements`);
-await cx.waitForSelector("h1");
+await attendreElement(cx);
 verifier("mobile 390 px : pas de défilement horizontal de la page", await cx.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
 await cx.close();
 

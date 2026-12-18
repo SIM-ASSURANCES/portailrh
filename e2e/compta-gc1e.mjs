@@ -85,18 +85,29 @@ for (const [cle, libelle] of Object.entries(TACHES)) {
   const carte = p.locator(`[data-tache="${cle}"]`);
   verifier(`4. le moniteur affiche la tâche ${cle}`, (await carte.count()) === 1 && (await carte.innerText()).includes(libelle));
 }
-// GC-6b : les relances et le résumé du lundi ne sont plus vides ; le rappel de la taxe (GC-8) l'est encore, il sert de témoin.
+// Plus aucune tâche n'est vide depuis GC-8f : le rappel de la taxe sert de témoin. Le module a été mis en service plus haut (trace) :
+// son premier passage réserve sans rien envoyer. Lancer ce script avec PLANIFICATEUR_ACTIF=false, sinon le planificateur le précède.
 await p.locator('[data-tache="COMPTA_RAPPEL_TCA"]').getByRole("button", { name: "Lancer maintenant" }).click();
 // Base jetable neuve, planificateur coupé : la première ligne COMPTA_RAPPEL_TCA est celle du clic.
 let ligne;
 for (let i = 0; i < 30 && !ligne; i++) {
-  ligne = (await db.query(`SELECT declenchement, statut, bilan, erreur FROM "ExecutionTache" WHERE tache = 'COMPTA_RAPPEL_TCA' ORDER BY debut DESC LIMIT 1`)).rows[0];
+  ligne = (await db.query(`SELECT declenchement, statut, bilan, erreur, to_char(debut, 'YYYY-MM-DD') AS jour FROM "ExecutionTache" WHERE tache = 'COMPTA_RAPPEL_TCA' ORDER BY debut DESC LIMIT 1`)).rows[0];
   if (!ligne) await new Promise((r) => setTimeout(r, 500));
 }
 verifier("4. « Lancer maintenant » écrit une exécution MANUELLE réussie", ligne?.declenchement === "MANUEL" && ligne?.statut === "SUCCES", JSON.stringify(ligne));
-verifier("4. le bilan est celui d'une tâche vide", ligne?.bilan?.enAttenteDuModule === true && ligne?.bilan?.traites === 0 && ligne?.bilan?.erreurs === 0);
+// Le rappel n'a de créneau qu'à partir du 10 du mois (jours 10 et 17, `creneauRappelTcaCpt`) : avant le 10, le premier passage n'a rien à
+// réserver, il ne se déclare donc pas « premier passage » et ne pose pas son marqueur. Le jour est celui de l'exécution (heure du serveur =
+// Abidjan = UTC). Les deux cas se rejouent n'importe quel jour avec `E2E_DATE_SIMULEE` (voir e2e/date-simulee.cjs).
+const avantLe10 = Number(ligne?.jour?.slice(8, 10)) < 10;
+verifier(
+  `4. bilan lisible du premier passage (${avantLe10 ? "avant le 10 : aucun créneau" : "à partir du 10 : créneau réservé en silence"}) : rien d'envoyé, aucune erreur`,
+  ligne?.bilan?.premierPassage === !avantLe10 && ligne?.bilan?.notifications === 0 && ligne?.bilan?.erreurs === 0,
+  `${ligne?.jour} ${JSON.stringify(ligne?.bilan)}`,
+);
+const marqueur = (await db.query(`SELECT count(*)::int AS n FROM "MarqueurUnique" WHERE cle = 'compta.rappels_tca_initiaux'`)).rows[0].n;
+verifier(`4. marqueur du premier passage ${avantLe10 ? "absent avant le 10" : "posé à partir du 10"}`, marqueur === (avantLe10 ? 0 : 1), `${marqueur}`);
 await p.goto(`${B}/admin/journal-technique`);
-verifier("4. le moniteur dit « Aucun traitement pour l'instant »", /Aucun traitement pour l'instant/.test(await p.locator('[data-tache="COMPTA_RAPPEL_TCA"]').innerText()));
+verifier("4. le moniteur affiche ce bilan en clair", /0 élément traité, 0 erreur/.test(await p.locator('[data-tache="COMPTA_RAPPEL_TCA"]').innerText()), await p.locator('[data-tache="COMPTA_RAPPEL_TCA"]').innerText());
 const incidents = (await db.query(`SELECT count(*)::int AS n FROM "JournalTechnique" WHERE contexte->>'tache' LIKE 'COMPTA\\_%'`)).rows[0].n;
 verifier("4. aucun incident technique n'est journalisé par ces tâches", incidents === 0, `${incidents} incident(s)`);
 

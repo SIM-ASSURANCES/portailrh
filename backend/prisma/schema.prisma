@@ -134,31 +134,12 @@ model User {
   /// sans rapport avec l'auteur du message).
   feedbacksModeres Feedback[] @relation("FeedbackModeratedBy")
 
-  /// Module Encaissements (docs/encaissements-conception.md §5.1) — toutes en `onDelete: Restrict`.
-  encAudits                       EncAudit[]                  @relation("EncAuditUser")
-  encMisesEnService               EncMiseEnService[]          @relation("EncMiseEnServiceActiveePar")
-  encParametresMaj                EncParametre[]              @relation("EncParametreMajPar")
   /// Paramètres Trésorerie (lot I) : `SetNull` (le changement reste tracé dans `HistoriqueEntry`).
   parametresTresorerieMaj         ParametreTresorerie[]       @relation("ParametreTresorerieMajPar")
   budgetsSoumis                   BudgetParametrage[]         @relation("BudgetParametrageSoumisPar")
   budgetsDecides                  BudgetParametrage[]         @relation("BudgetParametrageDecidePar")
   depassementsDemandes            BudgetDepassement[]         @relation("BudgetDepassementDemandePar")
   depassementsConfirmes           BudgetDepassement[]         @relation("BudgetDepassementConfirmePar")
-  encPiecesDeposees               EncPieceJointe[]            @relation("EncPieceJointeDeposeePar")
-  /// Paramètres V2 (docs/encaissements-conception.md §5.2) — toutes en `onDelete: Restrict`, sauf les créateurs des
-  /// deux référentiels dont la toute première ligne est posée par la migration (`creeParId` nul dans ce seul cas).
-  encBranchesCreees               EncBranche[]                @relation("EncBrancheCreePar")
-  encBeneficiairesHonorairesCrees EncBeneficiaireHonoraires[] @relation("EncBeneficiaireHonorairesCreePar")
-  encPartenairesCrees             EncPartenaire[]             @relation("EncPartenaireCreePar")
-  encPartenairesMajs              EncPartenaire[]             @relation("EncPartenaireMajPar")
-  encTauxControleMajs             EncTauxControle[]           @relation("EncTauxControleMajPar")
-  /// Import F1 (docs/encaissements-conception.md §5.3/§5.5) — toutes en `onDelete: Restrict`.
-  encImportsFaits                 EncImport[]                 @relation("EncImportImportePar")
-  encImportsValides               EncImport[]                 @relation("EncImportValidePar")
-  encEncaissementsSaisis          EncEncaissement[]           @relation("EncEncaissementSaisiPar")
-  encEncaissementsConfirmes       EncEncaissement[]           @relation("EncEncaissementConfirmePar")
-  encEncaissementsNonRecus        EncEncaissement[]           @relation("EncEncaissementNonRecuPar")
-  encSignalementsTraites          EncSignalement[]            @relation("EncSignalementTraitePar")
 
   // Congés
   congesDemandes  DemandeConge[] @relation("CongeDemandeur")
@@ -168,29 +149,42 @@ model User {
   congesAnnules   DemandeConge[] @relation("CongeAnnulateur")
 
   /// Module Gestion Compta (docs/compta-conception.md §5.2) — toutes en `onDelete: Restrict`.
-  cptAudits             CptAudit[]            @relation("CptAuditUser")
-  cptMisesEnService     CptMiseEnService[]    @relation("CptMiseEnServiceActiveePar")
-  cptParametresMaj      CptParametre[]        @relation("CptParametreMajPar")
-  cptPiecesDeposees     CptPieceJointe[]      @relation("CptPieceJointeDeposeePar")
-  cptPeriodesCloturees  CptPeriode[]          @relation("CptPeriodeCloturePar")
-  cptTauxTcaCrees       CptTauxTca[]          @relation("CptTauxTcaCreePar")
-  cptConventionsCreees  CptConvention[]       @relation("CptConventionCreePar")
-  cptContratsCrees      CptContrat[]          @relation("CptContratCreePar")
-  cptActesCrees         CptActe[]             @relation("CptActeCreePar")
-  cptImportsFaits       CptImport[]           @relation("CptImportCreePar")
-  cptAnomaliesTraitees  CptAnomalie[]         @relation("CptAnomalieTraiteePar")
-  cptEncaissementsCrees CptEncaissement[]     @relation("CptEncaissementCreePar")
-  cptTransfertsCrees    CptTransfertInterne[] @relation("CptTransfertCreePar")
-  cptChequesCrees       CptCheque[]           @relation("CptChequeCreePar")
-  cptRattachementsProposes  CptRattachement[] @relation("CptRattachementProposePar")
-  cptRattachementsConfirmes CptRattachement[] @relation("CptRattachementConfirmePar")
-  cptRattachementsValides   CptRattachement[] @relation("CptRattachementValidePar")
-  cptRattachementsRejetes   CptRattachement[] @relation("CptRattachementRejetePar")
-  cptRelancesFaites         CptRelance[]      @relation("CptRelanceCreePar")
-  cptPromessesCreees        CptPromesse[]     @relation("CptPromesseCreePar")
-  cptLignesTaxeCreees       CptLigneTaxe[]       @relation("CptLigneTaxeCreePar")
-  cptDeclarationsTcaFaites  CptDeclarationTca[]  @relation("CptDeclarationTcaDeclarePar")
-  cptPaiementsTcaFaits      CptDeclarationTca[]  @relation("CptDeclarationTcaPayePar")
+  cptAudits                    CptAudit[]                    @relation("CptAuditUser")
+  cptMisesEnService            CptMiseEnService[]            @relation("CptMiseEnServiceActiveePar")
+  cptParametresMaj             CptParametre[]                @relation("CptParametreMajPar")
+  cptPiecesDeposees            CptPieceJointe[]              @relation("CptPieceJointeDeposeePar")
+  cptPeriodesCloturees         CptPeriode[]                  @relation("CptPeriodeCloturePar")
+  cptTauxTcaCrees              CptTauxTca[]                  @relation("CptTauxTcaCreePar")
+  cptConventionsCreees         CptConvention[]               @relation("CptConventionCreePar")
+  cptContratsCrees             CptContrat[]                  @relation("CptContratCreePar")
+  cptActesCrees                CptActe[]                     @relation("CptActeCreePar")
+  cptActesEnAttente CptActeAttente[] @relation("CptActeAttenteCreePar")
+  cptImportsFaits              CptImport[]                   @relation("CptImportCreePar")
+  cptAnomaliesTraitees         CptAnomalie[]                 @relation("CptAnomalieTraiteePar")
+  cptEncaissementsCrees        CptEncaissement[]             @relation("CptEncaissementCreePar")
+  cptTransfertsCrees           CptTransfertInterne[]         @relation("CptTransfertCreePar")
+  cptChequesCrees              CptCheque[]                   @relation("CptChequeCreePar")
+  cptChequesImpayes            CptCheque[]                   @relation("CptChequeImpayePar")
+  cptRemisesCreees             CptRemise[]                   @relation("CptRemiseCreePar")
+  cptRattachementsProposes     CptRattachement[]             @relation("CptRattachementProposePar")
+  cptRattachementsConfirmes    CptRattachement[]             @relation("CptRattachementConfirmePar")
+  cptRattachementsValides      CptRattachement[]             @relation("CptRattachementValidePar")
+  cptRattachementsRejetes      CptRattachement[]             @relation("CptRattachementRejetePar")
+  cptRelancesFaites            CptRelance[]                  @relation("CptRelanceCreePar")
+  cptPromessesCreees           CptPromesse[]                 @relation("CptPromesseCreePar")
+  cptLignesTaxeCreees          CptLigneTaxe[]                @relation("CptLigneTaxeCreePar")
+  cptDeclarationsTcaFaites     CptDeclarationTca[]           @relation("CptDeclarationTcaDeclarePar")
+  cptPaiementsTcaFaits         CptDeclarationTca[]           @relation("CptDeclarationTcaPayePar")
+  cptLignesRemunerationCreees  CptLigneRemuneration[]        @relation("CptLigneRemunerationCreePar")
+  cptDecisionsRemuneration     CptDecisionModeRemuneration[] @relation("CptDecisionModeRemunerationCreePar")
+  cptReglementsPartenaireFaits CptReglementPartenaire[]      @relation("CptReglementPartenaireCreePar")
+  cptCompensationsValidees     CptCompensation[]             @relation("CptCompensationValideePar")
+  cptAnnulationsRemuneration   CptAnnulationRemuneration[]   @relation("CptAnnulationRemunerationCreePar")
+  cptAnnulationsRattachement   CptAnnulationRattachement[]   @relation("CptAnnulationRattachementCreePar")
+  cptTraitementsAnomalie       CptTraitementAnomalie[]       @relation("CptTraitementAnomalieTraitePar")
+  cptTropVersesCrees           CptTropVerse[]                @relation("CptTropVerseCreePar")
+  cptAlertesTraitees          CptAlerteControle[]        @relation("CptAlerteControleTraiteePar")
+  cptRecuperationsTropVerse    CptRecuperationTropVerse[]    @relation("CptRecuperationTropVerseCreePar")
 }
 
 model Role {
@@ -1478,7 +1472,7 @@ model PlageAbsenceAutorisee {
 // ============================================================
 //
 // Circuit : responsable du service d'abord (Service.responsableId, aucune permission), puis la RH (rôle porteur de
-// `conges.valider_rh`) ; repli DG si la RH est le demandeur (moteur pur backend/src/circuitConge.ts). Seul point de
+// `conges.valider_rh`) ; repli DG si la RH est le demandeur (moteur pur backend/src/pointageConge.ts). Seul point de
 // contact avec le Pointage : `PlageAbsenceAutorisee`.
 
 /// Nature d'une demande : un congé, ou une permission exceptionnelle (mariage, décès, naissance…). Même circuit.
@@ -1497,7 +1491,7 @@ enum StatutDemandeConge {
 }
 
 /// Demande de congé (module simplifié, 2026-10-19) : aucun solde, aucun type, aucune pièce jointe. Circuit : responsable du
-/// service puis RH (backend/src/circuitConge.ts). Les jours demandés sont couverts par des plages d'absence autorisée.
+/// service puis RH (backend/src/pointageConge.ts). Les jours demandés sont couverts par des plages d'absence autorisée.
 model DemandeConge {
   id                        String             @id @default(cuid())
   /// CNG-AAAAMM-NNNN, calculée sous verrou consultatif dans la transaction de création.
@@ -1578,10 +1572,10 @@ enum FeedbackSource {
 /// (qui distingue QUI a soumis — anonyme ou employé connecté), jamais
 /// confondu : la visibilité dépend de `type`, jamais de `source`.
 enum FeedbackType {
-  /// Avis sur un collaborateur nommé (`recipientId` obligatoire) — privé.
+  /// Avis sur un collaborateur nommé (`recipientId` obligatoire) — lu par le destinataire et la modération.
   COLLABORATION
   /// Avis sur les conditions de travail générales de l'entreprise
-  /// (`recipientId` toujours `null`, aucun destinataire) — public.
+  /// (`recipientId` toujours `null`, aucun destinataire) — lu avec `feedback.voir_details` seulement (RH, DG).
   CONDITIONS_TRAVAIL
 }
 
@@ -1650,6 +1644,14 @@ model Feedback {
   @@index([source])
   @@index([isModerated])
   @@index([type])
+}
+
+/// FeedbackApp — limite « un avis par collègue et par jour ». Trace TEMPORAIRE : empreinte HMAC-SHA256 de
+/// « auteur|cible|jour » (voir `backend/src/feedbackQuota.ts`) et le jour, RIEN d'autre : ni auteur, ni heure, ni
+/// relation vers `Feedback` ou `User`. Les jours passés sont effacés par la purge quotidienne. Ne jamais ajouter de colonne.
+model FeedbackQuota {
+  cle  String   @unique
+  jour DateTime @db.Date
 }
 
 enum StatutRetourExceptionnel {
@@ -1777,455 +1779,6 @@ model JournalBanque {
   creeAt         DateTime            @default(now())
 
   @@index([reglementId])
-}
-
-// =====================================================================================================================
-// Module Encaissements, taxes et commissions — socle technique (docs/encaissements-conception.md §5.1 et §6).
-// Toutes les relations vers User sont en onDelete: Restrict : une trace d'audit ou d'auteur ne doit jamais
-// disparaître ni devenir anonyme par la suppression d'un compte.
-// =====================================================================================================================
-
-/// Mise en service du module : une seule ligne possible (id = 1, contrainte CHECK en SQL). Sa présence verrouille
-/// l'audit (plus aucun DELETE sur EncAudit) et les séquences. UPDATE/DELETE/TRUNCATE toujours interdits par trigger.
-model EncMiseEnService {
-  id               Int      @id @default(1)
-  activeeAt        DateTime @default(now())
-  activeeParId     String
-  activeePar       User     @relation("EncMiseEnServiceActiveePar", fields: [activeeParId], references: [id], onDelete: Restrict)
-  /// Empreinte SHA-256 de la sauvegarde JSON téléchargée juste avant la remise à zéro (section 6).
-  sauvegardeSha256 String
-}
-
-/// Compteurs de numérotation (PAI-AAAA, SUS-AAAA, RGS-AAAA, BRD-AAAA-MM). Incrément atomique uniquement
-/// (backend/src/encSequence.ts), jamais count()+1. Après mise en service : DELETE et baisse de valeur interdits.
-model EncSequence {
-  cle    String @id
-  valeur Int    @default(0)
-}
-
-/// Paramètres du module (clé → valeur texte typée par backend/src/encParametres.ts). Défauts posés par la migration
-/// ET par le seed ; majParId nul = valeur par défaut jamais modifiée.
-model EncParametre {
-  cle      String   @id
-  valeur   String
-  majParId String?
-  majPar   User?    @relation("EncParametreMajPar", fields: [majParId], references: [id], onDelete: Restrict)
-  majAt    DateTime @default(now())
-}
-
-/// Journal d'audit du module, en ajout seul : UPDATE toujours interdit, DELETE/TRUNCATE interdits dès qu'une ligne
-/// EncMiseEnService existe (triggers SQL). Écriture uniquement via backend/src/encAudit.ts.
-model EncAudit {
-  id       BigInt    @id @default(autoincrement())
-  entite   String
-  entiteId String
-  action   String
-  avant    Json?
-  apres    Json?
-  motif    String?
-  /// Mois de rattachement (1er du mois) pour le rapport « changements depuis la clôture » (F11.4).
-  mois     DateTime? @db.Date
-  userId   String
-  user     User      @relation("EncAuditUser", fields: [userId], references: [id], onDelete: Restrict)
-  ip       String?
-  at       DateTime  @default(now())
-
-  @@index([entite, entiteId])
-  @@index([mois, at])
-  @@index([at])
-}
-
-/// Pièce jointe du module, séparée de PieceJointe (que la purge globale vide sans filtre). Fichier déposé par la route
-/// d'upload commune (uploads/), métadonnées recalculées côté serveur depuis le fichier (encPieceJointe.ts).
-model EncPieceJointe {
-  id           String   @id @default(cuid())
-  url          String   @unique
-  nomOrigine   String?
-  mime         String
-  taille       Int
-  sha256       String
-  deposeeParId String
-  deposeePar   User     @relation("EncPieceJointeDeposeePar", fields: [deposeeParId], references: [id], onDelete: Restrict)
-  deposeeAt    DateTime @default(now())
-
-  /// Import F1 (§5.3, commit 4c) — champ virtuel (le fichier importé, conservé comme preuve, D6), aucune colonne ici.
-  encImport EncImport?
-
-  @@index([sha256])
-}
-
-// =====================================================================================================================
-// Paramètres V2 (docs/encaissements-conception.md §5.2, CDC V2.6 §3.6/F9) — pas d'écran (Lot 3) : modèle, migration et
-// actions serveur seulement. Aucun contrat ni encaissement n'existe encore (Lot 1) : `EncContrat.partAccessoiresPartenaire`
-// (l'exception par police du §5.4) est réservée dans le modèle du Lot 1, pas ici.
-// =====================================================================================================================
-
-/// Liste des branches (CDC principe 6, "tout se suit par branche") — arbitrage PROVISOIRE (P1, 2026-09-28) : paramétrée
-/// par la Finance, en l'absence de réponse écrite du client. Jamais supprimée (seulement désactivée) : une branche
-/// désactivée reste la valeur exacte de toute donnée déjà rattachée.
-model EncBranche {
-  id        String   @id @default(cuid())
-  code      String   @unique
-  libelle   String
-  actif     Boolean  @default(true)
-  creeParId String
-  creePar   User     @relation("EncBrancheCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
-  creeAt    DateTime @default(now())
-  majAt     DateTime @updatedAt
-
-  /// Import F1 (§5.3/§5.5, commit 4c) — champs virtuels (aucune colonne ici), déclarés pour résoudre les relations
-  /// nommées côté `EncContrat`/`EncEncaissement`/`EncImport`/`EncSignalement`.
-  encContrats         EncContrat[]
-  encEncaissements    EncEncaissement[]
-  encImportsParDefaut EncImport[]       @relation("EncImportBrancheParDefaut")
-  encSignalements     EncSignalement[]
-}
-
-/// Bénéficiaire des honoraires, DATÉ (CDC §3.6) : jamais une ligne modifiée, toujours une nouvelle ligne à une nouvelle
-/// `dateDebut` — l'historique complet reste lisible. Le bénéficiaire en vigueur pour un encaissement est celui dont la
-/// `dateDebut` est la plus récente sans dépasser sa date de prise en compte (`encReferentiels.ts`, Lot 1). `creeParId`
-/// nul UNIQUEMENT pour la ligne « NOVELIA » posée par la migration (aucun utilisateur réel à cet instant).
-model EncBeneficiaireHonoraires {
-  id        String   @id @default(cuid())
-  nom       String
-  dateDebut DateTime @unique @db.Date
-  creeParId String?
-  creePar   User?    @relation("EncBeneficiaireHonorairesCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
-  creeAt    DateTime @default(now())
-}
-
-/// Partenaires (CDC §3.6, F9) : partage des accessoires par partenaire. `cleNom` = nom normalisé
-/// (`encReferentiels.ts`), clé de rapprochement pour l'import de production (Lot 1, où la création automatique et
-/// l'usage réel commencent) ; ici, seule la création manuelle existe (F9 le permet aussi). `partAccessoiresPartenaire`
-/// nul = taux par défaut (`EncParametre` `accessoires.part_partenaire_defaut`) ; jamais un second calcul du complément
-/// SIM stocké : toujours 1 − ce taux, calculé à l'usage (`encCalcul.partagerAccessoires`).
-model EncPartenaire {
-  id                        String            @id @default(cuid())
-  cleNom                    String            @unique
-  nom                       String
-  partAccessoiresPartenaire Decimal?          @db.Decimal(7, 6)
-  creeParId                 String
-  creePar                   User              @relation("EncPartenaireCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
-  creeAt                    DateTime          @default(now())
-  majParId                  String?
-  majPar                    User?             @relation("EncPartenaireMajPar", fields: [majParId], references: [id], onDelete: Restrict)
-  majAt                     DateTime          @updatedAt
-  tauxControle              EncTauxControle[]
-  /// Import F1 (§5.3, commit 4c) — champ virtuel, aucune colonne ici.
-  encContrats               EncContrat[]
-}
-
-/// Taux de contrôle FACULTATIFS (CDC §3.6, F9) : signalent un écart à l'import (Lot 1), ne modifient JAMAIS un montant.
-/// Clé (produitCode, partenaireId), l'un des deux pouvant être nul (contrôle valable pour tous les produits d'un
-/// partenaire, ou pour un produit quel que soit le partenaire) — jamais les deux nuls à la fois (CHECK en SQL, aucun
-/// contrôle "global" décrit par le cahier). `produitCode` reste un simple texte : aucun référentiel produit n'existe
-/// (les produits viennent du fichier de production, Lot 1), rapproché à l'import sur cette même valeur.
-/// `@@unique` : n'empêche que le doublon (produit, partenaire) EXACT — la sémantique NULL de Postgres (NULL ≠ NULL)
-/// ne bloque jamais deux lignes "produit seul" ou "partenaire seul" par ailleurs identiques ; laissé tel quel (aucune
-/// contrainte NULLS NOT DISTINCT ici), l'écran F9 (Lot 3) devra vérifier ce cas lui-même avant insertion.
-model EncTauxControle {
-  id              String         @id @default(cuid())
-  produitCode     String?
-  partenaireId    String?
-  partenaire      EncPartenaire? @relation(fields: [partenaireId], references: [id], onDelete: Restrict)
-  tauxTaxe        Decimal?       @db.Decimal(7, 6)
-  tauxCommission  Decimal?       @db.Decimal(7, 6)
-  tauxAccessoires Decimal?       @db.Decimal(7, 6)
-  tauxHonoraires  Decimal?       @db.Decimal(7, 6)
-  majParId        String
-  majPar          User           @relation("EncTauxControleMajPar", fields: [majParId], references: [id], onDelete: Restrict)
-  majAt           DateTime       @updatedAt
-
-  @@unique([produitCode, partenaireId])
-  @@index([produitCode])
-  @@index([partenaireId])
-}
-
-// =====================================================================================================================
-// Contrats et encaissements (docs/encaissements-conception.md §5.3, CDC V2.6 F1/F3) — commit 4c (2026-09-30) : import
-// (F1) seulement. Confirmation (F5), correction/contre-passation (F3.5), argent non identifié (F6), relevés (F5),
-// annulation (F8) et reprise (F1.5) restent des commits ultérieurs — les colonnes qu'ils rempliront existent déjà
-// (schéma stable), mais restent toutes `null` tant que ces commits n'existent pas.
-// =====================================================================================================================
-
-enum EncSourceEncaissement {
-  FICHIER
-  SAISIE
-}
-
-enum EncStatutEncaissement {
-  A_CONFIRMER
-  CONFIRME
-  NON_RECU
-}
-
-enum EncTypeImport {
-  PRODUCTION
-  RELEVE
-  REPRISE
-}
-
-enum EncStatutImport {
-  APERCU
-  VALIDE
-  ABANDONNE
-}
-
-enum EncAnalyseSignalement {
-  DEJA_PRESENT
-  DOUBLON_POSSIBLE
-  A_COMPLETER
-  REFERENCE_MANQUANTE
-  REF_WAVE_NON_CONFORME
-  AJOUTE
-  SANS_PAIEMENT
-  PRIME_MODIFIEE
-  INCOHERENCE
-  ECART_TAUX
-  LIGNE_ANNULEE_REJETEE
-  ANNULATION_EN_ATTENTE_L4
-  BRANCHE_INCONNUE
-}
-
-enum EncNiveauSignalement {
-  A_TRAITER
-  INFO
-}
-
-enum EncStatutSignalement {
-  A_TRAITER
-  INFO
-  TRAITE
-}
-
-/// Contrat (CDC §3.1, F1) — UNIQUEMENT issu du fichier de production, jamais créé à l'écran. Toutes les informations
-/// sont en lecture seule pour l'utilisateur, toujours RÉÉCRITES depuis le fichier à chaque import touchant cette
-/// police (y compris un avenant, D8 — signalé `PRIME_MODIFIEE`, jamais bloqué) — SAUF `partAccessoiresPartenaire`
-/// (exception par police, §3.1/§5.4 : "passe avant le taux du partenaire", saisie facultative à l'écran F2, jamais
-/// présente dans le fichier, jamais touchée par un import). Changement de branche/partenaire sur avenant : autorisé
-/// (le fichier fait foi), question ouverte V2-A5 non tranchée par ce commit.
-model EncContrat {
-  id                        String         @id @default(cuid())
-  numPolice                 String         @unique
-  brancheId                 String
-  branche                   EncBranche     @relation(fields: [brancheId], references: [id], onDelete: Restrict)
-  typeContrat               String?
-  produitLibelle            String?
-  produitCode               String?
-  typeOperation             String?
-  clientId                  String?
-  clientNom                 String?
-  partenaireId              String?
-  partenaire                EncPartenaire? @relation(fields: [partenaireId], references: [id], onDelete: Restrict)
-  dateEffet                 DateTime       @db.Date
-  dateEcheance              DateTime?      @db.Date
-  typePolice                String?
-  /// Montants du contrat (CDC §3.1), mêmes noms que `MontantsContrat` (encCalcul.ts) : S prime TTC, T prime nette,
-  /// U accessoires, V taxes, W commission, X honoraires — jamais recalculés, toujours ceux du fichier.
-  S                         Decimal        @db.Decimal(14, 2)
-  T                         Decimal        @db.Decimal(14, 2)
-  U                         Decimal        @db.Decimal(14, 2)
-  V                         Decimal        @db.Decimal(14, 2)
-  W                         Decimal        @db.Decimal(14, 2)
-  X                         Decimal        @db.Decimal(14, 2)
-  partAccessoiresPartenaire Decimal?       @db.Decimal(7, 6)
-  creeParImportId           String
-  creeParImport             EncImport      @relation("EncContratCreeParImport", fields: [creeParImportId], references: [id], onDelete: Restrict)
-  majParImportId            String?
-  majParImport              EncImport?     @relation("EncContratMajParImport", fields: [majParImportId], references: [id], onDelete: Restrict)
-  creeAt                    DateTime       @default(now())
-  majAt                     DateTime       @updatedAt
-
-  encaissements EncEncaissement[]
-  signalements  EncSignalement[]
-  /// Index de recherche par début de mot (F2, commit 5a-bis) — tenu à jour par l'import, voir `encRecherche.ts`.
-  mots          EncContratMot[]
-
-  @@index([brancheId])
-  @@index([partenaireId])
-  @@index([clientNom])
-  @@index([produitCode])
-}
-
-/// Index de recherche par DÉBUT DE MOT (F2, commit 5a-bis, option B, sans extension PostgreSQL) : un mot normalisé
-/// (minuscules, sans accents, apostrophes/tirets retirés, plus les parties d'un mot composé) par ligne, tiré du n° de
-/// police, du client (nom, ID), du partenaire, du produit, de la branche et des références de paiement du contrat.
-/// Réécrit par l'import dans la même transaction que le contrat (`indexerMotsContrat`), rempli pour l'existant par
-/// la migration. Colonne `mot` en collation "C" (posée par la migration, non modélisée par Prisma) : le btree
-/// ordinaire ci-dessous sert alors un `LIKE 'x%'`, impossible sous la collation de la base (`en_US.utf8`).
-model EncContratMot {
-  contratId String
-  contrat   EncContrat @relation(fields: [contratId], references: [id], onDelete: Cascade)
-  mot       String
-
-  @@id([contratId, mot])
-  @@index([mot, contratId])
-}
-
-/// Encaissement / versement (CDC §3.2, F1/F3) — un seul modèle pour toutes les voies de saisie ; seule F1 (source
-/// `FICHIER`, statut `A_CONFIRMER`) écrit dans ce commit. Montants figés à la CONFIRMATION (AA à AD, commission,
-/// honoraires, parts d'accessoires, exigibilité) : colonnes déjà présentes (schéma stable pour F5, commit ultérieur)
-/// mais TOUJOURS `null` ici, jamais renseignées par l'import.
-model EncEncaissement {
-  id                        String                @id @default(cuid())
-  /// NOTRE numéro (PAI-AAAA-NNNNNN, `encSequence.ts`) — attribué à la création, jamais réutilisé (D7).
-  paiementId                String                @unique
-  /// PaiementID DU FICHIER, s'il existe : anti-doublon SEULEMENT (D7/A1b), jamais notre identifiant. `@unique` sur
-  /// une colonne nullable = unique seulement quand renseignée (sémantique Postgres native).
-  paiementIdFichier         String?               @unique
-  contratId                 String
-  contrat                   EncContrat            @relation(fields: [contratId], references: [id], onDelete: Restrict)
-  brancheId                 String
-  branche                   EncBranche            @relation(fields: [brancheId], references: [id], onDelete: Restrict)
-  source                    EncSourceEncaissement
-  statut                    EncStatutEncaissement @default(A_CONFIRMER)
-  datePaiement              DateTime              @db.Date
-  mode                      String
-  /// `null` UNIQUEMENT pour le cas « référence manquante » (F1.4, décision du 2026-09-30) — un encaissement SAISI
-  /// (F3, hors de ce commit) l'exige toujours (CDC §3.2).
-  reference                 String?
-  Z                         Decimal               @db.Decimal(14, 2)
-  dateSaisie                DateTime
-  saisiParId                String
-  saisiPar                  User                  @relation("EncEncaissementSaisiPar", fields: [saisiParId], references: [id], onDelete: Restrict)
-  dateConfirmation          DateTime?
-  confirmeParId             String?
-  confirmePar               User?                 @relation("EncEncaissementConfirmePar", fields: [confirmeParId], references: [id], onDelete: Restrict)
-  datePriseEnCompte         DateTime?             @db.Date
-  ordrePriseEnCompte        Int?
-  motifNonReception         String?
-  nonRecuParId              String?
-  nonRecuPar                User?                 @relation("EncEncaissementNonRecuPar", fields: [nonRecuParId], references: [id], onDelete: Restrict)
-  nonRecuAt                 DateTime?
-  referenceGroupe           String?
-  groupeId                  String?
-  nonIdentifieId            String?
-  importId                  String?
-  import                    EncImport?            @relation(fields: [importId], references: [id], onDelete: Restrict)
-  importLigne               Int?
-  releveLigneId             String?
-  contrePasseId             String?               @unique
-  contrePasse               EncEncaissement?      @relation("EncEncaissementContrepassation", fields: [contrePasseId], references: [id], onDelete: Restrict)
-  contrePassePar            EncEncaissement?      @relation("EncEncaissementContrepassation")
-  motifContrePassation      String?
-  /// Figés à la confirmation (D9, F5 — commit ultérieur) : jamais renseignés par ce commit.
-  AA                        Decimal?              @db.Decimal(14, 2)
-  AB                        Decimal?              @db.Decimal(14, 2)
-  AC                        Decimal?              @db.Decimal(14, 2)
-  AD                        Decimal?              @db.Decimal(14, 2)
-  commission                Decimal?              @db.Decimal(14, 2)
-  honoraires                Decimal?              @db.Decimal(14, 2)
-  partAccessoiresTaux       Decimal?              @db.Decimal(7, 6)
-  partAccessoiresPartenaire Decimal?              @db.Decimal(14, 2)
-  partAccessoiresSim        Decimal?              @db.Decimal(14, 2)
-  moisExigibilite           DateTime?             @db.Date
-  dateLimiteReversement     DateTime?             @db.Date
-  estRegularisation         Boolean               @default(false)
-  beneficiaireHonorairesId  String?
-  /// Marquages « payé » hors application (F7, commit ultérieur) : date + référence par nature, jamais renseignés ici.
-  taxePayeeDate             DateTime?
-  taxePayeeReference        String?
-  commissionPayeeDate       DateTime?
-  commissionPayeeReference  String?
-  honorairesPayesDate       DateTime?
-  honorairesPayesReference  String?
-  accessoiresPayesDate      DateTime?
-  accessoiresPayesReference String?
-  aRegulariser              Boolean               @default(false)
-  observations              String?
-
-  signalementsExistant EncSignalement[] @relation("EncSignalementEncaissementExistant")
-  signalementsCree     EncSignalement[] @relation("EncSignalementEncaissementCree")
-
-  @@index([contratId, statut, ordrePriseEnCompte])
-  @@index([statut, datePaiement])
-  @@index([reference])
-  @@index([moisExigibilite])
-  @@index([datePriseEnCompte])
-  @@index([importId])
-}
-
-/// Import d'un fichier (CDC F1/F1.5/F5, §3.4 partiel) — un seul modèle pour les 3 types ; seul `PRODUCTION` est écrit
-/// par ce commit (`RELEVE` = F5, `REPRISE` = F1.5, hors périmètre). Le fichier est conservé comme preuve (D6) via
-/// `EncPieceJointe` (`fichierId`) — jamais dans le dépôt ni dans un test (données clients).
-model EncImport {
-  id                    String          @id @default(cuid())
-  type                  EncTypeImport
-  statut                EncStatutImport
-  nomFichier            String
-  sha256                String
-  fichierId             String?         @unique
-  fichier               EncPieceJointe? @relation(fields: [fichierId], references: [id], onDelete: Restrict)
-  brancheParDefautId    String?
-  brancheParDefaut      EncBranche?     @relation("EncImportBrancheParDefaut", fields: [brancheParDefautId], references: [id], onDelete: Restrict)
-  operateur             String?
-  /// Codes `EncBranche` lus dans la colonne « Branche » du fichier (tableau JSON trié, sans doublon), enregistrés au
-  /// moment de l'import (commit 4e). `null` : aucune branche lue dans le fichier (branche par défaut choisie à l'écran),
-  /// ou import antérieur à cette colonne — l'historique se rabat alors sur une reconstitution.
-  branchesFichier       Json?
-  /// Reprise (D10, F1.5, hors périmètre de ce commit) : jamais renseignées pour un import `PRODUCTION`.
-  basculeTaxe           DateTime?       @db.Date
-  basculeCommission     DateTime?       @db.Date
-  basculeHonoraires     DateTime?       @db.Date
-  basculeAccessoires    DateTime?       @db.Date
-  nbLignes              Int
-  totalPrimesTtc        Decimal?        @db.Decimal(14, 2)
-  nbContratsCrees       Int             @default(0)
-  nbContratsMaj         Int             @default(0)
-  nbPaiementsAConfirmer Int             @default(0)
-  nbATraiter            Int             @default(0)
-  importeParId          String
-  importePar            User            @relation("EncImportImportePar", fields: [importeParId], references: [id], onDelete: Restrict)
-  importeAt             DateTime
-  valideParId           String?
-  validePar             User?           @relation("EncImportValidePar", fields: [valideParId], references: [id], onDelete: Restrict)
-  valideAt              DateTime?
-
-  contratsCrees EncContrat[]      @relation("EncContratCreeParImport")
-  contratsMajs  EncContrat[]      @relation("EncContratMajParImport")
-  encaissements EncEncaissement[]
-  signalements  EncSignalement[]
-}
-
-/// Signalement (CDC §3.4, F1.4) — trace de chaque cas à traiter ou pour information levé par un import. `niveau`
-/// (sévérité, posée à la création) et `statut` (cycle de vie : démarre égal à `niveau`, `TRAITE` par un futur écran)
-/// sont deux champs DISTINCTS.
-model EncSignalement {
-  id                     String                @id @default(cuid())
-  importId               String
-  import                 EncImport             @relation(fields: [importId], references: [id], onDelete: Restrict)
-  contratId              String?
-  contrat                EncContrat?           @relation(fields: [contratId], references: [id], onDelete: Restrict)
-  /// `null` UNIQUEMENT si la ligne du fichier n'avait aucun numéro de police (cas hors tableau F1.4, ne bloque pas le
-  /// reste de l'import — décision du commit 4c).
-  numPolice              String?
-  brancheId              String?
-  branche                EncBranche?           @relation(fields: [brancheId], references: [id], onDelete: Restrict)
-  analyse                EncAnalyseSignalement
-  niveau                 EncNiveauSignalement
-  statut                 EncStatutSignalement
-  /// Paiement tel qu'indiqué dans le fichier (date/mode/référence/montant), pour les cas sans `EncEncaissement` créé.
-  paiementIndique        Json?
-  encaissementExistantId String?
-  encaissementExistant   EncEncaissement?      @relation("EncSignalementEncaissementExistant", fields: [encaissementExistantId], references: [id], onDelete: Restrict)
-  encaissementCreeId     String?
-  encaissementCree       EncEncaissement?      @relation("EncSignalementEncaissementCree", fields: [encaissementCreeId], references: [id], onDelete: Restrict)
-  primeAvant             Json?
-  primeApres             Json?
-  detail                 String
-  traiteParId            String?
-  traitePar              User?                 @relation("EncSignalementTraitePar", fields: [traiteParId], references: [id], onDelete: Restrict)
-  traiteAt               DateTime?
-  resolution             String?
-  creeAt                 DateTime              @default(now())
-
-  @@index([importId])
-  @@index([contratId])
-  @@index([statut])
-  /// Onglet « À vérifier » : signalements à traiter, plus anciens d'abord (commit 6-0).
-  @@index([statut, creeAt])
-  /// Fiche police : signalements d'une ligne rejetée, retrouvés par n° de police (commit 6-0).
-  @@index([numPolice])
 }
 
 // ---------------------------------------------------------------------------
@@ -2559,7 +2112,7 @@ model CptAudit {
   @@index([at])
 }
 
-/// Pièce jointe du module, séparée de PieceJointe et d'EncPieceJointe. Fichier déposé par une route d'upload propre au
+/// Pièce jointe du module, séparée de PieceJointe. Fichier déposé par une route d'upload propre au
 /// module (uploads/), métadonnées recalculées côté serveur depuis le fichier.
 model CptPieceJointe {
   id           String   @id @default(cuid())
@@ -2572,11 +2125,13 @@ model CptPieceJointe {
   deposeePar   User     @relation("CptPieceJointeDeposeePar", fields: [deposeeParId], references: [id], onDelete: Restrict)
   deposeeAt    DateTime @default(now())
 
-  import CptImport?
+  import             CptImport?
   /// Rattachements dont cette pièce est le reçu de confirmation du commercial (GC-5).
-  recusRattachements CptRattachement[] @relation("CptRattachementRecu")
+  recusRattachements CptRattachement[]   @relation("CptRattachementRecu")
   /// Déclarations de TCA dont cette pièce est la quittance (GC-8).
-  quittancesTca CptDeclarationTca[] @relation("CptDeclarationTcaQuittance")
+  quittancesTca      CptDeclarationTca[] @relation("CptDeclarationTcaQuittance")
+  /// Chèque dont cette pièce est la photo (GC-4f).
+  photoCheque        CptCheque?          @relation("CptChequePhoto")
 
   @@index([sha256])
 }
@@ -2592,6 +2147,8 @@ model CptPeriode {
   clotureePar   User?            @relation("CptPeriodeCloturePar", fields: [clotureeParId], references: [id], onDelete: Restrict)
   clotureeAt    DateTime?
   creeAt        DateTime         @default(now())
+  taches         CptTacheCloture[]
+  primesAcquises CptPrimeAcquise[]
 
   @@index([statut])
 }
@@ -2684,11 +2241,16 @@ model CptPartenaire {
   creeAt          DateTime @default(now())
   majAt           DateTime @updatedAt
 
-  clientsOrigine          CptClient[]     @relation("CptClientPartenaireOrigine")
-  conventions             CptConvention[] @relation("CptConventionPartenaire")
-  conventionsApporteur    CptConvention[] @relation("CptConventionApporteur")
-  conventionsBeneficiaire CptConvention[] @relation("CptConventionBeneficiaire")
-  contratsApportes        CptContrat[]    @relation("CptContratApporteur")
+  clientsOrigine          CptClient[]                   @relation("CptClientPartenaireOrigine")
+  conventions             CptConvention[]               @relation("CptConventionPartenaire")
+  conventionsApporteur    CptConvention[]               @relation("CptConventionApporteur")
+  conventionsBeneficiaire CptConvention[]               @relation("CptConventionBeneficiaire")
+  contratsApportes        CptContrat[]                  @relation("CptContratApporteur")
+  lignesRemuneration      CptLigneRemuneration[]        @relation("CptLigneRemunerationBeneficiaire")
+  decisionsRemuneration   CptDecisionModeRemuneration[] @relation("CptDecisionModeRemunerationPartenaire")
+  reglementsRecus         CptReglementPartenaire[]      @relation("CptReglementPartenaireDestinataire")
+  compensations           CptCompensation[]             @relation("CptCompensationPartenaire")
+  tropVerses              CptTropVerse[]
 }
 
 model CptClient {
@@ -2767,6 +2329,8 @@ model CptCompte {
   releves            CptReleve[]
   transfertsSortants CptTransfertInterne[] @relation("CptTransfertSource")
   transfertsEntrants CptTransfertInterne[] @relation("CptTransfertCible")
+  remisesDeCaisse    CptRemise[]           @relation("CptRemiseCaisse")
+  remisesRecues      CptRemise[]           @relation("CptRemiseBanque")
 
   @@index([type])
 }
@@ -2796,6 +2360,8 @@ model CptConvention {
   creePar        User                  @relation("CptConventionCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
   creeAt         DateTime              @default(now())
 
+  lignesRemuneration CptLigneRemuneration[]
+
   @@index([partenaireId, nature, dateEffet])
 }
 
@@ -2803,7 +2369,7 @@ model CptConvention {
 /// accents). `entite` = CLIENT, PARTENAIRE, PRODUIT (puis CONTRAT au lot GC-3) ; pas de clé étrangère : l'entrée est
 /// réécrite par la même transaction que la fiche (backend/src/cptRecherche.ts). La colonne `mot` est créée en collation « C »
 /// par la migration (Prisma ne la modélise pas, `migrate diff` ne la voit pas) : c'est ce qui permet à un btree ordinaire de
-/// servir `LIKE 'x%'`, comme `EncContratMot`.
+/// servir `LIKE 'x%'`, comme les autres index de mots.
 model CptMot {
   entite   String
   entiteId String
@@ -2889,6 +2455,11 @@ model CptContrat {
   modePaiementDeclare       String?
   referencePaiementDeclaree String?
   datePaiementDeclaree      DateTime?         @db.Date
+  /// Montants lus dans le bordereau à la création du contrat (C-39) ; nul = colonne absente ou vide, ou import antérieur.
+  commissionDeclaree        Decimal?          @db.Decimal(14, 2)
+  gestionDeclaree           Decimal?          @db.Decimal(14, 2)
+  /// Jour du passage à ANNULE ou RESILIE, posé par la base (C-43) ; nul = inconnu (avant la migration).
+  abandonneLe               DateTime?         @db.Date
   contratOrigineId          String?
   contratOrigine            CptContrat?       @relation("CptContratOrigine", fields: [contratOrigineId], references: [id], onDelete: Restrict)
   contratsSuivants          CptContrat[]      @relation("CptContratOrigine")
@@ -2897,10 +2468,15 @@ model CptContrat {
   creeParId                 String
   creePar                   User              @relation("CptContratCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
   creeAt                    DateTime          @default(now())
+  primesAcquises CptPrimeAcquise[]
   majAt                     DateTime          @updatedAt
 
   actes     CptActe[]
   echeances CptEcheance[]
+  actesEnAttente CptActeAttente[]
+
+  lignesRemuneration    CptLigneRemuneration[]
+  decisionsRemuneration CptDecisionModeRemuneration[]
 
   @@index([clientId])
   @@index([partenaireApporteurId])
@@ -2917,6 +2493,10 @@ model CptActe {
   contrat       CptContrat  @relation(fields: [contratId], references: [id], onDelete: Restrict)
   type          CptTypeActe
   date          DateTime    @db.Date
+  /// GC-10 10b : date d'effet du bordereau quand elle tombait dans un mois clôturé (`date` = premier jour de la période ouverte).
+  dateEffetOrigine DateTime? @db.Date
+  /// Fin de la période portée par la ligne du bordereau (GC-3d) ; nul pour un acte antérieur à ce lot.
+  periodeFin    DateTime?   @db.Date
   /// Montants SIGNÉS de l'acte (négatifs pour un retrait, une ristourne ou une annulation).
   primeNetteHt  Decimal     @default(0) @db.Decimal(14, 2)
   accessoiresHt Decimal     @default(0) @db.Decimal(14, 2)
@@ -2933,8 +2513,45 @@ model CptActe {
   creePar       User        @relation("CptActeCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
   creeAt        DateTime    @default(now())
 
+  /// La ligne du bordereau de cet acte déclarait un paiement (jamais une preuve, RG-01).
+  declarePaye Boolean @default(false)
+  /// Référence et date de paiement déclarées sur cette ligne (C-82) ; nulles pour un acte antérieur ou une ligne qui n'en portait pas.
+  referencePaiementDeclaree String?
+  datePaiementDeclaree      DateTime? @db.Date
+
+  attente              CptActeAttente?
+  echeancesCreees      CptEcheance[] @relation("CptEcheanceCreeeParActe")
+  echeancesAbandonnees CptEcheance[] @relation("CptEcheanceAbandonneeParActe")
+
   @@index([contratId, date])
   @@index([importId])
+  @@index([referencePaiementDeclaree])
+}
+
+/// Retrait ou annulation reçu avant sa date d'effet (C-58) : appliqué à cette date (acte alors créé), jamais avant. Seuls
+/// `traiteAt` et `acteId` se renseignent, une fois ; traité sans acte = devenu inapplicable (anomalie).
+model CptActeAttente {
+  id        String      @id @default(cuid())
+  contratId String
+  contrat   CptContrat  @relation(fields: [contratId], references: [id], onDelete: Restrict)
+  type      CptTypeActe
+  dateEffet DateTime    @db.Date
+  saisie    Json
+  /// Référence et date de paiement déclarées sur la ligne (C-82) : reportées sur l'acte à son application.
+  referencePaiementDeclaree String?
+  datePaiementDeclaree      DateTime? @db.Date
+  importId  String
+  import    CptImport   @relation("CptActeAttenteImport", fields: [importId], references: [id], onDelete: Restrict)
+  creeParId String
+  creePar   User        @relation("CptActeAttenteCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
+  creeAt    DateTime    @default(now())
+  traiteAt  DateTime?
+  acteId    String?     @unique
+  acte      CptActe?    @relation(fields: [acteId], references: [id], onDelete: Restrict)
+
+  @@unique([contratId, type, dateEffet])
+  @@index([traiteAt, dateEffet])
+  @@index([referencePaiementDeclaree])
 }
 
 /// Échéance d'un contrat. `montantRegle` est DÉNORMALISÉ : il n'est mis à jour que dans la transaction qui valide un
@@ -2955,14 +2572,33 @@ model CptEcheance {
   montantDu    Decimal         @db.Decimal(14, 2)
   montantRegle Decimal         @default(0) @db.Decimal(14, 2)
   etat         CptEtatEcheance @default(OUVERTE)
+  /// Jour du passage à ANNULEE, posé par la base (C-43) ; nul = inconnu (avant la migration).
+  abandonneeLe DateTime?       @db.Date
+  /// Date d'effet de la période de renouvellement à laquelle l'échéance appartient (GC-3d) ; nul = première période du contrat.
+  /// La convention de rémunération est celle en vigueur à cette date (C-31).
+  periodeEffet DateTime?       @db.Date
+  /// Acte qui a ajouté l'échéance (renouvellement, tranche, avenant, remplacement après retrait) ; nul = échéancier d'origine.
+  acteId             String?
+  acte               CptActe?     @relation("CptEcheanceCreeeParActe", fields: [acteId], references: [id], onDelete: Restrict)
+  /// Acte qui l'a abandonnée (retrait, annulation) ; jamais une échéance qui a reçu un encaissement (contrainte en base).
+  abandonActeId      String?
+  abandonActe        CptActe?     @relation("CptEcheanceAbandonneeParActe", fields: [abandonActeId], references: [id], onDelete: Restrict)
+  /// Échéance abandonnée que celle-ci remplace (réduction par retrait) : l'historique de l'échéancier.
+  remplaceEcheanceId String?      @unique
+  remplaceEcheance   CptEcheance? @relation("CptEcheanceRemplacement", fields: [remplaceEcheanceId], references: [id], onDelete: Restrict)
+  remplaceePar       CptEcheance? @relation("CptEcheanceRemplacement")
   creeAt       DateTime        @default(now())
   majAt        DateTime        @updatedAt
 
-  rattachements CptRattachement[]
-  lignesTaxeImputees CptLigneTaxe[] @relation("CptLigneTaxeImputeeSur")
-  lignesTaxe         CptLigneTaxe[] @relation("CptLigneTaxeEcheance")
+  rattachements      CptRattachement[]
+  lignesTaxeImputees CptLigneTaxe[]    @relation("CptLigneTaxeImputeeSur")
+  lignesTaxe         CptLigneTaxe[]    @relation("CptLigneTaxeEcheance")
+
+  lignesRemuneration CptLigneRemuneration[]
 
   @@unique([contratId, rang])
+  @@index([acteId])
+  @@index([abandonActeId])
   @@index([contratId, etat])
   @@index([etat, datePrevue])
 }
@@ -2989,6 +2625,7 @@ model CptImport {
 
   contrats  CptContrat[]  @relation("CptContratImport")
   actes     CptActe[]     @relation("CptActeImport")
+  actesEnAttente CptActeAttente[] @relation("CptActeAttenteImport")
   anomalies CptAnomalie[]
   /// Relevé produit par cet import (types RELEVE_*, GC-4) ; nul pour un bordereau de production.
   releve    CptReleve?
@@ -3064,6 +2701,8 @@ model CptEncaissement {
   /// Identifiant de la ligne chez l'opérateur (T_…, référence bancaire, « CHQ-… », reçu de caisse).
   referenceReleve      String
   dateValeur           DateTime              @db.Date
+  /// GC-10 10b : date du relevé quand la ligne est arrivée après la clôture de son mois (`dateValeur` = jour d'enregistrement).
+  dateOrigine          DateTime?             @db.Date
   /// Montant brut, toujours positif ; le sens vient de `typeFlux`.
   montant              Decimal               @db.Decimal(14, 2)
   /// Frais retenus par l'opérateur (relevés Wave) ; le net reçu est `montant - frais`.
@@ -3097,13 +2736,21 @@ model CptEncaissement {
   creeAt               DateTime              @default(now())
   majAt                DateTime              @updatedAt
 
-  lignesTaxe       CptLigneTaxe[]
+  lignesTaxe CptLigneTaxe[]
 
   transfertSortant CptTransfertInterne? @relation("CptTransfertSortant")
   transfertEntrant CptTransfertInterne? @relation("CptTransfertEntrant")
   cheque           CptCheque?
+  /// Ce débit de caisse est celui d'une remise ou d'un dépôt en banque (GC-4f).
+  remiseSortie     CptRemise?       @relation("CptRemiseSortie")
+  /// Ce chèque ou ce reçu de caisse figure sur un bordereau de remise (GC-4f).
+  remiseLigne      CptRemiseLigne?
   rattachements    CptRattachement[]
 
+  remboursementsTropVerse CptRecuperationTropVerse[]
+
+  pairesDoublonA CptPaireDoublon[] @relation("CptPaireDoublonA")
+  pairesDoublonB CptPaireDoublon[] @relation("CptPaireDoublonB")
   @@unique([compteId, referenceReleve])
   @@index([statut, dateValeur])
   @@index([compteId, dateValeur])
@@ -3138,6 +2785,7 @@ enum CptStatutRattachement {
 enum CptObjetControle {
   ENCAISSEMENT
   CONTRAT
+  ECART_REMUNERATION
 }
 
 /// Palier d'ancienneté : relance (7 jours), alerte (30), escalade (60), seuils lus dans `CptParametre`.
@@ -3158,6 +2806,13 @@ model CptAlerteControle {
   palier    CptPalierControle
   envoyeeAt DateTime?
   creeAt    DateTime          @default(now())
+  /// Montants d'une alerte d'écart de rémunération (C-39) ; nul pour les paliers de relance.
+  detail    Json?
+  /// Alerte d'écart marquée traitée (C-44) : les trois ensemble, une fois pour toutes.
+  traiteeAt       DateTime?
+  traiteeParId    String?
+  traiteePar      User?     @relation("CptAlerteControleTraiteePar", fields: [traiteeParId], references: [id], onDelete: Restrict)
+  motifTraitement String?
 
   @@unique([objet, objetId, palier])
   @@index([objet, palier])
@@ -3168,43 +2823,45 @@ model CptAlerteControle {
 /// rattachement VALIDE rend la prime payée (RG-01). Les champs qui décrivent la proposition ne changent jamais (trigger SQL), le statut
 /// n'avance que dans un sens, et la validation est contrôlée EN BASE (Σ validés ≤ encaissement et ≤ montant dû, sous verrou).
 model CptRattachement {
-  id                 String                 @id @default(cuid())
-  encaissementId     String
-  encaissement       CptEncaissement        @relation(fields: [encaissementId], references: [id], onDelete: Restrict)
-  echeanceId         String
-  echeance           CptEcheance            @relation(fields: [echeanceId], references: [id], onDelete: Restrict)
-  montant            Decimal                @db.Decimal(14, 2)
-  methode            CptMethodeRattachement
-  niveauPreuve       CptNiveauPreuve
-  statut             CptStatutRattachement  @default(PROPOSE)
+  id                      String                 @id @default(cuid())
+  encaissementId          String
+  encaissement            CptEncaissement        @relation(fields: [encaissementId], references: [id], onDelete: Restrict)
+  echeanceId              String
+  echeance                CptEcheance            @relation(fields: [echeanceId], references: [id], onDelete: Restrict)
+  montant                 Decimal                @db.Decimal(14, 2)
+  methode                 CptMethodeRattachement
+  niveauPreuve            CptNiveauPreuve
+  statut                  CptStatutRattachement  @default(PROPOSE)
   /// Propositions d'un même groupe (méthode 4) : elles se valident ensemble.
-  groupe             String?
+  groupe                  String?
   /// Phrase du moteur (ou du commercial pour une identification manuelle) qui explique la proposition.
-  justification      String
+  justification           String
   /// Nul = proposé par le moteur.
-  proposeParId       String?
-  proposePar         User?                  @relation("CptRattachementProposePar", fields: [proposeParId], references: [id], onDelete: Restrict)
-  confirmeParId      String?
-  confirmePar        User?                  @relation("CptRattachementConfirmePar", fields: [confirmeParId], references: [id], onDelete: Restrict)
-  confirmeAt         DateTime?
+  proposeParId            String?
+  proposePar              User?                  @relation("CptRattachementProposePar", fields: [proposeParId], references: [id], onDelete: Restrict)
+  confirmeParId           String?
+  confirmePar             User?                  @relation("CptRattachementConfirmePar", fields: [confirmeParId], references: [id], onDelete: Restrict)
+  confirmeAt              DateTime?
   /// Reçu de la confirmation : référence saisie et/ou pièce jointe (l'un des deux au moins).
-  recuReference      String?
-  recuPieceId        String?
-  recuPiece          CptPieceJointe?        @relation("CptRattachementRecu", fields: [recuPieceId], references: [id], onDelete: Restrict)
+  recuReference           String?
+  recuPieceId             String?
+  recuPiece               CptPieceJointe?        @relation("CptRattachementRecu", fields: [recuPieceId], references: [id], onDelete: Restrict)
   commentaireConfirmation String?
-  valideParId        String?
-  validePar          User?                  @relation("CptRattachementValidePar", fields: [valideParId], references: [id], onDelete: Restrict)
-  valideAt           DateTime?
-  rejeteParId        String?
-  rejetePar          User?                  @relation("CptRattachementRejetePar", fields: [rejeteParId], references: [id], onDelete: Restrict)
-  rejeteAt           DateTime?
-  motifRejet         String?
+  valideParId             String?
+  validePar               User?                  @relation("CptRattachementValidePar", fields: [valideParId], references: [id], onDelete: Restrict)
+  valideAt                DateTime?
+  rejeteParId             String?
+  rejetePar               User?                  @relation("CptRattachementRejetePar", fields: [rejeteParId], references: [id], onDelete: Restrict)
+  rejeteAt                DateTime?
+  motifRejet              String?
   /// Repris de l'ancien classeur à la mise en service (GC-11) : pas d'étape de confirmation.
-  reprise            Boolean                @default(false)
-  creeAt             DateTime               @default(now())
-  majAt              DateTime               @updatedAt
+  reprise                 Boolean                @default(false)
+  creeAt                  DateTime               @default(now())
+  majAt                   DateTime               @updatedAt
 
   lignesTaxe CptLigneTaxe[]
+  /// Annulation d'un rattachement validé (C-83) : le rattachement n'est pas modifié, il ne compte plus.
+  annulation CptAnnulationRattachement?
 
   @@index([encaissementId, statut])
   @@index([echeanceId, statut])
@@ -3250,9 +2907,9 @@ model CptTransfertInterne {
   creeAt                DateTime        @default(now())
 }
 
-/// Chèque reçu : de la réception à la remise en banque. L'encaissement n'existe qu'une fois le chèque remis sur un compte
-/// bancaire (`encaissementId` nul tant que le chèque est seulement reçu). Les espèces n'ont pas de table : un reçu de caisse
-/// est un encaissement du compte de type CAISSE.
+/// Chèque reçu : de la réception à la remise en banque, puis éventuellement impayé. Depuis GC-4f l'encaissement (compte de caisse)
+/// existe dès la réception et suit le circuit normal de rattachement ; la remise écrit un débit de caisse que le relevé de la banque
+/// vient apparier (virement interne). Les espèces n'ont pas de table : un reçu de caisse est un encaissement d'un compte CAISSE.
 model CptCheque {
   id               String           @id @default(cuid())
   encaissementId   String?          @unique
@@ -3263,6 +2920,13 @@ model CptCheque {
   montant          Decimal          @db.Decimal(14, 2)
   dateRemiseBanque DateTime?        @db.Date
   statut           CptStatutCheque  @default(RECU)
+  /// Photo du chèque, facultative (GC-4f).
+  pieceId          String?          @unique
+  piece            CptPieceJointe?  @relation("CptChequePhoto", fields: [pieceId], references: [id], onDelete: Restrict)
+  dateImpaye       DateTime?        @db.Date
+  motifImpaye      String?
+  impayeParId      String?
+  impayePar        User?            @relation("CptChequeImpayePar", fields: [impayeParId], references: [id], onDelete: Restrict)
   creeParId        String
   creePar          User             @relation("CptChequeCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
   creeAt           DateTime         @default(now())
@@ -3270,6 +2934,47 @@ model CptCheque {
 
   @@index([statut])
   @@index([numero])
+}
+
+enum CptTypeRemise {
+  CHEQUES
+  ESPECES
+}
+
+/// Remise de chèques ou dépôt d'espèces en banque (GC-4f). `sortie` est le débit écrit sur le compte de caisse : quand la ligne de
+/// crédit du relevé de la banque lui est appariée (virement interne de GC-4c), la remise est « retrouvée ». Jamais modifiée.
+model CptRemise {
+  id              String          @id @default(cuid())
+  type            CptTypeRemise
+  date            DateTime        @db.Date
+  compteCaisseId  String
+  compteCaisse    CptCompte       @relation("CptRemiseCaisse", fields: [compteCaisseId], references: [id], onDelete: Restrict)
+  compteBanqueId  String
+  compteBanque    CptCompte       @relation("CptRemiseBanque", fields: [compteBanqueId], references: [id], onDelete: Restrict)
+  /// Numéro du bordereau de la banque, s'il est connu.
+  numeroBordereau String?
+  total           Decimal         @db.Decimal(14, 2)
+  sortieId        String          @unique
+  sortie          CptEncaissement @relation("CptRemiseSortie", fields: [sortieId], references: [id], onDelete: Restrict)
+  creeParId       String
+  creePar         User            @relation("CptRemiseCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
+  creeAt          DateTime        @default(now())
+
+  lignes CptRemiseLigne[]
+
+  @@index([compteBanqueId, date])
+  @@index([date])
+}
+
+/// Un chèque ou un reçu de caisse ne figure que sur UN bordereau.
+model CptRemiseLigne {
+  id             String          @id @default(cuid())
+  remiseId       String
+  remise         CptRemise       @relation(fields: [remiseId], references: [id], onDelete: Restrict)
+  encaissementId String          @unique
+  encaissement   CptEncaissement @relation(fields: [encaissementId], references: [id], onDelete: Restrict)
+
+  @@index([remiseId])
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -3333,7 +3038,6 @@ model CptPromesse {
   @@index([clientId, statut])
   @@index([statut, datePromise])
 }
-
 
 // ---------------------------------------------------------------------------------------------------------------------
 // GC-8 : taxe sur les contrats (TCA). Moteur : backend/src/cptTaxe.ts ; écritures : backend/src/cptTaxeDb.ts.
@@ -3434,8 +3138,8 @@ model CptDeclarationTca {
   payePar          User?                   @relation("CptDeclarationTcaPayePar", fields: [payeParId], references: [id], onDelete: Restrict)
   payeAt           DateTime?
 
-  lignes  CptLigneTaxe[]
-  credits CptCreditTaxe[] @relation("CptCreditTaxeNe")
+  lignes           CptLigneTaxe[]
+  credits          CptCreditTaxe[] @relation("CptCreditTaxeNe")
   creditsRecuperes CptCreditTaxe[] @relation("CptCreditTaxeRecupere")
 
   @@index([statut])
@@ -3457,4 +3161,302 @@ model CptCreditTaxe {
 
   @@index([statut])
   @@index([declarationId])
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// GC-9 — Rémunération des partenaires (docs/compta-conception.md §5.7, §6.4). Migration `20261128090000_compta_remuneration`.
+// Les bordereaux des partenaires (GC-9d : `CptBordereauPartenaire`, `CptBordereauLigne`) ne sont PAS créés ici : en attente des
+// modèles de fichiers.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/// Moyen de paiement d'un règlement versé à un partenaire.
+enum CptModePaiementPartenaire {
+  VIREMENT
+  CHEQUE
+  ESPECES
+  MOBILE_MONEY
+  AUTRE
+}
+
+/// Ligne de rémunération (contrat, échéance, bénéficiaire, nature), FIGÉE à sa création : elle est l'ancre des affectations de
+/// règlements et de compensations. Seul le montant dû (`du`) y est enregistré ; exigible, payable, payé et restes ne sont JAMAIS
+/// stockés (calculés par backend/src/cptRemuneration.ts depuis les rattachements VALIDÉS et les affectations). Toutes les
+/// échéances d'un même (contrat, bénéficiaire, nature) sont créées ensemble, avec la même convention (reliquat exact). Jamais
+/// modifiée (trigger).
+model CptLigneRemuneration {
+  id                       String                @id @default(cuid())
+  contratId                String
+  contrat                  CptContrat            @relation(fields: [contratId], references: [id], onDelete: Restrict)
+  echeanceId               String
+  echeance                 CptEcheance           @relation(fields: [echeanceId], references: [id], onDelete: Restrict)
+  partenaireBeneficiaireId String
+  partenaireBeneficiaire   CptPartenaire         @relation("CptLigneRemunerationBeneficiaire", fields: [partenaireBeneficiaireId], references: [id], onDelete: Restrict)
+  nature                   CptNatureRemuneration
+  conventionId             String
+  convention               CptConvention         @relation(fields: [conventionId], references: [id], onDelete: Restrict)
+  du                       Decimal               @db.Decimal(14, 2)
+  creeParId                String
+  creePar                  User                  @relation("CptLigneRemunerationCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
+  creeAt                   DateTime              @default(now())
+
+  affectationsReglement    CptAffectationReglement[]
+  affectationsCompensation CptAffectationCompensation[]
+
+  affectationsReimputation CptAffectationReimputation[]
+
+  @@unique([contratId, echeanceId, partenaireBeneficiaireId, nature])
+  @@index([partenaireBeneficiaireId, nature])
+  @@index([echeanceId])
+  @@index([conventionId])
+}
+
+/// Décision du RFCRH sur le mode de règlement (« en une fois » ou « au prorata ») d'un contrat, pour un bénéficiaire et une
+/// nature, avec motif. Ajout seul (trigger) : la décision la plus récente l'emporte sur la convention.
+model CptDecisionModeRemuneration {
+  id           String                @id @default(cuid())
+  contratId    String
+  contrat      CptContrat            @relation(fields: [contratId], references: [id], onDelete: Restrict)
+  partenaireId String
+  partenaire   CptPartenaire         @relation("CptDecisionModeRemunerationPartenaire", fields: [partenaireId], references: [id], onDelete: Restrict)
+  nature       CptNatureRemuneration
+  mode         CptModeReglement
+  motif        String
+  creeParId    String
+  creePar      User                  @relation("CptDecisionModeRemunerationCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
+  creeAt       DateTime              @default(now())
+
+  @@index([partenaireId, nature])
+  @@index([contratId])
+}
+
+/// Règlement versé à un partenaire (`CPR-AAAA-NNNNNN`, C-11) : nature obligatoire, montant > 0, entièrement affecté à des lignes
+/// de la même nature (Σ des affectations = montant, contrôlé en base à la validation de la transaction). Jamais modifié (seules la
+/// pièce Odoo et sa date, d'abord vides, peuvent être renseignées une fois). `montantAvance` = part versée au-delà du payable,
+/// acceptée explicitement avec motif.
+model CptReglementPartenaire {
+  id                   String                    @id @default(cuid())
+  reference            String                    @unique
+  partenaireId         String
+  partenaire           CptPartenaire             @relation("CptReglementPartenaireDestinataire", fields: [partenaireId], references: [id], onDelete: Restrict)
+  nature               CptNatureRemuneration
+  montant              Decimal                   @db.Decimal(14, 2)
+  date                 DateTime                  @db.Date
+  mode                 CptModePaiementPartenaire
+  referenceReglement   String
+  pieceOdoo            String?
+  dateComptabilisation DateTime?                 @db.Date
+  /// Choix « en une fois / au prorata » décidé pour CE règlement (motif obligatoire) ; nul = règle de chaque ligne.
+  modeDerogation       CptModeReglement?
+  montantAvance        Decimal                   @default(0) @db.Decimal(14, 2)
+  motif                String?
+  creeParId            String
+  creePar              User                      @relation("CptReglementPartenaireCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
+  creeAt               DateTime                  @default(now())
+
+  affectations CptAffectationReglement[]
+  annulation   CptAnnulationRemuneration?
+
+  @@index([partenaireId, nature])
+  @@index([date])
+}
+
+/// Part d'un règlement affectée à une ligne (les montants exigibles les plus anciens d'abord). Jamais modifiée (trigger).
+model CptAffectationReglement {
+  id                  String                 @id @default(cuid())
+  reglementId         String
+  reglement           CptReglementPartenaire @relation(fields: [reglementId], references: [id], onDelete: Restrict)
+  ligneRemunerationId String
+  ligneRemuneration   CptLigneRemuneration   @relation(fields: [ligneRemunerationId], references: [id], onDelete: Restrict)
+  montant             Decimal                @db.Decimal(14, 2)
+
+  @@unique([reglementId, ligneRemunerationId])
+  @@index([ligneRemunerationId])
+}
+
+/// Compensation EXPLICITE entre deux natures d'un même partenaire : la seule voie de passage d'une nature à l'autre. Jamais
+/// automatique, motif obligatoire (10 caractères au moins). Jamais modifiée (trigger).
+model CptCompensation {
+  id           String                @id @default(cuid())
+  partenaireId String
+  partenaire   CptPartenaire         @relation("CptCompensationPartenaire", fields: [partenaireId], references: [id], onDelete: Restrict)
+  natureSource CptNatureRemuneration
+  natureCible  CptNatureRemuneration
+  montant      Decimal               @db.Decimal(14, 2)
+  motif        String
+  valideeParId String
+  valideePar   User                  @relation("CptCompensationValideePar", fields: [valideeParId], references: [id], onDelete: Restrict)
+  creeAt       DateTime              @default(now())
+
+  affectations CptAffectationCompensation[]
+  annulation   CptAnnulationRemuneration?
+
+  @@index([partenaireId])
+}
+
+/// Effet d'une compensation sur les lignes : montant NÉGATIF sur les lignes de la nature source (l'avance reprise), POSITIF sur
+/// celles de la nature cible. Σ des positifs = Σ des négatifs = montant de la compensation (contrôlé en base).
+model CptAffectationCompensation {
+  id                  String               @id @default(cuid())
+  compensationId      String
+  compensation        CptCompensation      @relation(fields: [compensationId], references: [id], onDelete: Restrict)
+  ligneRemunerationId String
+  ligneRemuneration   CptLigneRemuneration @relation(fields: [ligneRemunerationId], references: [id], onDelete: Restrict)
+  montant             Decimal              @db.Decimal(14, 2)
+
+  @@unique([compensationId, ligneRemunerationId])
+  @@index([ligneRemunerationId])
+}
+
+/// Annulation tracée d'un règlement OU d'une compensation (Q22, C-38) : ajout seul, une seule par opération. Une seule table pour
+/// les deux types : mêmes champs, mêmes gardes, une seule relation vers l'auteur. L'opération annulée ne compte plus dans le payé.
+model CptAnnulationRemuneration {
+  id                   String                  @id @default(cuid())
+  reglementId          String?                 @unique
+  reglement            CptReglementPartenaire? @relation(fields: [reglementId], references: [id], onDelete: Restrict)
+  compensationId       String?                 @unique
+  compensation         CptCompensation?        @relation(fields: [compensationId], references: [id], onDelete: Restrict)
+  date                 DateTime                @db.Date
+  motif                String
+  /// « Aucun versement n'a eu lieu, ou il a été rejeté par la banque » : exigé pour un règlement.
+  sansVersement        Boolean                 @default(false)
+  /// « Le versement a bien été fait » (C-42) : l'annulation crée la créance trop-versé dans la même transaction.
+  versementEffectue    Boolean                 @default(false)
+  pieceOdoo            String?
+  dateComptabilisation DateTime?               @db.Date
+  creeParId            String
+  creePar              User                    @relation("CptAnnulationRemunerationCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
+  creeAt               DateTime                @default(now())
+  tropVerse            CptTropVerse?
+}
+
+enum CptTypeRecuperation {
+  REMBOURSEMENT
+  REIMPUTATION
+}
+
+/// Créance de SIM sur un partenaire : somme réellement versée à tort (C-42). Ajout seul ; ce qui reste à récupérer est calculé.
+model CptTropVerse {
+  id           String                    @id @default(cuid())
+  partenaireId String
+  partenaire   CptPartenaire             @relation(fields: [partenaireId], references: [id], onDelete: Restrict)
+  /// Annulation « versement fait » d'origine : une seule créance par annulation.
+  annulationId String                    @unique
+  annulation   CptAnnulationRemuneration @relation(fields: [annulationId], references: [id], onDelete: Restrict)
+  montant      Decimal                   @db.Decimal(14, 2)
+  date         DateTime                  @db.Date
+  creeParId    String
+  creePar      User                      @relation("CptTropVerseCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
+  creeAt       DateTime                  @default(now())
+
+  recuperations CptRecuperationTropVerse[]
+
+  @@index([partenaireId])
+}
+
+/// Récupération d'une créance : remboursement bancaire (part « pas une prime » d'un encaissement) ou réimputation sur le net payable.
+model CptRecuperationTropVerse {
+  id             String                 @id @default(cuid())
+  tropVerseId    String
+  tropVerse      CptTropVerse           @relation(fields: [tropVerseId], references: [id], onDelete: Restrict)
+  type           CptTypeRecuperation
+  montant        Decimal                @db.Decimal(14, 2)
+  date           DateTime               @db.Date
+  motif          String
+  encaissementId String?
+  encaissement   CptEncaissement?       @relation(fields: [encaissementId], references: [id], onDelete: Restrict)
+  nature         CptNatureRemuneration?
+  creeParId      String
+  creePar        User                   @relation("CptRecuperationTropVerseCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
+  creeAt         DateTime               @default(now())
+
+  affectations CptAffectationReimputation[]
+
+  @@index([tropVerseId])
+  @@index([encaissementId])
+}
+
+model CptAffectationReimputation {
+  id                  String                   @id @default(cuid())
+  recuperationId      String
+  recuperation        CptRecuperationTropVerse @relation(fields: [recuperationId], references: [id], onDelete: Restrict)
+  ligneRemunerationId String
+  ligneRemuneration   CptLigneRemuneration     @relation(fields: [ligneRemunerationId], references: [id], onDelete: Restrict)
+  montant             Decimal                  @db.Decimal(14, 2)
+
+  @@unique([recuperationId, ligneRemunerationId])
+  @@index([ligneRemunerationId])
+}
+
+/// Annulation d'un rattachement VALIDÉ (C-83) : ajout seul, une seule par rattachement, jamais par le validateur ni le confirmateur.
+/// Seule la pièce Odoo de contre-passation, d'abord vide, se renseigne une fois ; suppression impossible (TRUNCATE avant la mise en service).
+model CptAnnulationRattachement {
+  id                   String          @id @default(cuid())
+  rattachementId       String          @unique
+  rattachement         CptRattachement @relation(fields: [rattachementId], references: [id], onDelete: Restrict)
+  date                 DateTime        @db.Date
+  motif                String
+  pieceOdoo            String?
+  dateComptabilisation DateTime?       @db.Date
+  creeParId            String
+  creePar              User            @relation("CptAnnulationRattachementCreePar", fields: [creeParId], references: [id], onDelete: Restrict)
+  creeAt               DateTime        @default(now())
+}
+
+/// Anomalie DÉTECTÉE (calculée à l'affichage) marquée traitée (GC-10 10a) : ajout seul, unique par (type, clé du fait). La photo du fait
+/// au moment du traitement reste consultable même quand il n'est plus détecté.
+model CptTraitementAnomalie {
+  id           String   @id @default(cuid())
+  type         String
+  cle          String
+  fait         Json
+  motif        String
+  traiteeParId String
+  traiteePar   User     @relation("CptTraitementAnomalieTraitePar", fields: [traiteeParId], references: [id], onDelete: Restrict)
+  traiteeAt    DateTime @default(now())
+
+  @@unique([type, cle])
+  @@index([type, traiteeAt])
+}
+
+/// Paire CANDIDATE de double comptage entre comptes (GC-10 10a-d), inscrite par un trigger à la création de l'encaissement : les champs
+/// qui la forment ne changent jamais ; son éligibilité (type de flux, part « pas une prime », compte) se lit à l'affichage.
+model CptPaireDoublon {
+  encaissementAId String
+  encaissementA   CptEncaissement @relation("CptPaireDoublonA", fields: [encaissementAId], references: [id], onDelete: Cascade)
+  encaissementBId String
+  encaissementB   CptEncaissement @relation("CptPaireDoublonB", fields: [encaissementBId], references: [id], onDelete: Cascade)
+  motif           String
+
+  @@id([encaissementAId, encaissementBId])
+  @@index([encaissementBId])
+}
+
+/// GC-10 10b : tâche de clôture telle qu'elle était au moment de la clôture du mois (historique, ajout seul).
+model CptTacheCloture {
+  id        String     @id @default(cuid())
+  periodeId String
+  periode   CptPeriode @relation(fields: [periodeId], references: [id], onDelete: Restrict)
+  code      String
+  libelle   String
+  etat      String
+  reste     Int
+  bloquante Boolean
+  rang      Int
+
+  @@unique([periodeId, code])
+}
+
+/// GC-10 10b : prime acquise / non acquise d'un contrat à la clôture d'un mois (C-6, méthode provisoire Q8). INFORMATIVE : aucun calcul
+/// ne la relit. Ajout seul.
+model CptPrimeAcquise {
+  id         String     @id @default(cuid())
+  periodeId  String
+  periode    CptPeriode @relation(fields: [periodeId], references: [id], onDelete: Restrict)
+  contratId  String
+  contrat    CptContrat @relation(fields: [contratId], references: [id], onDelete: Restrict)
+  acquise    Decimal    @db.Decimal(14, 2)
+  nonAcquise Decimal    @db.Decimal(14, 2)
+
+  @@unique([periodeId, contratId])
+  @@index([contratId])
 }

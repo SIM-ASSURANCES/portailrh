@@ -5385,7 +5385,7 @@ Correction directe demandée après la tâche ci-dessus : la pastille
 `bg-white/15` contenant le logo (petit badge, `<Image src="/logo-sim-blanc.svg">`)
 jugée incohérente avec le seul autre endroit du portail qui affiche déjà le
 logo sur un fond bleu plein — le bandeau hero de FeedbackApp
-(`FeedbackHero()`, `app/feedback/page.tsx`), qui utilise un **grand
+(`FeedbackHero()`, `(dashboard)/feedback/page.tsx`), qui utilise un **grand
 filigrane pâle** du pictogramme en arrière-plan, pas un badge. Demande :
 reproduire exactement ce traitement sur les 4 cartes "Vos accès".
 
@@ -5543,7 +5543,7 @@ la latence réelle hors de cet artefact.
 > - **Architecture technique, sécurité & scalabilité** : [docs/POINTAGE_ARCHITECTURE.md](docs/POINTAGE_ARCHITECTURE.md).
 > - **Guide d'utilisation et règles fonctionnelles** : [docs/GUIDE_FONCTIONNEL_POINTAGE.md](docs/GUIDE_FONCTIONNEL_POINTAGE.md).
 
-Module complet de gestion des temps de présence, retards, départs anticipés et absences du personnel, développé et durci par Thierry Kouame.
+Module complet de gestion des temps de présence, retards, départs anticipés, absences **et congés** du personnel, développé et durci par Thierry Kouame. Depuis la fusion (2026-12-17), les Congés sont une fonction de ce module : voir la section 21, les permissions `pointage.*_conge`, les routes `/pointage/conges/**` et la file unique `/pointage/a-decider`.
 
 ### 1. Modèle de données & Rôles
 - **Modèles Prisma** ([backend/prisma/schema.prisma](backend/prisma/schema.prisma)) : `Pointage` (sources `QR_CODE`, `ORDINATEUR`, `RH_EXCEPTIONNEL`, `GEOLOCALISATION`), `ParametrageHoraire` (horaires et coordonnées GPS bureau), `CorrectionPointage` (registre d'audit transparent, zéro édition silencieuse), `Absence` (`A_CONTROLER`, `CONFIRMEE`, `JUSTIFIEE`), `JourFerie` (jours chômés), **`JustificationPointage`** (Pointage V2 : une par retard ou départ anticipé, statuts `EN_ATTENTE`/`SOUMISE`/`ACCEPTEE`/`REFUSEE`/`NON_JUSTIFIEE`, décideur = responsable du service, **repli RH = un autre compte dont le rôle porte `pointage.corriger_pointage`, dernier recours le DG (`treso.decider_dg`)**, voir section 14 ; `Pointage.motif` n'est plus écrit, gardé pour l'historique).
@@ -5554,7 +5554,7 @@ Module complet de gestion des temps de présence, retards, départs anticipés e
 - **Fallback Géolocalisation GPS (Formule de Haversine)** : Si l'agent est hors réseau Wi-Fi, calcul automatique de la distance au siège SIM Assurances (`bureauLatitude`, `bureauLongitude`, `rayonAutorise` configurable entre 30m et 200m). Filtre de précision GPS (seuil 150m max) et alerte de sécurité instantanée aux RH en cas de tentative hors périmètre.
 
 ### 3. Parcours Collaborateur & Temps Réel
-- **Composant adaptatif** (`SmartPointage.tsx`) : Détection automatique du statut journalier (arrivée, départ). **Plus aucun motif au pointage** (Pointage V2, lots 3 à 5) : retard au-delà de la tolérance enregistré immédiatement, départ anticipé confirmé explicitement ; justification ensuite via `/pointage/justifier/[pointageId]`, décision sur `/pointage/justifications`, relances par la tâche planifiée `/api/cron/relances-justification` (toutes les 5 min, `CRON_SECRET`). Voir sections 7 à 11 ci-dessous.
+- **Composant adaptatif** (`SmartPointage.tsx`) : Détection automatique du statut journalier (arrivée, départ). **Plus aucun motif au pointage** (Pointage V2, lots 3 à 5) : retard au-delà de la tolérance enregistré immédiatement, départ anticipé confirmé explicitement ; justification ensuite via `/pointage/justifier/[pointageId]`, décision sur `/pointage/a-decider` (ex-`/pointage/a-decider`, file unifiée depuis le lot 5 de la fusion), relances par la tâche planifiée `/api/cron/relances-justification` (toutes les 5 min, `CRON_SECRET`). Voir sections 7 à 11 ci-dessous.
 - **Pointage Mobile par QR Code** (`/pointage/qr` -> `/pointage/pointer?source=QR_CODE`) : Scan sécurisé à l'accueil de l'entreprise.
 - **Synchronisation Server-Sent Events (SSE)** (`/api/pointage/stream`) : Tout pointage actualise instantanément les compteurs et listes des tableaux de bord RH sans rechargement.
 
@@ -5626,14 +5626,14 @@ collaborateur trouve sa justification à faire dans « Mon historique ».
   statut lu (deux décisions simultanées : une seule passe, l'autre reçoit « déjà acceptée ») ; une `HistoriqueEntry`
   `entity: "JustificationPointage"` par transition (`soumission_`, `acceptation_`, `refus_justification`), entité
   ajoutée à `ENTITES_HISTORIQUE_POINTAGE` (`reinitialisation.ts`). Lecture et décideur : `frontend/src/lib/justificationsPointage.ts`.
-- **Notifications** (`IMPORTANT`, catégorie `POINTAGE`) : à la soumission, le responsable (lien `/pointage/justifications`)
+- **Notifications** (`IMPORTANT`, catégorie `POINTAGE`) : à la soumission, le responsable (lien `/pointage/a-decider` (ex-`/pointage/a-decider`, file unifiée depuis le lot 5 de la fusion))
   ou, cas RH, `notifyByPermission(PERMISSION_RH_POINTAGE)` sauf le collaborateur ; à la décision, le collaborateur (lien
   vers sa page de justification, motif du refus).
 - **Écrans** :
   - `/pointage/justifier/[pointageId]` : propriétaire du pointage avec `pointage.pointer` (sinon 404) ; date, heure,
     minutes de retard ou départ, statut, motif, refus éventuel, et qui examinera (responsable nommé ou « la RH ») ;
     formulaire tant que le statut le permet.
-  - `/pointage/justifications` : file du décideur actuel (filtrée en code), Accepter / Refuser avec motif ; onglet
+  - `/pointage/a-decider` (ex-`/pointage/a-decider`, file unifiée depuis le lot 5 de la fusion) : file du décideur actuel (filtrée en code), Accepter / Refuser avec motif ; onglet
     « Traitées » (décisions prises par ce compte, ou sur des collaborateurs dont il est aujourd'hui décideur). Accès :
     responsable d'au moins un service ou `PERMISSION_RH_POINTAGE`. Menu « Justifications » avec compteur ; la branche
     Pointage reste visible pour un responsable sans permission `pointage.*`.
@@ -5783,7 +5783,7 @@ Aucune migration, aucune permission nouvelle.
   décident à la place d'un responsable présent ; le DG ne décide pas au niveau RH.
 - **Notifications** : `destinatairesDecideur` (pur) → responsable, sinon comptes RH, sinon DG, toujours sans le
   collaborateur ; utilisé par la soumission et par la tâche de relances. Le DG n'est notifié que dans le repli.
-- **Écran** `/pointage/justifications` : `estDecideurJustifications` admet aussi le DG quand le repli est possible (au
+- **Écran** `/pointage/a-decider` (ex-`/pointage/a-decider`, file unifiée depuis le lot 5 de la fusion) : `estDecideurJustifications` admet aussi le DG quand le repli est possible (au
   plus un compte RH actif) ou s'il a déjà décidé ; carte « décision DG (aucun autre compte RH) ». Page du collaborateur :
   « examinée par le DG ».
 - **Menu « Justifications »** (`compteurMenuJustifications`, pur ; `compteurMenuJustificationsSession`) : un compte RH
@@ -5810,7 +5810,7 @@ Plan : `docs/PLAN_FIABILISATION_POINTAGE.md`. Les tâches planifiées vivent **d
 - **Logique pure** `backend/src/planificateur.ts` (14 tests, horloge simulée) : `tachesDues(now, dernieres)`, `dernierCreneau`,
   `prochaineExecution`, `tacheEnRetard`, `libelleBilan`, `erreurCourte`. Cadence (heure locale du serveur = Abidjan) :
   relances toutes les 5 minutes (créneaux alignés sur les multiples de 5), absences lundi-vendredi 17:30 et 20:00, purge
-  quotidienne 03:00, rappels des congés en attente lundi-vendredi 08:30 (Module Congés). Une tâche est due quand le créneau le plus récent passé n'est couvert par aucune exécution
+  quotidienne 03:00 (journaux et traces de quota FeedbackApp), rappels des congés en attente lundi-vendredi 08:30 (section 21 du module Pointage). Une tâche est due quand le créneau le plus récent passé n'est couvert par aucune exécution
   (`debut` ≥ créneau, tous statuts) : rattrapage automatique après arrêt, pas de doublon avec un déclenchement manuel.
 - **Exécution** `frontend/src/lib/taches/` : `relancesJustification.ts`, `absences.ts`, `purge.ts`, `rappelsConges.ts` (logique des anciennes
   routes, sans duplication) ; `executer.ts` (`executerTache(tache, declenchement)`, SEUL point d'exécution : verrou
@@ -5854,7 +5854,8 @@ que dans les logs du serveur).
 
 ### 17. Fiabilisation du pointage — phase 5 : « Mon équipe » du responsable (2026-10-14)
 
-- **Accès** : être **responsable ACTUEL d'au moins un service** (`Service.responsableId`, désignation dans Admin > Services) — **aucune permission**.
+- **Accès** : être **responsable ACTUEL d'au moins un service** (`Service.responsableId`, désignation dans Admin > Services) **ET** porter
+  `pointage.consulter_equipe` sur son rôle (2026-12-18, voir « Droits du responsable » en section 21).
   Revérifié côté serveur sur chaque page (`chargerEquipeResponsable`, `frontend/src/lib/equipe.ts`, relu à chaque requête : un changement de
   responsable ou de service prend effet immédiatement) ; sinon `notFound()` (404). Entrée de menu « Mon équipe » (`NavFlags.canVoirMonEquipe`,
   branche Pointage) visible à cette seule condition.
@@ -5862,7 +5863,7 @@ que dans les logs du serveur).
   le périmètre du reporting RH). La RH garde sa vue globale ; le DG voit son service (Direction DG) comme tout responsable.
 - **`/pointage/mon-equipe`** : *Aujourd'hui* (état de chaque membre — `etatJourMembre`, `backend/src/equipe.ts`, 7 tests : à l'heure, en retard + minutes,
   parti en avance, absence autorisée, absent, jour non ouvré, pas encore pointé —, arrivée, départ, état de la justification) ; *À décider* (compteur
-  `compteurMenuJustificationsSession`, lien vers `/pointage/justifications`) ; *Sur la période* (GET `du`/`au`, mois en cours par défaut, `periodeEquipe`) :
+  `compteurMenuJustificationsSession`, lien vers `/pointage/a-decider` (ex-`/pointage/a-decider`, file unifiée depuis le lot 5 de la fusion)) ; *Sur la période* (GET `du`/`au`, mois en cours par défaut, `periodeEquipe`) :
   retards, minutes, départs anticipés, absences, justifications refusées ou non justifiées, lien « Historique ».
   **`/pointage/mon-equipe/[userId]`** : historique d'un membre en LECTURE SEULE (404 pour tout compte qui n'en est pas le responsable, lui-même compris).
 - **Aucun second calcul** : la lecture de la page « Présence du jour » de la RH a été EXTRAITE dans `frontend/src/lib/presenceJour.ts`
@@ -5931,73 +5932,298 @@ Distincte de la réinitialisation globale (« Réinitialisation avant mise en pr
   Les autres fichiers (réinitialisation, profil, gabarits, invitation) utilisent maintenant la même règle ; ne plus écrire `process.env.… || "http://localhost:3000"` dans un fichier.
 - **Limite en dev** : le retour après connexion reste validé contre l'origine `AUTH_URL` (open redirect) ; pour tester le lien d'un e-mail depuis un téléphone jusqu'à la page demandée, mettre `AUTH_URL` à l'adresse réseau (ex. `http://192.168.1.49:3000`), sinon le téléphone retombe sur l'accueil après connexion.
 
-## Module FeedbackApp — anonymat total
+### 21. Congés (fusionnés dans ce module — lots 1 à 6 du plan de fusion)
 
-Troisième module : permet à QUICONQUE (employé connecté ou visiteur sans
-compte) de laisser un message constructif anonyme sur un employé nommé du
-portail. **Tranche A seulement implémentée à ce stade** : page publique de
-soumission (`/feedback/nouveau`) et de consultation (`/feedback`), sans
-compte. La soumission par un employé déjà connecté (`source: INTERNAL`)
-est prévue mais pas encore construite (colonne déjà en place pour éviter
-une migration supplémentaire).
+> **Fusion Pointage/Congés : lots 0 à 7 faits (2026-12-18) ; **recette exécutée côté automatisé** (cas ★ : 50 réussis sur 55 ; ouverts : B3 et M2 manuels, N1 à cause de l'écart E-2 étranger à la fusion, P1 image Docker à refaire en pré-production, P5 après déploiement) — **le déploiement n'est pas décidé** : la décision GO / NO-GO et les signatures appartiennent aux responsables (plan : [docs/PLAN_FUSION_MODULE_RH.md](docs/PLAN_FUSION_MODULE_RH.md), recette : [docs/RECETTE_FUSION_MODULE_RH.md](docs/RECETTE_FUSION_MODULE_RH.md)).**
+> **Lot 1 fait (2026-12-17) : il n'existe plus de module « conges » ; ses 4 permissions sont sous le module `pointage` avec de NOUVELLES clés** —
+> `conges.soumettre` → `pointage.demander_conge`, `conges.valider_rh` → `pointage.valider_conge`, `conges.annuler` → `pointage.annuler_conge`,
+> `conges.consulter_tous` → `pointage.consulter_conges` (migration `20261217090000_fusion_conges_dans_pointage`, source unique
+> `backend/src/pointagePermissions.ts`, constantes `POINTAGE_PERM`). Les 9 permissions `pointage.*` d'origine ne changent pas. Cette section et l'aide-mémoire
+> utilisent déjà les nouvelles clés ; les passages historiques (lots Q, N+O, T…) peuvent encore citer les anciennes. **Ne jamais écrire `"conges.…"` dans le code** :
+> un test (`pointagePermissions.test.ts`) l'interdit. Les 4 clés de congés sont non délégables (`PERMISSIONS_DECISION_NON_DELEGABLES`). Base de référence du lot 0 : `e2e/reference-fusion/`.
+> **Lot 2 fait (2026-12-17) — noyau commun** : `backend/src/pointageCircuit.ts` (pur) est l'UNIQUE implémentation de la chaîne responsable → RH → DG ; `justificationPointage.ts` et
+> `circuitConge.ts` lui délèguent mais gardent leurs messages et leurs permissions RH (`pointage.corriger_pointage` pour les justifications, `pointage.valider_conge` pour les congés).
+> Le repli DG lit UNE constante, `PERMISSION_DG_REPLI` = `treso.decider_dg` (seul littéral Trésorerie, exception documentée, test). `pointageCircuitDb.ts` : `comptesActifsAvecPermission`.
+> `pointageJoursOuvres.ts` (règle unique du jour non ouvré ; risque latent hors serveur UTC, voir plan § 10), `pointageAbsence.ts` (source unique de l'absence autorisée, ex-`congesPointage.ts`
+> + `absencesDebut.ts`), `pointageNotifications.ts` ; `notifierDecideurJustification` (`lib/justificationsPointage.ts`) route les alertes au décideur. **Indépendance** : aucun import
+> Trésorerie ↔ Pointage dans `backend/src` (`circuitReorientationAbsence.ts` = copie Trésorerie, tests de parité et d'indépendance). **`pointage.gerer_jours_feries` créée** (migration
+> `20261217100000`, donnée par permission sœur à RH et DG ; vérifiée par l'écran `pointage/rh/calendrier`, lecture seule sans elle). **Lot 3 fait** : fichiers de congés renommés en `pointageConge*` (backend) et
+> `lib/pointage/conges/*` (frontend). **Lot 4 fait** : les écrans de congés sont sous `/pointage/conges/**` et l'export sous `/api/pointage/conges/export` ;
+> toutes les adresses viennent de `backend/src/pointageRoutes.ts` (`ROUTES_CONGES`, `routeConge(id)`…, plus aucune adresse `/conges` écrite à la main : test) ; les ANCIENNES adresses
+> redirigent en 308 (liste dans `frontend/redirections-pointage.mjs`, lue par `next.config.ts`, conservée indéfiniment) ; `/conges` est ajouté aux préfixes de retour après connexion
+> (`cheminRetour.ts`). **Lot 5 fait** : une seule branche de menu « Pointage de Présence » (plus de branche « Congés »), UNE file « À décider » `/pointage/a-decider` (sections Justifications et Congés ; `/pointage/justifications` et les anciennes files congés y redirigent ; compteur = somme ; section vide masquée), jours de congé en lecture seule dans « Mon historique ». Tâches, réinitialisation, journal et documentation : lot 6, **pas encore fait**.
 
-### Règle absolue : anonymat structurel de l'auteur
+La RH a son propre logiciel de congés (décision du 19/10). Le portail sert seulement à **demander** un congé, le **faire valider** (responsable du
+service, puis RH) et **ne compter aucune absence** pendant le congé. **Retirés** : soldes, types de congé, date d'embauche, pièces jointes,
+permissions de quelques heures (l'ancien module « Permissions d'absence » n'existe plus). Statuts (`StatutDemandeConge`) : `EN_ATTENTE_RESPONSABLE`,
+`EN_ATTENTE_RH`, `MODIFICATION_DEMANDEE`, `VALIDEE`, `REJETEE`, `ANNULEE`. Référence `CNG-AAAAMM-NNNN` (`genererReferenceConge`, sous verrou).
+Règles pures : `backend/src/pointageConge.ts`, `pointageCongeCalcul.ts`, `pointageCongePasse.ts` ; écritures (une transaction, `RefusConge` annule tout) : `pointageCongeDb.ts` (fichiers renommés au lot 3 de la fusion ; les passages historiques de ce document gardent leurs anciens noms : `circuitConge`, `congesDb`, `congesCalcul`, `congesPasse`, `congesRappels`, `congesVueEnsemble`).
 
-**Aucune donnée permettant d'identifier l'auteur d'un message ne doit
-JAMAIS être stockée, ni même transiter dans un log serveur.** Cette règle
-prime sur tout le reste du module et a été vérifiée à chaque étape,
-au-delà de la simple relecture de code :
+#### Règles R1 à R14
 
-- **Modèle `Feedback`** (`backend/prisma/schema.prisma`) — colonnes :
-  `id`, `content`, `recipientId`, `source`, `submittedAt`, `isModerated`,
-  `motifModeration`, `moderatedById`/`moderatedAt` (traçabilité de
-  l'ACTION DE MODÉRATION elle-même, RH/DG — sans rapport avec l'auteur du
-  message). **Aucune colonne** `authorId`/`authorIp`/`authorSession` ni
-  équivalent, sous aucune forme.
-- **`submittedAt` est une colonne SQL `DATE`** (`@db.Date`, jamais
-  `TIMESTAMP`) — garantie posée au niveau du **schéma**, pas seulement par
-  convention applicative : aucune heure/minute/seconde n'est
-  physiquement stockable, même par erreur d'un futur appelant. Vérifié en
-  base après une soumission réelle : `submittedAt` vaut exactement
-  `AAAA-MM-JJT00:00:00.000Z` et `information_schema.columns` confirme
-  `data_type: "date"` (pas `timestamp`).
-- **Aucun cookie posé pour un visiteur anonyme** — `/feedback` et
-  `/feedback/nouveau` sont exclus du **`matcher`** de `frontend/src/proxy.ts`
-  lui-même (pas seulement autorisés dans le callback `authorized` de
-  `auth.config.ts`). Un chemin simplement "autorisé" par `authorized`
-  passe quand même par le wrapper `NextAuth(...).auth`, qui pose ses
-  propres cookies (`authjs.csrf-token`, `authjs.callback-url`) sur
-  **toute** requête qu'il traite, y compris une requête finalement
-  autorisée — **constaté empiriquement** lors de la construction de ce
-  module (`Set-Cookie` présent malgré `authorized` renvoyant `true`).
-  Seule l'exclusion du matcher empêche réellement le middleware de
-  s'exécuter. Vérifié par inspection réseau réelle (pas supposée) : GET
-  et POST (soumission) sur les deux routes renvoient zéro `Set-Cookie`,
-  alors que `/login` et toute route protégée (ex: `/pointage/pointer`)
-  continuent d'en recevoir normalement. Ancré avec `$` dans le matcher
-  (pas de préfixe libre) pour ne jamais lever l'authentification d'une
-  future route interne du module, ex: `/feedback/interne` (Tranche B).
-- **Aucune IP journalisée** — `soumettreFeedbackAction`
-  (`frontend/src/app/feedback/actions.ts`) ne lit **plus aucune IP** depuis le
-  retrait de la limite anti-spam (2026-11-25, voir plus bas) : auparavant elle
-  servait seulement de clé d'un compteur en mémoire. Rien n'est écrit en base,
-  passé à `console.log` ni au logger d'audit persistant du projet.
-  Vérification exhaustive faite par grep projet entier : le portail a une
-  fonction `logAuditAction` (`frontend/src/lib/auditLog.ts`) qui, elle,
-  persiste bien l'IP en base (utilisée par login, pointage, actions admin
-  users/services, profil) — confirmé que `soumettreFeedbackAction` ne
-  l'appelle **jamais** (seule mention : un commentaire expliquant pourquoi).
-  Confirmé aussi qu'aucun mécanisme de journalisation globale
-  (`instrumentation.ts`, middleware générique, `morgan`/`pino`/`winston`)
-  n'existe dans le projet — le seul log qui existe sur cette route est le
-  log natif `next dev` (méthode + chemin + statut + timing), qui ne
-  contient jamais d'adresse IP.
+- **R1 Nature** : `CONGE` ou `PERMISSION_EXCEPTIONNELLE` (`LIBELLE_NATURE_CONGE`), contrôlée par `preparerConge` (congesDb.ts, aussi pour R2 à R4).
+  **Une permission exceptionnelle porte sur UNE seule journée** (2026-12-18, `refusPeriodeSelonNature` : dépôt, modification, saisie RH et
+  aperçu) ; le formulaire n'affiche alors qu'une date. Seul un congé couvre une plage. Elle couvre encore la journée ENTIÈRE (R10), sans
+  heures (décision du 2026-12-18 : pas d'heures de début et de fin). Les demandes plus anciennes sur plusieurs jours restent telles quelles.
+  **Textes selon la nature** : frise (« Permission validée » / « Congé validé »), notifications, rappel, historique et messages d'une demande
+  lisent `TEXTES_NATURE_CONGE` (`pointageConge.ts`, accords au féminin) — ne jamais écrire « congé » en dur pour une demande. Les états de
+  journée (« En congé » dans Présence du jour, Mon équipe, reporting) ne distinguent pas la nature.
+- **R2 Motif** : 3 à 500 caractères, espaces réduits (`nettoyerMotifConge`, `MOTIF_CONGE_MIN` / `_MAX`).
+- **R3 Période** : début ≤ fin, **jamais avant aujourd'hui, même pour la RH** (`refusDateDebutPassee`, `MESSAGE_CONGE_DANS_LE_PASSE` partagé avec le
+  formulaire), 366 jours au plus (`MAX_JOURS_PERIODE`).
+- **R4 Jours ouvrés** : lundi à vendredi hors `JourFerie` (`decompterJours`), affichés seulement (`nbJoursOuvres`) ; période sans jour ouvré refusée.
+- **R5 Chevauchement** : refus si une autre demande du salarié est en attente, à modifier ou validée (`controlerChevauchement`,
+  `STATUTS_CONGE_OCCUPANT_LA_PERIODE`). Un verrou par salarié (`verrouillerCongeUtilisateur`, clé `conge-utilisateur:<id>`) est pris par la
+  soumission, la resoumission, la saisie RH et chaque décision.
+- **R6 Circuit** (`resoudreParcoursConge`) : responsable (`Service.responsableId`, sans permission) puis RH (compte actif dont le RÔLE porte
+  `pointage.valider_conge`). Étape responsable **« non requise »** — demande directement `EN_ATTENTE_RH` — si le demandeur n'a pas de service, son
+  service pas de responsable, le responsable est désactivé, ou le demandeur **est** le responsable (`resoudreEtapeResponsable`). Le décideur est
+  recalculé à chaque action (`decideurPourStatutConge`) ; si le responsable devient inutilisable en cours d'attente, la RH décide à sa place et
+  termine directement (`viaRepli`, historique `accord_par_repli`). Personne ne décide sa propre demande (`refusDecideurConge`).
+  **Repli DG (O1)** : si aucun autre compte RH que le demandeur n'existe, le DG (RÔLE `treso.decider_dg`) décide à l'étape RH (`resoudreEtapeRH`) ;
+  ni RH ni DG : dépôt refusé (`MESSAGE_AUCUN_DECIDEUR`).
+- **R7 Actions d'un décideur** (`transitionConge`) : valider (responsable → `EN_ATTENTE_RH` ; RH ou DG → `VALIDEE`), refuser, demander une
+  modification (motif ≥ 3 caractères). Observation RH facultative (500 car.), à l'étape RH seulement (`controlerObservationRH`). Le droit de décider
+  se lit sur le RÔLE (`session.rolePermissions`), jamais sur une délégation. Les boutons impossibles restent visibles, grisés avec la raison
+  (`actionsPossiblesConge`).
+- **R8 Modification** : seul le demandeur renvoie (`/pointage/conges/[id]/modifier`, `resoumettreConge`) ; nature, motif et dates sont recontrôlés (R2 à R5), le
+  parcours est recalculé, les décisions et l'observation sont effacées (l'historique les garde), les plages sont remplacées (R10).
+- **R9 Annulation** (`transitionConge`, motif ≥ 3) : jamais une demande déjà rejetée ou annulée ; le **demandeur** tant que `dateDebut` n'est pas
+  atteinte (`MESSAGE_CONGE_COMMENCE` ensuite) ; un compte dont le RÔLE porte `pointage.annuler_conge`, **à tout moment** (c'est la RH après le début).
+- **R10 Plages** : une `PlageAbsenceAutorisee` (source `CONGE`, 00:00–23:59, `demandeCongeId`) par jour de la période (`creerPlagesConge`),
+  `provisoire = true` dès la soumission (saisie RH : définitives), rendues définitives à la validation (`validerPlages`). Une journée couverte
+  n'est **jamais** une absence, provisoire ou non (`journeeCouverteParAbsence`, lue par la tâche des absences et « Présence du jour »).
+- **R11 Refus tardif** : au **refus** d'une demande dont des plages sont déjà passées (`joursPassesProteges`), le décideur voit la case
+  « Compter les jours déjà passés comme absences » (`compterJoursPassesAbsents`, décochée par défaut). **Cochée** : plages passées retirées et une
+  `Absence` `A_CONTROLER` créée (`compterJoursPassesAbsents` de congesDb.ts) par jour ouvré passé sans arrivée pointée ni absence existante, à
+  partir de `lireDateDebutAbsences`, après le jour d'entrée en vigueur du compte (`jourEntreeEnVigueur`), compte actif. **Décochée** : plages
+  passées gardées, jamais comptées absentes. Choix écrit sur la demande (`joursPassesComptesAbsents`) et en historique (`jours_passes`). La demande
+  de modification n'offre pas ce choix : ses jours passés restent couverts.
+- **R12 Saisie RH** (`saisirCongeRH`, `pointage.valider_conge` sur le RÔLE) : congé pour un **autre** salarié actif, `VALIDEE` d'emblée
+  (`saisieParRH`, étape responsable non requise, plages définitives), mêmes contrôles R2 à R5 ; le salarié est notifié.
+- **R13 Pointage pendant un congé validé** : enregistré normalement, signalé « Pointé pendant un congé » (`pointeEnConge`, `joursPointesEnConge`).
+- **R14 Visibilité** (`peutConsulterConge`) : le demandeur, le responsable ACTUEL de son service, les comptes qui portent `pointage.valider_conge` ou
+  `pointage.consulter_conges` (rôle ou délégation). Liste complète et export : `consulter_tous` ou `valider_rh`.
 
-### Anti-spam : limite d'envoi RETIRÉE (2026-11-25)
+#### États d'une journée couverte
 
-La limite par IP (`checkRateLimit`, en mémoire) a été retirée de `soumettreFeedbackAction` le 2026-11-25 sur décision du superviseur ; l'IP n'est
-plus lue du tout par cette action (`frontend/src/lib/rate-limit.ts` reste utilisé par `/login` et « mot de passe oublié »). Seule protection restante :
-le champ piège `site_web` ci-dessous. **Risque assumé : la page publique n'a plus aucune limite d'envoi.**
+`etatPlageConge` (circuitConge.ts) est la **seule** règle d'affichage, jamais le champ `provisoire` seul : plage définitive → « En congé » ;
+provisoire d'une demande en attente → « Congé en attente de validation » ; autre provisoire (demande refusée, annulée, à modifier) →
+« Non compté absent (demande non validée à temps) ». Plusieurs plages le même jour : la plus forte l'emporte (`etatCongeDuJour`). Affichée dans
+« Présence du jour » (onglet « Absence autorisée », `libelleAbsenceAutorisee`), « Mon équipe » (`etatJourMembre`, `equipe.ts`), le reporting
+RH et son export (`pointageReporting.ts` : colonnes « Jours de congé », qui ne compte que les jours ouvrés « En congé », et « Pointé pendant un
+congé »). L'export `/api/pointage/conges/export` donne le statut de la DEMANDE, pas l'état d'une journée.
+
+#### Plages retirées : annulation, refus, modification (décision du 20/10, Thierry)
+
+Dans `deciderConge` : **annulation après le début** → plages supprimées **à partir de demain** (`aPartirDe = demain`) ; le jour même et les jours passés
+restent couverts (« En congé » si le congé était validé, sinon « Non compté absent »). Annulation avant le début : toutes les plages. **Refus** et
+**demande de modification** → plages d'**aujourd'hui** et des jours suivants supprimées (le jour même n'est donc **pas** gardé, contrairement à
+l'annulation) ; jours passés gardés, sauf refus avec la case R11 cochée. Resoumission : aujourd'hui et la suite remplacés (`remplacerPlages`).
+
+#### Permissions
+
+Quatre permissions de congés (depuis la fusion : module `pointage`, source unique `pointagePermissions.ts` ; créées sous leur ANCIENNE clé `conges.*` par la migration
+`20261030090000_conges_permissions_absence`, renommées par `20261217090000_fusion_conges_dans_pointage` ; posées aussi par le seed ; synchronisation vérifiée par
+`pointagePermissions.test.ts`) : `demander_conge`, `valider_conge`, `annuler_conge`, `consulter_conges` (ex-`soumettre`, `valider_rh`, `annuler`, `consulter_tous`).
+- **Attribution par permission sœur, jamais par nom de rôle** (le rôle qui porte la sœur reçoit la nouvelle ; seed : `permissionsCongePourCles`) :
+  `soumettre` ← `pointage.pointer`, `treso.creer_demande`, `treso.decider_dg` ; `valider_rh` et `annuler` ← `pointage.corriger_pointage` ;
+  `consulter_tous` ← `pointage.corriger_pointage`, `pointage.consulter_tous`, `treso.decider_dg` (le DG la reçoit, jamais `valider_rh`).
+- **Rôles `estAdmin`** : ils ne reçoivent que `pointage.demander_conge` (en base de dev l'Admin porte les permissions sœurs : il serait devenu décideur RH et
+  aurait supprimé le repli DG) ; `valider_rh`, `annuler`, `consulter_tous` se cochent à la main dans `/admin/roles`. **À vérifier en production avant
+  déploiement** : quels comptes portent un rôle `estAdmin` (ils pourront demander un congé).
+- **Lues sur le RÔLE** : `pointage.valider_conge` (étape RH, saisie RH ; non délégable, `PERMISSIONS_DECISION_NON_DELEGABLES`), `treso.decider_dg` (repli),
+  `pointage.annuler_conge`. `soumettre` et `consulter_tous` passent par `hasPermission` (rôle + délégations).
+- **Droits du responsable (2026-12-18)** : deux permissions distinctes de toute permission RH, `pointage.consulter_equipe` (« Mon équipe ») et
+  `pointage.decider_equipe` (« À décider » : justifications et congés de son équipe, détail des demandes de son service). **Il faut LES DEUX choses** :
+  la désignation (`Service.responsableId`, quelle équipe) et la permission du RÔLE (quoi faire) ; non délégables. Un responsable sans
+  `decider_equipe` est traité comme un responsable désactivé : la RH (à défaut le DG) décide, y compris les demandes déjà en attente
+  (`responsableUtilisable`, `pointageCircuit.ts`, lue avec `SELECT_RESPONSABLE_CIRCUIT`). La migration
+  `20261218090000_pointage_permissions_responsable` les coche sur **tous les rôles existants** (personne ne perd un accès) ; **un rôle créé ensuite
+  ne les a pas** : les cocher dans `/admin/roles`. `verifier-mise-en-production.ts` signale un responsable à qui il en manque une.
+  **L'étape Service de la Trésorerie ne demande toujours aucune permission** (inchangée). Test : `e2e/pointage-responsable-droits.mjs`.
+- **Responsable de service** : désigné par `Service.responsableId`, comme « Mon équipe » ; il accède à « À décider » et au détail des
+  demandes de son service. Sans `pointage.demander_conge`, `/pointage/conges` et `/pointage/conges/nouvelle` le redirigent vers « À décider ».
+
+#### Écrans et routes (`frontend/src/app/(dashboard)/pointage/conges/`)
+
+Le layout garde la session (accès : `soumettre`, `valider_rh`, `consulter_tous`, responsable de service ou DG, sinon `/?error=acces_refuse_conges`) ;
+chaque page revérifie. Compteur « À décider » : `lib/pointage/conges/navigation.ts` ; carte dans « Mon équipe ».
+
+**Navigation (2026-12-18)** : la branche « Pointage de Présence » a, de haut en bas, les fonctions du collaborateur (Pointer, Mon historique, Mes congés,
+Nouvelle demande de congé), la section **« RH »**, puis en bas la section **« Responsable »** (« À décider », « Mon équipe »). « Toutes les demandes de
+congé » et « Saisir un congé » n'ont plus d'entrée de menu : ce sont des cartes de la **Boîte à Outils RH** (`/pointage/rh`, avec un raccourci « À décider »
+pour les comptes RH) et les onglets en haut des pages de congés sont supprimés. La Boîte à Outils s'ouvre aussi avec les seuls droits de congés
+(`lib/pointage/accesRH.ts`, seule source de ces conditions) ; les écrans RH du pointage, eux, exigent toujours une permission RH du pointage — chaque page de
+`/pointage/rh` revérifie la sienne, le layout ne suffit jamais. « À décider » reste hors de la Boîte à Outils : un responsable sans droit RH doit y accéder.
+- `/pointage/conges` « Mes congés » et `/pointage/conges/nouvelle` (aperçu des jours ouvrés, `apercuConge`, mêmes contrôles que le dépôt) : `pointage.demander_conge`.
+- `/pointage/conges/a-decider` : responsable de service, `valider_rh` ou DG ; chacun ne voit que ce qu'il peut décider **maintenant** (`chargerFileDecisionConges`,
+  du plus ancien au plus récent). `/pointage/conges/[id]` : frise (`friseConge`), historique, actions ; `/pointage/conges/[id]/modifier` : le demandeur.
+- `/pointage/conges/saisie-rh` : `pointage.valider_conge`. `/pointage/conges/toutes` : `consulter_tous` ou `valider_rh`, 3 onglets en GET (« En congé aujourd'hui »,
+  « À venir » = début dans 30 jours, « Toutes les demandes » : filtres du / au / service / statut / nature, défaut mois en cours et statut Validée,
+  50 par page).
+- `GET /api/pointage/conges/export` : mêmes filtres (`filtresCongesDepuisRecherche`, 400 si invalides, 401, 403), **toutes** les lignes sans pagination,
+  13 colonnes (`COLONNES_EXPORT_CONGE`).
+- Notifications (`lib/pointage/conges/notifier.ts`, catégorie `RH`) : dépôt → décideur de l'étape ; décision → demandeur et étape suivante ; annulation →
+  `destinatairesAnnulationConge` (jamais l'auteur) ; saisie RH → le salarié.
+
+#### Rappel quotidien
+
+Tâche `RAPPELS_CONGES` (« Rappels des congés en attente », `planificateur.ts`) : lundi à vendredi à 08:30, rattrapée après un arrêt comme les autres ;
+exécution `executerRappelsConges` (`frontend/src/lib/taches/rappelsConges.ts`) via `executerTache`. `rappelCongeDu` (congesRappels.ts) : statut
+`EN_ATTENTE_*` et dernier rappel (à défaut `etapeDepuis`, remis à zéro à chaque décision) d'au moins 24 h. Destinataires = ceux de l'étape
+(`destinatairesEtapeConge`), jamais le demandeur. Priorité (`prioriteRappelConge`) : `IMPORTANT` si le congé commence dans 2 jours ou moins (ou a
+commencé), sinon `INFO`. **Réservation** : `updateMany` conditionné au statut et au `dernierRappelAt` lu avant l'envoi, donc jamais deux rappels
+pour la même demande, même avec deux exécutions simultanées. Suivi et « Lancer maintenant » : `/admin/journal-technique` (bilan « N rappels, N erreurs »).
+
+#### Intégrations
+
+« Présence du jour » (`lib/presenceJour.ts`), « Mon équipe », reporting et export du Pointage, tâche des absences : voir « États d'une journée ».
+**Purge du Pointage refusée dès qu'une `DemandeConge` existe**, même rejetée ou annulée (`refusPurgePointageAbsences` : exécution ET sauvegarde,
+409), car elle supprimerait toutes les plages. **Suppression de compte** (`supprimerUtilisateurAction`) : compte les 5 relations de `DemandeConge`
+vers `User` (demandeur, créateur, approbateur, valideur, annulateur) et affiche le message habituel au lieu d'échouer.
+
+#### Vérifications
+
+Cinq scripts, **sur base PostgreSQL jetable seulement**, jamais la base de dev (chacun refuse une base dont le nom ne contient pas `jetable`, `e2e` ou
+`conges` ; `conges-rappels.ts` : `jetable` ou `test`) :
+`DATABASE_URL=… npx tsx e2e/conges-couche-base.ts` (couche base R3 à R12, repli DG, concurrence) et `e2e/conges-vue-ensemble.ts` (vue d'ensemble,
+export) depuis la racine ; `npx tsx ../e2e/conges-pointage.ts` (lundi à jeudi) et `../e2e/conges-rappels.ts` depuis `frontend/` ;
+`npm i --no-save playwright`, puis `PLANIFICATEUR_ACTIF=false bash e2e/base-jetable.sh && node e2e/conges-recette.mjs && bash e2e/arreter.sh`, puis
+`npm uninstall --no-save playwright`. **Dernière recette** (`conges-recette.mjs`) : **48/48**, trois passages, 20/10/2026, aucune erreur JavaScript.
+
+#### Points ouverts
+
+- **O1** : le repli sur le DG (RH seule demandeuse) est provisoire ; une seule condition à retirer, dans `resoudreEtapeRH`.
+- **O2** : un responsable de service qui porte aussi `pointage.valider_conge` valide les deux étapes d'une demande de son service (seule la propre demande
+  est interdite).
+- **O3** : la saisie RH n'accepte aucune date de début passée (R3) : un congé déjà commencé ne s'enregistre pas après coup.
+- **Fusion faite (lot Q, 2026-10-22)** : la migration est le dossier `20261030090000_conges_permissions_absence` (après toutes les migrations d'Aristide ; sa copie `20261028110000_…`, restée par erreur dans la fusion, est supprimée). Elle contient aussi `ALTER TYPE "TacheNom" ADD VALUE 'RAPPELS_CONGES'`. Contenu rejouable ; jamais déployée en production : plus aucun renommage.
+
+## Module FeedbackApp — module privé, auteur anonyme
+
+Troisième module : chaque employé **connecté** peut donner un avis structuré sur un collègue (« Collaboration ») ou sur les
+conditions de travail. L'auteur reste anonyme pour tout le monde, RH et DG compris.
+
+### Quatre règles (2026-11-27, décision du responsable)
+
+1. **Module privé** : il faut être connecté pour donner ou lire un avis. `/feedback` est dans le groupe `(dashboard)`
+   (coquille du portail), n'est plus exclu du `matcher` de `frontend/src/proxy.ts`, et la page comme la Server Action
+   revérifient elles-mêmes `getSession()`. `/feedback/nouveau` redirige vers `/feedback#soumettre-un-feedback`.
+   `source` vaut toujours `INTERNAL` ; l'enum `FeedbackSource` est gardé (les anciens avis gardent `PUBLIC`). La liste
+   publique des avis n'existe plus.
+2. **RH et DG voient les vrais noms** des destinataires et les avis « Conditions de travail » : permission
+   `feedback.voir_details` (voir plus bas). Personne d'autre, Admin compris.
+3. **Un avis « Collaboration » par collègue évalué et par jour calendaire** (Abidjan, UTC+0).
+4. **Un avis « Conditions de travail » par jour calendaire** ; ces avis ne sont lus qu'avec `feedback.voir_details`.
+
+| Écran | `feedback.moderer` + `feedback.voir_details` (RH, DG) | `feedback.moderer` seul (Admin) | Autres |
+|---|---|---|---|
+| Modération `/feedback/admin` | vrai nom du destinataire, avis « Conditions de travail » | pseudonyme, aucun avis « Conditions de travail » | refusé |
+| Export `/api/feedback/export` | même règle | même règle | refusé |
+| `/feedback` (formulaire) | formulaire | formulaire | formulaire |
+| « Mes critiques reçues » | inchangé (`peutRecevoirFeedback`) | inchangé | inchangé |
+
+`feedback.voir_details` seule n'ouvre pas la modération : `feedback.moderer` reste la porte d'entrée.
+
+- **Filtrage côté serveur** : `getAdminFeedbacks(filters, acces)`, `getFeedbackStats(acces)` et
+  `getDestinatairesAyantRecuUnFeedback(acces)` prennent un `AccesFeedback` **obligatoire**. Sans `voirDetails`, la requête
+  se limite à `COLLABORATION`, aucun nom n'est lu, les paramètres `type` et `destinataire` sont ignorés, et les
+  statistiques ne comptent pas les avis « Conditions de travail ». L'entrée envoyée au navigateur porte un seul champ
+  `destinataire` (nom réel **ou** pseudonyme) : jamais l'identifiant du destinataire.
+- **Modération** : bouton « Voir » (`DetailFeedbackDialog.tsx` : date, type, destinataire, texte entier, réponses question par
+  question). Les réponses viennent de `detailNotesFeedback` (`feedback-questions.ts`), qui ne garde que les questions
+  connues et les valeurs valides : le JSON `ratings` brut n'est jamais envoyé. Ancien avis sans `ratings` : texte seul.
+  Filtres « Type » (tous les modérateurs ; « Conditions de travail » proposé avec `voirDetails` seulement) et
+  « Destinataire » (`voirDetails` seulement, personnes ayant reçu au moins un avis, triées par nom, repris par l'export) ;
+  la colonne « Destinataire » n'est triable (sur le nom réel) qu'avec `voirDetails`.
+
+### Masquer et rétablir
+
+`modererFeedback` et `retablirFeedback` (`feedback.ts`), actions `modererFeedbackAction` / `retablirFeedbackAction`,
+réservées à `feedback.moderer` ; motif obligatoire (3 à 500 caractères) ; bouton « Rétablir » à la place de « Modérer » sur
+une ligne masquée, même fenêtre de confirmation (`ModererFeedbackDialog`, prop `operation`). **Un avis « Conditions de
+travail » exige aussi `feedback.voir_details`** : sans elle, la réponse est « Message introuvable. », la même que pour un
+identifiant inexistant, quel que soit l'état de l'avis (`acces` est un paramètre obligatoire des deux fonctions).
+
+- **Historique** : chaque masquage et chaque rétablissement écrit une `HistoriqueEntry` dans la même transaction que le
+  changement d'état (auteur de la MODÉRATION et motif ; jamais rien sur l'auteur de l'avis ni son destinataire). Entité
+  `Feedback` pour un avis « Collaboration », **`FeedbackConditionsTravail`** pour l'autre type. Actions
+  `moderation_masquage` / `moderation_retablissement`. Les deux entités sont conservées par la réinitialisation globale.
+- **Rétablir ne change que `isModerated`** : `motifModeration` / `moderatedById` / `moderatedAt` gardent le dernier masquage
+  (montrés à l'écran et à l'export seulement tant que l'avis est masqué). La ligne de rétablissement rappelle le masquage
+  levé, ce qui couvre les masquages antérieurs à l'historique. Un nouveau masquage réécrit les colonnes ; l'historique
+  garde les précédents. Aucune table nouvelle.
+- **Journal d'audit** (`/admin/logs`) : sans `feedback.voir_details`, les lignes `FeedbackConditionsTravail` sont exclues
+  (sinon l'Admin apprendrait qu'un tel avis existe et lirait le motif). `getLogsAction` exige désormais `isAdmin`
+  **dans l'action** : auparavant, tout compte connecté pouvait l'appeler directement et lire tout le journal d'audit
+  (e-mails et adresses IP compris), les layouts ne protégeant pas une Server Action.
+
+### Règle absolue : l'auteur n'est jamais enregistré
+
+- **Modèle `Feedback`** — colonnes : `id`, `content`, `recipientId`, `source`, `type`, `ratings`, `submittedAt`,
+  `isModerated`, `motifModeration`, `moderatedById`/`moderatedAt` (qui a MODÉRÉ, sans rapport avec l'auteur).
+  **Aucune colonne** `authorId`/`authorIp`/`authorSession` ni équivalent.
+- **`submittedAt` est une colonne SQL `DATE`** : aucune heure n'est stockable.
+- **Aucune IP lue** par `soumettreFeedbackAction`, aucun `logAuditAction` ni `HistoriqueEntry` sur l'envoi.
+  `backend/src/feedback.ts` ne reçoit **jamais** l'identifiant de l'auteur.
+- **Échec d'enregistrement** : seuls le **nom de l'étape** (`cle`, `quota`, `avis`, `transaction`) et le **code Prisma**
+  (`P2003`, ou `INCONNU`) sont journalisés — jamais le message, la cause ni une valeur (un message Prisma peut citer ce
+  qui était écrit). `createFeedback` abandonne l'erreur d'origine (`ErreurEnregistrementFeedback`, `feedbackErreur.ts`).
+  En production : `journaliserIncident`, niveau `ERREUR`, source `AUTRE`, codes `FEEDBACK_QUOTA_ECHEC` /
+  `FEEDBACK_AVIS_ECHEC` / `FEEDBACK_ENVOI_ECHEC`, **sans contexte** ; ailleurs, `console.error`. L'anti-inondation
+  regroupe par code : deux échecs de la même étape dans la minute ne font qu'une ligne (celle du premier). PostgreSQL, lui,
+  écrit ses propres erreurs dans ses journaux (une violation de clé étrangère y cite l'identifiant du destinataire
+  manquant, jamais l'auteur ni l'empreinte).
+- La connexion elle-même reste tracée comme partout (`LOGIN_SUCCESS` avec IP) : elle ne dit rien d'un avis. Les anciennes
+  garanties « aucun cookie pour un visiteur » et les vérifications associées **n'ont plus d'objet** (plus de visiteur).
+
+### Limite d'un avis par jour : la trace chiffrée (`FeedbackQuota`)
+
+- Table `FeedbackQuota` : `cle` (unique) et `jour` (`DATE`), **aucune autre colonne, aucune relation**. Ne jamais en ajouter.
+- `cle` = HMAC-SHA256 de `<auteur>|<cible>|<AAAA-MM-JJ>` (cible : id du destinataire, ou `CONDITIONS_TRAVAIL`), avec une clé
+  dérivée `HMAC-SHA256(AUTH_SECRET, "feedback-quota-v1")` (`backend/src/feedbackQuota.ts`, pur, testé, jamais dans
+  `client-safe.ts`). **Sans `AUTH_SECRET`, l'envoi est refusé.** Changer `AUTH_SECRET` en cours de journée remet les
+  limites du jour à zéro.
+- Trace et avis sont écrits dans **une seule transaction** (`createFeedback(tx, …)`) : un avis qui échoue ne consomme pas la
+  limite ; deux envois simultanés, un seul passe (contrainte d'unicité).
+- **`ON CONFLICT DO NOTHING` (`createMany` + `skipDuplicates`), pas une erreur `P2002`** : une violation d'unicité ferait
+  écrire `Key (cle)=(…) already exists` dans les journaux de PostgreSQL, horodaté, qui survivraient à la purge. Ne pas
+  revenir à un `create` suivi d'un `catch P2002`.
+- La date entre dans l'empreinte : une trace d'un autre jour porte une autre clé et ne bloque jamais (aucune suppression
+  à l'envoi).
+- **Sauvegardes** : tout `pg_dump` doit porter `--exclude-table-data='"FeedbackQuota"'` (`docs/mise-en-production.md`),
+  sinon la trace dure aussi longtemps que la sauvegarde. Une restauration donne une table vide : au pire, un employé peut
+  redonner un avis le jour de la restauration. Les sauvegardes physiques, les journaux WAL et une sauvegarde automatique
+  d'hébergeur qui ne filtre pas la table la conservent.
+- **Purge** : la tâche quotidienne de 03:00 (`lib/taches/purge.ts`) efface les lignes dont `jour` est antérieur au jour
+  courant (`quotasFeedbackSupprimes` au bilan). Planificateur arrêté (`PLANIFICATEUR_ACTIF=false`) = traces conservées.
+  La table n'est ni dans la réinitialisation globale ni dans sa sauvegarde (classée `CONSERVEE`).
+- Le formulaire annonce d'avance les collègues déjà évalués aujourd'hui (confort ; la Server Action reste l'autorité).
+
+**Ce que peut faire quelqu'un qui a à la fois la base et `AUTH_SECRET`** (hébergeur, exploitant) : recalculer les empreintes
+de tous les couples (auteur, cible) et retrouver qui a évalué un collègue donné, ou donné un avis sur les conditions de
+travail, **dans la journée**, tant que la trace existe. De plus, la trace et l'avis étant écrits dans la même transaction,
+ils partagent le même identifiant de transaction PostgreSQL (colonne système `xmin`) et se suivent physiquement : il peut
+alors relier l'auteur retrouvé **à son avis précis**, pas seulement au collègue évalué. Après la purge, la base vivante ne
+porte plus ce lien (les lignes effacées disparaissent au `VACUUM`), **mais une sauvegarde non filtrée, une copie des
+fichiers de la base ou les journaux WAL pris avant la purge le conservent** : leur durée de conservation borne la
+garantie. Un `pg_dump` qui exclut les données de `FeedbackQuota` ne contient pas la trace. Aucun
+utilisateur du portail, RH et DG compris, ne peut faire ce rapprochement depuis l'application.
+
+**Texte affiché aux employés** (ne rien promettre de plus, y compris dans les cartes de réassurance) : « Votre avis est
+anonyme : le portail n'affiche jamais son auteur, ni à la RH, ni à la Direction, ni aux administrateurs. Pour limiter
+chaque personne à un avis par collègue et par jour, une trace technique chiffrée est conservée jusqu'au lendemain, puis
+effacée automatiquement. Les avis sur les conditions de travail sont lus uniquement par la RH et la Direction générale. »
+La promesse porte sur ce que le PORTAIL affiche, pas sur ce que peut recalculer qui détient la base et `AUTH_SECRET`.
+
+Le serveur refuse aussi un destinataire inactif **ou** dont le rôle a `peutRecevoirFeedback: false` (rejeu réseau vers un
+compte Admin), et l'auto-évaluation. Test de bout en bout : `e2e/feedback-prive.mjs`.
+
+### Anti-spam
+
+La limite par IP a été retirée le 2026-11-25 (décision du superviseur) et l'IP n'est plus lue. Depuis le 2026-11-27, le
+module est privé et limité à un avis par collègue et par jour (voir ci-dessus) ; le champ piège `site_web` reste.
 
 ### Anti-bot : honeypot (pas de CAPTCHA tiers pour cette V1)
 
@@ -6044,16 +6270,23 @@ runtime ajouté en Tranche B réattribuait automatiquement cette permission
 révocation Admin — corrigé, `Admin` n'y a plus jamais accès sauf choix
 manuel explicite d'un Admin via `/admin/roles`.
 
+### Permission `feedback.voir_details`
+
+« Voir les destinataires et les avis sur les conditions de travail (FeedbackApp) », module `feedback`. Donnée aux rôles
+**RH et DG** seulement, **jamais à Admin**, jamais héritée de `estAdmin`. Posée par `rolesCibles.ts`/`seed.ts` et par la
+migration `20261127090000_feedback_prive_quota_voir_details` (idempotente, une seule fois ; elle crée aussi
+`FeedbackQuota`). **Aucune attribution au démarrage** ; librement modifiable dans `/admin/roles` (section « Module
+FeedbackApp »). Conséquence à connaître : un compte qui accède à `/admin/roles` peut la cocher pour n'importe quel rôle,
+et le texte affiché aux employés (« lus uniquement par la RH et la Direction générale ») ne reste vrai que si elle reste
+sur ces deux rôles. Un rôle combiné créé à la main (ex. « Finance/RH ») ne la reçoit pas automatiquement.
+
 ### Décisions confirmées
 
 - **Destinataires proposables** (`getFeedbackRecipients`,
   `backend/src/feedback.ts`) : **tous** les `User` actifs du portail dont
   le rôle est éligible (`role.peutRecevoirFeedback`, voir ci-dessous) —
   confirmé, ne pas restreindre par rôle métier au-delà de ça.
-- **Destinataire jamais affiché publiquement** (`getPublicFeedbacks`) : la
-  vue publique (`/feedback`) ne montre que le contenu et la date (arrondie
-  au jour) des messages `source: PUBLIC` non modérés — confirmé, ne pas
-  changer.
+- Le formulaire ne propose pas le compte connecté lui-même.
 
 ### `Role.peutRecevoirFeedback` — exclure les comptes techniques
 
@@ -6096,26 +6329,10 @@ dur** (`role.name === "Admin"`), même principe que `estAdmin`/
   Action réel, pas une écriture DB directe) — Finance a bien disparu puis
   réapparu de la liste après avoir retiré puis rendu l'éligibilité.
 
-### Coexistence avec le flux mot de passe oublié (Thierry)
+### Middleware
 
-`frontend/src/lib/auth.config.ts` est partagé entre l'exclusion FeedbackApp
-et le flux mot de passe oublié/réinitialisation de Thierry
-(`/forgot-password`, `/reset-password`) — **vérifié que les deux
-coexistent sans que l'un écrase l'autre**, aucune correction nécessaire :
-les deux logiques ne se recouvrent sur aucun chemin (le matcher de
-`proxy.ts` exclut uniquement `feedback$`/`feedback/nouveau$` ; `isAuthRoute`
-dans `authorized()`, lui, couvre `/login`/`/invitation`/`/forgot-password`/
-`/reset-password` — deux mécanismes disjoints, sur des routes disjointes,
-dans le même fichier sans interférence). Testé de bout en bout après la
-fusion : soumission réelle de `/forgot-password` → email simulé en
-console (aucun SMTP configuré dans `.env`, mode simulation sans risque
-d'envoi réel) avec lien de réinitialisation → `/reset-password/<token>`
-répond 200. `nodemailer`/`@types/nodemailer` (ajoutés par Thierry dans
-`frontend/package.json`) n'étaient pas installés après la fusion
-(`node_modules` non régénéré) — `npm install` exécuté pour corriger,
-resolu depuis le cache local sans accès réseau ; sans rapport avec
-`auth.config.ts`/`proxy.ts`, mais nécessaire pour tester réellement ce
-flux.
+Aucune route FeedbackApp n'est exclue du `matcher` de `proxy.ts` ni traitée comme publique dans `auth.config.ts`
+(l'ancienne exclusion de `/feedback` a été retirée le 2026-11-27). Le flux mot de passe oublié est inchangé.
 
 ### Module FeedbackApp — Tranche B (fusion Thierry : Admin + User)
 
@@ -6162,19 +6379,9 @@ d'ailleurs pas été touchés par cette fusion) : RH refusé sur
 même Collaborateur refusée avec le message attendu
 (`verifierEligibiliteDonneur`, `delegations/actions.ts`, inchangé).
 
-**Anonymat sur les nouveaux écrans Tranche B : confirmé, aucune fuite** —
-`getUserFeedbacks(userId)` filtre strictement `recipientId: userId`,
-vérifié avec deux comptes de test réels (Collaborateur/RH) : isolation
-croisée parfaite, zéro contamination. `/feedback/admin` et
-`/api/feedback/export` : gardés **côté serveur** (307/403/401 testés par
-requête réseau directe avec un compte sans `feedback.moderer`, et sans
-session du tout), jamais un masquage UI seul. `getAdminFeedbacks`
-pseudonymise le **destinataire** (`recipientPseudo`, dérivé de
-`recipientId` — ex: "Collaborateur #4CHY") sur la liste globale de
-modération, conformément au CDC de Thierry ; ceci concerne l'anonymat du
-DESTINATAIRE dans cet écran-là (un choix distinct de la règle absolue sur
-l'AUTEUR) — le champ structuré ne contient jamais le vrai nom, vérifié
-sur la charge utile RSC brute.
+**Écrans Tranche B** — `getUserFeedbacks(userId)` filtre strictement `recipientId: userId` ; `/feedback/admin` et
+`/api/feedback/export` sont gardés côté serveur (307/403/401), jamais par un masquage seul. La pseudonymisation du
+destinataire ne vaut plus que pour les comptes sans `feedback.voir_details` (voir « Quatre règles »).
 
 ### Régression `ensureFeedbackPermissions()` — réattribution automatique à chaque process
 
@@ -6253,7 +6460,7 @@ problème. **Constaté en pratique que non** : `next dev` échouait avec
 `Module not found: Can't resolve 'dns'` (`pg` → `dns`), car même un
 re-export nommé force le bundler à évaluer le module source en entier, et
 `feedback.ts` importe `./prisma` en tête de fichier pour ses fonctions de
-lecture (`getFeedbackRecipients`, `getPublicFeedbacks`). **Solution** :
+lecture (`getFeedbackRecipients`, et à l'époque `getPublicFeedbacks`, supprimée depuis). **Solution** :
 les constantes/validations sans aucune dépendance Prisma
 (`FEEDBACK_CONTENT_MIN`/`MAX`, `FEEDBACK_BANNED_WORDS`,
 `containsBannedContent`, `containsUrl`) vivent maintenant dans
@@ -6299,9 +6506,7 @@ plus jamais de champ `content` dans `formData`.
   ne portent jamais, même indirectement, de donnée permettant de
   reconstituer l'auteur — uniquement des notes/choix sur des questions
   FIXES, jamais un identifiant, une IP, un texte libre.
-- Aucun changement à `submittedAt` (`@db.Date`), aux vérifications de
-  cookie/IP/honeypot déjà en place — toutes revérifiées après cette
-  refonte, aucune régression (voir "Vérifications" plus bas).
+- Aucun changement à `submittedAt` (`@db.Date`).
 
 **Questions et structure** (`backend/src/feedback-questions.ts`, fichier
 PUR sans dépendance Prisma — mêmes règles que `feedback-constants.ts`,
@@ -6363,49 +6568,9 @@ maître de stage avant mise en production** (`generateFeedbackComment`,
   d'une phrase de secours — jamais déclenchés en pratique, gardés par
   défense en profondeur).
 
-**Visibilité par `type`** — changement de comportement important :
-
-- **`COLLABORATION` : privé.** Visible uniquement par le destinataire
-  (`getUserFeedbacks`, filtré `recipientId: userId` ET `type:
-  COLLABORATION`) et par les comptes `feedback.moderer` (`getAdminFeedbacks`,
-  sans filtre de type par défaut). **Les critiques sur un collègue, qui
-  étaient publiques avant cette tâche (`source: PUBLIC`), sont désormais
-  strictement privées.**
-- **`CONDITIONS_TRAVAIL` : public.** `getPublicFeedbacks` (`/feedback`)
-  filtre désormais sur **`type: CONDITIONS_TRAVAIL`, plus jamais sur
-  `source`** : la visibilité publique dépend de la nature de l'avis, pas
-  de qui l'a soumis (un avis `CONDITIONS_TRAVAIL` d'un employé connecté,
-  `source: INTERNAL`, est tout aussi public qu'un avis anonyme).
-- **`getAdminFeedbacks`** (écran de modération) renvoie toujours les
-  **deux types sans filtre par défaut** (un filtre `type` optionnel existe
-  dans `AdminFeedbackFilters` pour un usage futur côté UI) — colonne
-  "Type" ajoutée à `AdminFeedbackTable.tsx` pour les distinguer visuellement.
-  `recipientPseudo` devient `null` pour `CONDITIONS_TRAVAIL` (pas de
-  destinataire à pseudonymiser) — corrige au passage un plantage potentiel
-  (`recipientId.replace(...)` sur `null`) introduit par la nullabilité du
-  champ.
-
-**Vérifications, comptes de test réels + rejeux réseau** :
-- Un avis `COLLABORATION` de test (soumis via le protocole Server Action
-  réel) n'apparaît **jamais** sur `/feedback`, même en requête directe non
-  authentifiée — confirmé (0 occurrence).
-- Un avis `CONDITIONS_TRAVAIL` de test apparaît publiquement sans
-  authentification, zéro cookie — confirmé.
-- Le destinataire (compte de test réel) voit son `COLLABORATION` dans
-  "Mes critiques reçues" ; un autre collaborateur connecté ne le voit
-  jamais — confirmé avec deux comptes réels.
-- Admin, DG et RH voient chacun les **deux types** dans l'historique de
-  modération — testé séparément pour les 3 rôles (connexion réelle
-  chacun), confirmé. Un compte sans `feedback.moderer` reste refusé
-  (307 vers `/?error=acces_refuse_moderation`).
-- Réponses incomplètes rejetées côté serveur avec un message précis
-  (testé par rejeu réseau direct, contournant le formulaire).
-- Honeypot (et, à l'époque, rate limiting — retiré le 2026-11-25) revérifiés fonctionnels avec le nouveau
-  formulaire (mêmes mécanismes, inchangés).
-- **Aucune régression de bundle** : `feedback-questions.ts` n'importe que
-  `./feedback-constants` et le type `FeedbackType` généré (sûr) — jamais
-  `./prisma`. Un vrai `next build` passe intégralement (65 routes, aucune
-  erreur "Module not found").
+**Visibilité par `type`** (règles en vigueur : voir « Quatre règles » en tête du module) : un avis `COLLABORATION` est lu
+par son destinataire et par la modération ; un avis `CONDITIONS_TRAVAIL` n'est lu qu'avec `feedback.voir_details`. Aucun
+avis n'est public.
 
 ### `feedback.moderer` accordé à Admin — décision délibérée (pas l'incident précédent)
 
@@ -6428,9 +6593,8 @@ explicite et documenté**, appliqué UNE SEULE FOIS :
   comme n'importe quel autre rôle — jamais réinitialisé automatiquement
   (le mécanisme runtime qui faisait ça a été retiré, voir "Régression
   `ensureFeedbackPermissions()`" plus haut).
-- Vérifié en pratique : connexion réelle en Admin, accès à
-  `/feedback/admin` réussi, les deux types de feedback visibles dans
-  l'historique.
+- L'Admin accède à `/feedback/admin` mais n'y voit que les avis « Collaboration », destinataires pseudonymisés (il n'a pas
+  `feedback.voir_details`).
 
 ### FeedbackApp — refonte visuelle de la soumission
 
@@ -6445,23 +6609,9 @@ installation Windows/VSCode) — appliqué à la place les principes déjà
 `BrandBackdrop.tsx`, palette/ombres/animations de `globals.css`), signalé
 explicitement plutôt que silencieusement ignoré.
 
-**IA repensée** : `/feedback/nouveau` (formulaire seul) et `/feedback`
-(hub ou liste publique selon connexion, apporté par Thierry) fusionnent en
-UNE seule page — hero, réassurance, formulaire (les deux onglets) et liste
-publique cohabitent désormais sur `/feedback`, pour visiteur anonyme ET
-employé connecté. `/feedback/nouveau` devient une redirection vers
-`/feedback#soumettre-un-feedback` (ancre directe sur la section de
-soumission, jamais un simple retrait de route — même principe que la
-redirection déjà en place pour `/admin/feedbacks`). Les liens rapides
-"Mes critiques reçues"/"Modération" du Hub de Thierry sont conservés
-(affichés en haut si le compte est éligible) mais réduits à une rangée de
-liens secondaires — ils n'occupent plus toute la page.
-
-**Fichiers déplacés** : `StarRating.tsx`/`RatingSlider.tsx`/
-`ChoiceButtons.tsx`/`NumberScale.tsx`/`FeedbackForm.tsx`/`actions.ts`
-vivent maintenant sous `frontend/src/app/feedback/` (plus `.../nouveau/`)
-— convention du projet (colocalisation à la page qui les utilise
-réellement).
+**IA** : une seule page `/feedback` (hero, réassurance, formulaire à deux onglets, liens « Mes critiques reçues » et
+« Modération » selon les droits) ; `/feedback/nouveau` y redirige (ancre `#soumettre-un-feedback`). La page et ses
+composants vivent dans `frontend/src/app/(dashboard)/feedback/`, à côté de `admin/` et `mes-retours/`.
 
 **Traitement visuel par écran** :
 
@@ -6536,602 +6686,25 @@ réellement).
   appelle `setState`. Après une `COLLABORATION` réussie : réinitialise le
   formulaire et bascule vers l'onglet "Conditions de travail". Après une
   `CONDITIONS_TRAVAIL` réussie : réinitialise l'assistant (retour à
-  l'étape 1) et appelle `router.refresh()` pour que le nouvel avis
-  apparaisse immédiatement dans la liste publique en bas de la MÊME page
-  — jamais un rechargement brut.
-- **Liste publique** (`PublicFeedbackCard`) — vraies cartes (icône dans
-  pastille `info`, barre d'accent verticale, `.card-shadow-hover`), plus
-  une liste plate. État vide : `EmptyState` (composant partagé déjà
-  existant, pastille + message), pas un texte gris isolé.
+  l'étape 1). Dans les deux cas `router.refresh()` relit les avis déjà
+  donnés aujourd'hui — jamais un rechargement brut.
 
-**Vérifications, parcours réel** :
-- Parcours anonyme complet (requêtes réseau réelles, protocole Server
-  Action) : soumission `COLLABORATION` → succès → soumission
-  `CONDITIONS_TRAVAIL` → succès → le texte généré pour `CONDITIONS_TRAVAIL`
-  apparaît sur `/feedback` en relecture, celui de `COLLABORATION` jamais.
-- **Zéro cookie à chaque étape** revérifié : `GET /feedback` (anonyme),
-  `GET /feedback/nouveau` (redirection), et les deux `POST /feedback`
-  (soumissions) — aucun `Set-Cookie` dans les 4 cas.
-- Un vrai `next build` passe intégralement (65 routes, `/feedback/nouveau`
-  redevenu statique `○` puisque simple redirection).
-- Aucune régression : `mes-retours` (compte destinataire réel) et
-  `/feedback/admin` (compte avec `feedback.moderer`) fonctionnent toujours
-  après le déplacement des fichiers et la fusion des pages ; le tableau de
-  modération affiche toujours les deux `type`.
-- Rendu mobile : vérifié par relecture de code (pas de capture d'écran
-  disponible dans cet environnement) — grilles `grid-cols-1 sm:grid-cols-*`
-  sur les cartes de réassurance/l'échelle 1-10/les onglets, titres d'étape
-  masqués sous `sm:`, hero en `overflow-hidden` (le triangle de texture
-  surdimensionné ne peut jamais provoquer de débordement horizontal).
-  Aucune capture d'écran produite (outil non disponible dans cet
-  environnement) — description précise fournie dans le résumé de la
-  tâche pour validation par le maître de stage.
+## Module « Encaissements, taxes » — RETIRÉ (2026-12-16)
 
-## Module « Encaissements, taxes » (en conception, V2)
-
-> **Cahier des charges de référence : V2.6** — [docs/cahier-des-charges-encaissements-v2.md](docs/cahier-des-charges-encaissements-v2.md)
-> (reçue le 2026-09-28 ; fait foi face à la maquette [docs/Maquette_registre_paiements.html](docs/Maquette_registre_paiements.html)).
-> **Conception de référence** : [docs/encaissements-conception.md](docs/encaissements-conception.md) (arbitrages datés,
-> permissions, modèle de données, calculs, imports, ambiguïtés et statut, découpage en commits). Raisonnement et écarts :
-> [docs/encaissements-analyse-impact-v2.md](docs/encaissements-analyse-impact-v2.md). Le cahier V1 et les réponses du
-> 28/09 sont **remplacés** ([docs/archive/](docs/archive/)). Toute évolution de la conception se fait dans le même commit
-> que le code qui l'applique.
-
-Remplace le classeur Excel de suivi des paiements (colonnes A à AH). **Pas un outil comptable** : ni écritures, ni
-clôture ; l'application calcule ce qui est dû, les paiements sortants se font hors application puis sont cochés « payés ».
-Contrats **uniquement issus du fichier de production** (jamais créés à l'écran) ; encaissements par **trois voies** :
-fichier de production (paiements « à confirmer »), saisie à l'écran, relevé mobile money ou bancaire. **Seul un
-encaissement confirmé compte**, ses montants sont **figés à la confirmation**. Tout se suit **par branche**.
-
-**En place** : moteur de calcul pur **V2** (`backend/src/encCalcul.ts`, vitest : prorata, exigibilité §5.3 avec « Régularisation »
-et reprise, partage des accessoires, contre-passation, trop-perçu en alerte) ; **permissions V2** — 3 profils validés,
-9 permissions `enc.*` (Équipe technique, Finance, Consultation ; `enc.mettre_en_service` à part, module technique, DG
-seul) posées par une **migration corrective** (`20260928150000_encaissements_permissions_v2`, jamais en modifiant la
-migration 3a déjà poussée), qui retire les 17 permissions et les rôles « Gestionnaire »/« Responsable » du V1, avec un
-garde-fou qui arrête toute la migration si l'un de ces deux rôles porte encore un compte ; séquences atomiques, audit
-`EncAudit` immuable par trigger, paramètres (§5.1, adaptés à la V2 — voir ci-dessous), pièces jointes `EncPieceJointe` ;
-**référentiels et paramètres V2** (commit du 2026-09-30, `20260930000000_encaissements_parametres_v2`, conception §5.2) —
-branches (`EncBranche`, liste paramétrée par la Finance, P1 provisoire), bénéficiaire des honoraires daté
-(`EncBeneficiaireHonoraires`), partenaires et partage des accessoires (`EncPartenaire`), taux de contrôle facultatifs
-(`EncTauxControle`) — schéma, contrôle applicatif (`backend/src/encReferentiels.ts`) et Server Actions
-(`frontend/src/app/(dashboard)/encaissements/parametres/actions.ts`) SANS écran, le F9 arrivant au Lot 3.
-
-**Paramètres V2 (2026-09-30, conception §5.1/§5.2)** : `taxe.delai_exigibilite_mois` retirée d'`EncParametre` (N+1
-fixe, CDC V2.6 §5.3) ; `accessoires.part_partenaire_defaut` ajoutée (0–1, type `"taux"` nouveau dans
-`encParametres.ts`, branchée sur `choisirTauxAccessoires` via `tauxAccessoiresDefaut`) ; `taxe.jour_limite_reversement`
-désormais bornée 1–28 aussi en base (`CHECK`, en plus du contrôle applicatif déjà existant). Bénéficiaire des
-honoraires : NOVELIA posée une seule fois par la migration (`creeParId` nul, seul cas), date de début au **2000-01-01**
-comme repère « depuis toujours » (`ENC_BENEFICIAIRE_HONORAIRES_INITIAL`, `encReferentiels.ts`) — **TRANCHÉ 2026-09-30**
-(V2-A13, conception §10.1) : le client a confirmé que NOVELIA est bénéficiaire des honoraires depuis toujours, cette
-date est donc retenue définitivement, plus une valeur provisoire à remplacer. `EncTauxControle` porte un
-`@@unique([produitCode, partenaireId])` qui
-n'empêche que le doublon EXACT (la sémantique NULL de Postgres ne bloque jamais deux lignes « produit seul » ou
-« partenaire seul » par ailleurs identiques) — l'écran F9 (Lot 3) devra vérifier ce cas lui-même.
-
-**Diagnostic du blocage `plpgsql` local, et vérification refaite sur un vrai PostgreSQL** — l'échec initial
-(`ERROR: could not load library "C:/Program Files/PostgreSQL/18/lib/plpgsql.dll" : unknown error 4551`) est
-**`ERROR_SYSTEM_INTEGRITY_POLICY_VIOLATION`** (Smart App Control / contrôle d'application Windows), pas un bug de
-code — confirmé en le reproduisant avec un simple `DO $$ BEGIN PERFORM 1; END $$;` sans aucun rapport avec ce module.
-**Volontairement non touché** (la sécurité Windows de la machine ne relève pas de ce projet). Un nouveau conteneur
-Docker jetable **`postgres:16`** (même version majeure que la production, voir `docker-compose.raw.yml`, `--rm`, port
-5433) a servi à vérifier réellement cette migration, sans dépendre de l'installation locale :
-- Toutes les migrations, depuis zéro, sans seed, appliquées avec succès — y compris `20260927142216_encaissements_socle_technique`
-  (la seule autre migration du projet à utiliser `plpgsql`, `enc_interdire()`) et la nouvelle `20260930000000`.
-- Les 4 tables existent ; `taxe.delai_exigibilite_mois` absente, `accessoires.part_partenaire_defaut` présente à `0` ;
-  NOVELIA présente (`creeParId` nul, `dateDebut` 2000-01-01).
-- Le `CHECK` 1–28 refuse `0` et `29`, accepte `1` et `28` (testé par écriture directe sur `EncParametre`).
-- Le trigger d'immuabilité d'`EncAudit` (posé par 3b) fonctionne réellement sur ce Postgres 16 : `UPDATE` refusé
-  (`ENC_IMMUABLE`), `DELETE` encore accepté (normal, mise en service pas encore active).
-- **Rejeu de la migration (idempotence)** : le fichier complet, rejoué une seconde fois, échoue au premier
-  `CREATE TABLE` (« relation "EncBranche" already exists ») — **comportement normal, pas un défaut** : cette
-  migration crée des tables, exactement comme `20260927142216_encaissements_socle_technique` (revérifié : le même
-  rejeu échoue de la même façon, « relation "EncMiseEnService" already exists ») et comme toute migration additive du
-  projet, jamais conçue pour être rejouée (protégée par `_prisma_migrations`, pas par de l'idempotence SQL). Le seul
-  bloc à vocation idempotente, celui des « Ajouts manuels » (`DELETE`/`INSERT ... ON CONFLICT DO NOTHING`), rejoué
-  seul, échoue lui aussi dès le premier `ALTER TABLE ADD CONSTRAINT` (Postgres n'a pas de `ADD CONSTRAINT IF NOT
-  EXISTS`) — attendu et sans précédent contraire dans le projet : les migrations correctives déjà idempotentes
-  (`20260928150000_encaissements_permissions_v2`) ne posent jamais de contrainte, seulement des lignes. Le `DELETE`
-  et les deux `INSERT ... ON CONFLICT DO NOTHING`, pris isolément, restent bien idempotents.
-- Conteneur supprimé après vérification (`docker stop`, `--rm`).
-
-**La base de dev locale `sim_portail` n'est plus touchée** (retesté avec le même `DO $$ ... $$` minimal, sans aucune
-écriture : fonctionne, ainsi que sur une nouvelle base locale jetable) — le blocage semble avoir été ponctuel (Smart
-App Control bloque puis autorise après une vérification de réputation en arrière-plan, cohérent avec ce qui a été
-observé). **La Trésorerie n'a jamais utilisé `plpgsql`** : recherche exhaustive (`LANGUAGE plpgsql`/`CREATE
-FUNCTION`/`CREATE TRIGGER` dans toutes les migrations du projet) ne trouve qu'un seul fichier concerné,
-`20260927142216_encaissements_socle_technique` (Encaissements uniquement) — aucun risque pour le reste du portail,
-même pendant que le blocage local était actif.
-
-**Décisions du 2026-09-28 (détail : conception §1)** :
-- **Arrondi** : calcul et stockage au centime (règle du moteur : AD = Z − AB − AC, reliquat exact au soldant), affichage à l'unité FCFA.
-- **PaiementID** : à la **reprise**, ceux du classeur deviennent nos numéros `PAI` (séquence remontée au maximum repris) ; pour les **fichiers mensuels**, le PaiementID du fichier va dans un **champ séparé** (anti-doublon) et chaque encaissement reçoit **notre** numéro `PAI-AAAA` (année de saisie) ; l'export écrit notre numéro en colonne B.
-- **Avenant** : confirmés figés, suivants sur les nouveaux montants, reliquat sur les nouveaux totaux, alerte trop-perçu si la nouvelle prime est inférieure à l'encaissé.
-- **Exigibilité, parts d'accessoires et bénéficiaire des honoraires calculés et figés dès le Lot 1** ; écrans aux Lots 2 et 3.
-- **Reprise initiale** (CDC F1.5), **Finance seule** (`enc.importer_production` et `enc.marquer_paye`) : prise en compte = date de paiement ; bascule par nature sur la colonne A (taxes au 30/09/2026 — date reposée au client —, autres natures sans bascule) ; le paramétrage des accessoires et des honoraires doit la précéder.
-- **Relevés** : négatifs et paiements < 100 FCFA ignorés pour le rapprochement mais **comptés dans les frais des opérateurs**.
-- Fichiers importés conservés comme preuve (données clients) : **relevés téléchargeables par la Finance seulement**, **fichiers de production par la Finance et l'équipe technique** (jamais la Consultation). Remise à zéro avant production conservée.
-- **Permissions V2 : 9, validées** (conception §4). Provisoires : liste des branches paramétrée par la Finance ; « taxe payée » non cochable avant exigibilité pour les actions de l'utilisateur (la reprise en est exclue).
-
-**Données clients** : les relevés bancaires et mobile money (et tout extrait du classeur) ne vont **jamais** dans le dépôt,
-ni dans `docs/`, ni dans des tests. Dossier local `C:\Projets\donnees-sensibles\`, **hors du dépôt** (la ligne
-`/donnees-sensibles/` du `.gitignore` reste par précaution) ; tests sur des relevés synthétiques. Lecture `.xls`/`.xlsx`/`.csv` : **SheetJS CE 0.20.3 vendue** (`backend/vendor/xlsx-0.20.3.tgz`, dépendance
-`file:`, empreinte vérifiée — voir "Lot 1 — F1" ci-dessous) ; le paquet npm `xlsx` 0.18.5 n'est plus maintenu et porte
-des failles connues ; ExcelJS reste l'outil d'écriture des exports.
-
-**Toujours valables (2026-09-26)** : module autonome (préfixe `Enc`, clé `encaissements`, routes `/encaissements`) ;
-hors purge globale, avec sa propre remise à zéro (`enc.mettre_en_service`, DG seul, espace système) ; audit immuable
-(limite : connexion en superutilisateur, le CDC demande un compte applicatif aux droits limités et une conservation de 10
-ans) ; `EncPieceJointe` séparée de `PieceJointe` ; taux et parts en fraction `Decimal(7,6)` ; montants `Decimal(14,2)`,
-jamais en `number`.
-
-### Lot 1 — F1 : import mensuel du fichier de production (hors reprise F1.5)
-
-Découpage validé le 2026-09-30 en **4 commits** (plutôt qu'un seul "Lecture de tableurs et règles d'import" — voir
-conception §11) : **4a** lecture pure du fichier, **4b** règles F1 pures (doublon/avenant/écarts), **4c** application
-en base (transaction), **4d** écran. F1.5 (reprise initiale) reste un commit séparé, plus tard, une fois V2-A27b/
-V2-A27d/V2-A1c répondues par le client — rien dans ces 4 commits ne construit la reprise.
-
-**Décisions du 2026-09-30** (détail et raisonnement : conception §1, arbitrages D12-D15) :
-- **V2-A12 (doublon), PROVISOIRE** : « déjà présent » compare avec TOUS les encaissements existants (y compris
-  « non reçus ») ; « doublon possible » (±1 FCFA, ±7 jours) compare seulement avec confirmés + à confirmer.
-- **V2-A10 tranché** : paiement incomplet sur police nouvelle → contrat créé, paiement signalé « à compléter ».
-- **V2-A14 tranché** : ligne annulée d'un fichier Finance → rejetée entièrement (ni contrat ni paiement) ; fichier
-  Équipe technique → contrat importé normalement, signalement « annulation non appliquée — en attente L4 ».
-- **V2-A28 tranché** : date de paiement future sur une ligne de fichier → contrat importé, paiement NON créé,
-  signalé « à compléter » (même règle que la saisie manuelle, §8.1).
-- Route de dépôt du fichier : **dédiée** au module (`.xls`/`.xlsx`/`.csv`, gardée par `enc.importer_production`),
-  jamais un élargissement de la route commune Trésorerie (tous ses utilisateurs pourraient sinon déposer des
-  tableurs) — prévue au commit 4c.
-- Transaction d'import (4c) : le timeout par défaut de `$transaction` (5 s) ne tiendra pas 5 000 lignes — timeout
-  explicite et/ou insertions par lots, à mesurer réellement sur une base Docker.
-
-#### Commit 4a — Lecture du fichier de production (fait, 2026-09-30)
-
-- **`backend/src/encImportLecture.ts`** (nouveau) — seule fonction d'entrée `lireTableur(buffer) →
-  { lignes, brancheColonnePresente, nbLignesVidesIgnorees }` (§8.4). Colonnes A à AH (34, position fixe) lues par
-  POSITION, en-têtes contrôlés (symboles ▲/✦ de la maquette ignorés à la comparaison) ; colonne « Branche »
-  optionnelle reconnue par son en-tête, à n'importe quelle position (CDC §7.1) ; colonnes calculées ignorées
-  (N, Q, R, AA à AH — y compris "Observations", AF : le cahier ne fait aucune exception sur cette plage, jamais
-  repris tel quel depuis le fichier) ; montants (S, T, U, V, W, X, Z — **mêmes noms que `MontantsContrat`,
-  `encCalcul.ts`**, jamais une nomenclature parallèle) arrondis au centime en passant par une chaîne (jamais le
-  flottant brut, qui peut porter un résidu binaire) ; `normaliserMode` = portage direct de `normMode`
-  (`Maquette_registre_paiements.html`). Limites : 10 Mo, 20 000 lignes (aucune valeur précise dans le cahier
-  au-delà de l'objectif « 5 000 lignes < 2 min »).
-- **Permissif à dessein** : seuls des problèmes STRUCTURELS (en-têtes incorrects, fichier vide/illisible, trop
-  volumineux, trop de lignes) lèvent `EncImportLectureError` — un champ absent/illisible sur une ligne (police,
-  dates, montants, paiement) devient `null`, jamais une exception qui ferait échouer tout le fichier : une ligne
-  incomplète est une décision du commit 4b (règles F1, cas « à compléter »), pas une erreur de lecture.
-- **Piège trouvé et corrigé avant la mise en service** : `sheetRows: LIGNES_MAX + 1` passé à `XLSX.read` tronque
-  SILENCIEUSEMENT toute ligne au-delà de la limite AVANT que le contrôle `donnees.length > LIGNES_MAX` ne puisse
-  jamais la voir — un fichier de 20 001 lignes ne levait donc AUCUNE erreur (import partiel silencieux, l'inverse du
-  comportement voulu). Corrigé en demandant `LIGNES_MAX + 2` lignes à SheetJS (marge d'une ligne, jamais un plafond
-  réellement illimité) : le contrôle explicite voit alors bien le dépassement. Trouvé par un vrai test (20 001 lignes
-  minimales, sous la limite de taille pour isoler cette limite précise de celle des 10 Mo), pas par relecture de code.
-- **`backend/vendor/xlsx-0.20.3.tgz`** — téléchargé depuis `https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz`,
-  vérifié (nom/version/auteur dans son `package.json` interne), empreinte SHA-256
-  `8dc73fc3b00203e72d176e85b50938627c7b086e607c682e8d3c22c02bb99fe8`. `backend/package.json` :
-  `"xlsx": "file:./vendor/xlsx-0.20.3.tgz"` — `package-lock.json` confirme `resolved: "file:backend/vendor/
-  xlsx-0.20.3.tgz"` (jamais le registre npm).
-- **`Dockerfile` corrigé** — les stages `deps` et `prod-deps` copient sélectivement les `package.json` AVANT `npm
-  ci`/`npm ci --omit=dev` ; sans `backend/vendor/` copié au même moment, l'un et l'autre échoueraient (la dépendance
-  `file:` est résolue par npm relativement à `backend/package.json`, absent son dossier vendu à cet instant du
-  build). Un `COPY backend/vendor ./backend/vendor` ajouté juste avant chaque `npm ci` des deux stages. **Vérifié
-  par un vrai `docker build` de l'image complète** (`docker build -t sim-portail-encimport-test .`) : les 4 stages
-  (`deps`, `builder`, `prod-deps`, `runner`) passent avec succès, `npm ci`/`npm ci --omit=dev` incluses (auraient
-  échoué immédiatement sans le correctif), `npm run build` (Next.js, 65 routes) compris — **exit code 0**. Seul
-  avertissement Docker, préexistant et sans rapport (`AUTH_SECRET` en `ENV`, déjà documenté dans le Dockerfile comme
-  un placeholder de build jamais utilisé au runtime). Image de test supprimée après vérification (`docker rmi`).
-- **Découverte, bloquante pour le commit 4b (V2-A14)** : aucune colonne du fichier n'est identifiée pour signaler
-  qu'une ligne est annulée — le CDC (§3.1) renvoie à F8 (Lot 4) sans nommer de colonne, et les 34 en-têtes de la
-  maquette n'en contiennent aucune. `encImportLecture.ts` ne lit donc, à dessein, aucun indicateur d'annulation ; la
-  règle D14 ne pourra être codée qu'une fois cette colonne identifiée (conception §1, 2026-09-30).
-- Tests : `backend/src/encImportLecture.test.ts`, 29 cas — fixtures `.xlsx` générées EN MÉMOIRE par SheetJS
-  lui-même (jamais un fichier réel ni même un `.xlsx` versionné dans le dépôt), en-têtes valides/invalides/nombre de
-  colonnes incorrect, colonne Branche présente/absente/casse, colonnes calculées jamais reprises, arrondi au
-  centime, ligne de paiement incomplète (permissive), numéro de police manquant (permissif), ligne entièrement
-  vide ignorée, `numeroLigne` correct, les 3 limites structurelles (taille/lignes/illisible), `normaliserMode` sur
-  tous les cas de la maquette.
-- `vitest` (122/122 tests backend), `tsc --noEmit` et `eslint` passent sans erreur.
-
-#### Commit 4b — Règles F1 (fait, 2026-09-30)
-
-- **`backend/src/encImportRegles.ts`** (nouveau, PUR) — `analyserLigne(ligne, contexte, options)` décide, pour une
-  ligne déjà lue (4a) : contrat à créer/mettre à jour (toujours renseigné sauf rejet V2-A14), avenant (`PRIME_MODIFIEE`
-  si S/T/U/V/W/X ont changé), paiement à créer ou non, et les signalements du tableau F1.4 + incohérence T+U+V≠S +
-  écart de taux de contrôle + branche inconnue. Aucun accès base : le contexte (contrat existant, ses encaissements,
-  taux de contrôle attendus, branches connues, tolérances, date du jour) est fourni par l'appelant — rien n'est lu ni
-  deviné en interne.
-- **V2-A14 (annulation)** : implémenté en POINT D'EXTENSION SEULEMENT (`LigneAAnalyser.indicateurAnnulation?`,
-  jamais peuplé par `encImportLecture.ts` aujourd'hui — aucune colonne connue, question posée au client : en-têtes
-  envisagés « Statut/Date/Motif/Type annulation »). La règle elle-même (Finance → `LIGNE_ANNULEE_REJETEE`, rejet
-  entier ; Équipe technique → contrat+paiement importés normalement + `ANNULATION_EN_ATTENTE_L4`, **valeur d'enum
-  nouvelle**, absente du sketch d'origine) est codée et testée avec une ligne construite à la main.
-- **Écart de taux de contrôle (V2-A20)** : bases reprises de la maquette (seule formule disponible : taxe = V/(T+U),
-  commission = W/T, honoraires = X/T) ; **accessoires = U/T** (base implicite reprise du V1) — **PROVISOIRE, à
-  confirmer par le client** (correction du 2026-09-30 : d'abord non implémenté faute de formule, puis ajouté sur
-  cette base par défaut). Tolérance toujours fournie par l'appelant, jamais un défaut deviné.
-- **Deux corrections post-revue successives (2026-09-30) — référence manquante** : un premier essai classait une
-  référence manquante dans « à compléter » (paiement non créé), par analogie avec CDC §3.2 (« référence obligatoire
-  pour tout nouvel encaissement »). **Corrigé (1)** : le tableau F1.4 ne cite que date/mode/montant pour le cas
-  « manquant » — l'exigence de référence du §3.2 vise la SAISIE À L'ÉCRAN, pas le fichier. Une ligne sans référence
-  est donc ajoutée à confirmer (signalement À TRAITER `REFERENCE_MANQUANTE`, **valeur d'enum nouvelle**). Un
-  deuxième essai sautait alors le contrôle « doublon possible » (fuzzy, ±1 FCFA/±7 jours) pour ces lignes, en pensant
-  à tort que le groupe 3 du rapprochement (CDC F5) en avait seul la charge. **Corrigé (2)** : l'ORDRE voulu est
-  déjà présent → doublon possible → à compléter → puis, SEULEMENT si la ligne est ajoutée, `REFERENCE_MANQUANTE`
-  (ou `REF_WAVE_NON_CONFORME`) s'ajoute au signalement `AJOUTE`, jamais à sa place — une ligne sans référence qui
-  ressemble à un encaissement existant reste donc un doublon possible, non ajoutée.
-- Recette : cas 9.2 (paiement fichier technique) et 9.3 (doublon Wave 400 FCFA/3 jours) reproduits exactement ; les
-  6 cas du tableau F1.4 ; référence manquante SANS doublon détecté (ajoutée, signalée) ET référence manquante AVEC
-  un doublon détecté (non ajoutée, « doublon possible », pas « référence manquante ») ; avenant ; incohérence
-  T+U+V≠S (dans/hors tolérance) ; écart de taux (commission ET accessoires) ; date future (V2-A28, y compris la
-  date du jour elle-même acceptée) ; branche inconnue (avec/sans liste fournie) ; les deux branches de V2-A14 +
-  confirmation qu'aucun vrai résultat de lecture ne déclenche jamais cette règle aujourd'hui.
-- Tests : `backend/src/encImportRegles.test.ts`, 32 cas. `vitest` (154/154 tests backend), `tsc --noEmit` et
-  `eslint` passent sans erreur (backend et frontend) ; `next build` (65 routes) inchangé.
-
-#### Commit 4c — Application en base (fait, 2026-09-30)
-
-- **Modèles** `EncContrat`, `EncEncaissement` (statut `A_CONFIRMER`/`CONFIRME`/`NON_RECU`, champs figés à la
-  confirmation laissés `null`), `EncImport`, `EncSignalement` (enum `EncAnalyseSignalement`, 13 valeurs = celles de
-  4b) — migration additive `20260930140000_encaissements_import_production`. `EncSignalement.numPolice` nullable (ligne
-  sans police). 6 nouvelles relations vers `User` → `supprimerUtilisateurAction` compte désormais aussi imports,
-  encaissements (saisis/confirmés/non reçus) et signalements traités.
-- **`backend/src/encImportApplication.ts`** — `appliquerImportProduction(tx, lignes, params)`, toujours dans la
-  transaction de l'appelant : refuse l'import ENTIER si une branche est inconnue (avant toute écriture), crée
-  `EncImport` (`VALIDE` d'emblée, pas d'aperçu en F1), puis par ligne : verrou `pg_advisory_xact_lock` sur la police,
-  résolution en LECTURE SEULE d'un partenaire déjà existant (`trouverPartenaireIdExistant`) et des taux de contrôle
-  attendus (`resoudreTauxControleAttendus` — voir plus bas), `analyserLigne` (4b) avec ce contexte réel, contrat créé
-  ou remis à jour (jamais `partAccessoiresPartenaire`), partenaire absent créé automatiquement (verrou dédié,
-  `creeParId` = auteur de l'import), encaissement `A_CONFIRMER` avec NOTRE numéro PAI, signalements ; un audit
-  `import_production` final. `toleranceIncoherenceFcfa` reçu en chaîne (`MontantEntree`) : le frontend n'a jamais à
-  importer `encCalcul.ts` (toujours non réexporté).
-- **Taux de contrôle câblés dès ce commit** (correction avant commit, 2026-09-30 — les tables/actions du commit 3a
-  existaient déjà, restées non branchées à l'import dans un premier essai) : `resoudreTauxControleAttendus` cherche
-  une ligne `EncTauxControle` par spécificité décroissante (produit+partenaire exact > partenaire seul > produit
-  seul) ; sans ligne correspondante, `analyserLigne` saute le contrôle (comportement 4b inchangé, zéro signalement).
-- **Écart comparé en MONTANT, pas en pourcentage** (second correctif avant commit, 2026-09-30) : un premier essai
-  comparait deux fractions avec une tolérance en points (2 points) — signalé comme insuffisant (2 points auraient
-  laissé passer 20 % de commission attendue contre 18 % réels, plusieurs dizaines de FCFA d'écart réel). Corrigé :
-  montant attendu = taux paramétré × base (T+U pour la taxe, T pour commission/honoraires/accessoires), comparé au
-  montant réel du fichier (V/W/X/U), tolérance = `toleranceIncoherenceFcfa` (LA MÊME que l'incohérence T+U+V≠S,
-  `controle.tolerance_fcfa`, CDC V1 §3.8, 1 FCFA par défaut) — jamais une seconde tolérance dédiée. Plus de garde
-  `T > 0` nécessaire (aucune division). Aucun `EncParametre` ni écran F9 ne fixe encore la base « accessoires = U/T »
-  elle-même (V2-A20 toujours partiellement ouverte), à confirmer par le client.
-- **Dépôt** : route DÉDIÉE `POST /api/encaissements/import/upload` (`.xls`/`.xlsx`/`.csv`, 10 Mo,
-  `enc.importer_production`) ; la route commune Trésorerie est inchangée. `lib/encaissements/pieceJointe.ts` accepte
-  désormais ces trois extensions. **Téléchargement** (`/api/encaissements/pieces-jointes/[id]`) : `enc.importer_production`
-  pour le fichier d'un import `PRODUCTION` (D6, Finance + Technique), `enc.consulter` pour le reste.
-- **Action serveur** `importerProductionAction` (`encaissements/import/actions.ts`, sans écran — 4d) : revérifie
-  `enc.importer_production`, lit le fichier déposé, exige une branche par défaut si le fichier n'a pas de colonne
-  « Branche », enregistre la pièce jointe et applique l'import dans UNE transaction (timeout **300 s**, `maxWait` 10 s).
-  **Origine de l'import (V2-A14) — corrigée avant commit** : déduite de `enc.annuler_contrat` (exclusive à l'Équipe
-  technique), jamais de `enc.marquer_paye` (un premier essai s'y était trompé — même résultat ici par coïncidence,
-  mais la mauvaise permission conceptuellement) ni d'un nom de rôle : la règle du CDC est « l'annulation est réservée
-  à qui peut annuler ».
-- **Vérifié sur PostgreSQL 16 (Docker, migrations depuis zéro, sans seed), fichier synthétique anonymisé généré par
-  script, 7 scénarios** : 5 000 lignes importées en **45-54 s** selon les passages → 5 000 contrats, 5 000 paiements
-  à confirmer, 20 partenaires, 0 à traiter ; **réimport du même fichier** (~33-39 s) → 0 contrat créé, 5 000 mis à
-  jour, 0 paiement, 5 000 « déjà présent » ; **branche inconnue** → refusé, aucune ligne écrite (pas même
-  `EncImport`) ; **concurrence réelle, 3 variantes** — même police/paiements différents → 1 seul contrat (1 création
-  + 1 mise à jour) ; même police/même paiement AVEC PaiementID → 1 seul encaissement, l'autre « déjà présent » ; même
-  police/même paiement SANS PaiementID (clé date+montant) → même garantie, confirmant que le verrou de police couvre
-  aussi le contrôle anti-doublon, pas seulement la création du contrat ; **taux de contrôle** — sans ligne
-  `EncTauxControle`, 0 signalement ; une ligne posée pour le produit (commission attendue 50 %) → `ECART_TAUX`
-  détaillant un écart de **447,55 FCFA** (montant attendu 699,30 FCFA contre 251,75 FCFA réels), jamais un pourcentage
-  seul, sur les imports SUIVANTS uniquement (jamais rétroactif sur les 5 000 lignes déjà importées avant le
-  paramétrage). Conteneur, script et bases jetables supprimés (3 passages Docker au total pour ce commit, un par
-  correctif). Piège de test noté : `EncImport.fichierId` est unique — chaque import doit avoir sa propre pièce
-  jointe (c'est le cas en usage réel : chaque dépôt reçoit un nouvel UUID).
-- Tests : `backend/src/encImportApplication.test.ts` (6 cas) + 2 nouveaux cas dans `encImportRegles.test.ts` (écart
-  détecté en montant même dans l'ancienne tolérance en points ; silence dans la tolérance de 1 FCFA). `vitest`
-  (162/162 backend).
-
-#### Commit 4d — Écran d'import (fait, 2026-10-02, dernier commit du F1, aucune migration)
-
-- **`/encaissements/import`** (`enc.consulter`) : formulaire `ImportProductionForm` visible seulement avec
-  `enc.importer_production` (revérifiée par chaque action) — dépôt via la route dédiée, puis
-  `inspecterFichierProductionAction` (lecture seule : nombre de lignes, colonne « Branche » présente ?) ; la branche
-  n'est demandée QUE si le fichier n'en porte pas (branches ACTIVES), et sans aucune branche un message renvoie vers
-  la gestion des branches. Pendant l'import : bouton désactivé (pas de double envoi) et message d'attente (~1 min pour
-  5 000 lignes) ; au succès, redirection vers le rapport. Historique des 50 derniers imports (`HistoriqueImportsTable`).
-- **Rapport `/encaissements/import/[id]`** : chiffres clés en haut (`StatCard` partagé, inchangé), lignes rejetées
-  avec motif (ligne annulée rejetée ou sans numéro de police), puis signalements À TRAITER et POUR INFO (compteurs
-  par type complets ; détail plafonné à 500/200 lignes pour rester lisible et léger). Lien de téléchargement du
-  fichier pour `enc.importer_production` seulement (même règle que la route, D6).
-- **`/encaissements/branches`** (`enc.parametrer`) : liste, ajout, désactivation/réactivation — réutilise
-  `creerBrancheAction`/`toggleBrancheActiveAction` (3a, `EncAudit` déjà tracé). Seul morceau du F9 livré.
-- Libellés en clair (`components/encaissements/libelles.ts`) : modes (« Chèque », « Orange Money »…), types de
-  signalement, montants à l'unité FCFA, dates formatées côté serveur (fuseau Africa/Abidjan, pas d'écart
-  d'hydratation). Accès depuis l'accueil `/encaissements` (cartes) — navigation globale et composants partagés intacts.
-- **Vérifié (Playwright, `next start` sur PostgreSQL 16 jetable, fichiers anonymisés générés par script)** : 29/29
-  contrôles — Finance (sans branche → message ; crée une branche → proposée ; import → rapport 20 contrats/20
-  paiements), Équipe technique (fichier avec colonne Branche, aucun choix demandé, rapport), réimport (0 créé, 20 mis
-  à jour, 20 « déjà présent »), Consultation (ni dépôt ni bouton, historique et rapport lisibles, pas de
-  téléchargement, route de dépôt 403, action appelée directement refusée, branches inaccessibles) ; 0 erreur
-  JavaScript en console. Base, serveur, fichiers déposés, script et Playwright supprimés après.
-
-#### Commit 4e — Retouches de l'écran d'import (2026-10-02, aucune migration)
-
-- Historique : nom réel de la ou des branches suivi de « (colonne du fichier) » quand elles viennent du fichier.
-  **`EncImport.branchesFichier`** (`Json?`, codes triés sans doublon, migration additive
-  `20261002090000_encaissements_import_branches_fichier`) enregistre au moment de l'import les codes lus dans la
-  colonne « Branche » (`null` si la branche a été choisie à l'écran). La reconstitution depuis les signalements et
-  les contrats créés n'est plus qu'un **repli** pour les imports antérieurs (colonne vide) — fragile seule : un
-  réimport sans création ni signalement y perdait sa branche. Vérifié sur PostgreSQL 16 jetable (migrations depuis
-  zéro, aucun écart schéma/base, import réel → `["AUTO","SANTE"]`), puis appliqué sur la base de dev.
-- Tableaux de signalements : numéro de police jamais coupé (`whitespace-nowrap`).
-- Détail « doublon possible » : mention « Ajouter quand même » retirée tant que le bouton n'existe pas (il viendra
-  avec la fiche police et les actions sur signalements : Ajouter quand même, Ouvrir la police, Marquer traité). Les
-  signalements déjà enregistrés gardent leur ancien texte (jamais réécrits).
-
-#### Commit 5a — Recherche et fiche police (F2) (fait, 2026-10-02, aucune migration)
-
-- **Recherche** (`backend/src/encRecherche.ts`, `rechercherContratIds`) : n° de police, client (nom ou identifiant),
-  partenaire, produit (libellé ou code), branche (code ou libellé), référence d'un paiement du contrat ; plusieurs mots
-  (ET entre les mots, OU entre les champs, 6 mots au plus), jokers `%`/`_` cherchés tels quels. **Option C**
-  (décision du 2026-10-02, sans extension PostgreSQL) : les deux côtés normalisés de la même façon, en JavaScript pour
-  la saisie, avec `lower()`/`translate()` pour les colonnes (accents français, apostrophes et tirets ignorés).
-- **Chemin rapide sans migration** : une saisie qui ressemble à un n° de police ou à une référence de paiement
-  (`ressembleIdentifiant` : un seul mot, au moins 3 caractères dont un chiffre) passe d'abord par les index
-  existants (`numPolice` unique, `EncEncaissement.reference`) — égalité (saisie telle quelle, majuscules,
-  minuscules), puis préfixe insensible à la casse (`upper(...) LIKE`, sans `translate()` ; la collation de la base,
-  `en_US.utf8`, empêche l'index de servir au préfixe). Le balayage `translate()` n'a lieu que si rien n'est trouvé,
-  et pour les noms. Un n° de police exact masque donc les contrats qui ne contiendraient ce texte que dans un nom.
-- **Temps mesurés** (PostgreSQL 16 jetable, données synthétiques générées en SQL, pire de 3 passages à chaud) :
-
-  | Recherche | 50 000 contrats / 100 000 paiements | 150 000 / 300 000 (3 ans) |
-  |---|---|---|
-  | N° de police exact (toute casse) | 3 ms | 2 ms |
-  | Référence de paiement exacte (toute casse) | 1 ms | 1 ms |
-  | Préfixe de police / de référence | 50 / 46 ms | 77 / 86 ms |
-  | Nom « nguessan » | 252 ms | 483 ms |
-  | Partenaire | 280 ms | 1 158 ms |
-  | Identifiant non trouvé (repli sur le balayage) | 770 ms | 1 994 ms |
-  | Trois mots | 983 ms | 2 403 ms |
-  | Aucun résultat | 1 107 ms | 2 140 ms |
-
-  **Le balayage dépasse 1 s dès 50 000 contrats sur ces données** (une première mesure à 691 ms utilisait des noms et
-  références plus courts) et atteint 2,4 s à 150 000. **Tâche avant mise en service** (conception §11, ligne 12a) :
-  option B, colonne de recherche normalisée et indexée, à faire tant qu'il n'y a pas de données réelles. Essai
-  écarté : un texte normalisé unique par contrat (références agrégées) était plus lent.
-- **Situation** (`backend/src/encSituation.ts`, `calculerSituationContrat`) : encaissé = somme des Z **confirmés**,
-  reste dû = prime TTC − encaissé ; négatif → « Trop-perçu », jamais un reste dû négatif.
-- **Barre de recherche** (`components/encaissements/RechercheContrats.tsx`) montée dans
-  `(dashboard)/encaissements/layout.tsx` uniquement (jamais l'en-tête global) : 8 suggestions (police, client,
-  partenaire, branche, reste dû) via `suggererContratsAction` (`enc.consulter`), délai 250 ms, garde contre les
-  réponses dans le désordre, flèches/Entrée/Échap. Entrée ouvre la suggestion choisie (ou l'unique suggestion), sinon
-  la page de résultats `/encaissements/recherche?q=` (50 premiers par n° de police). Le survol choisit une suggestion
-  (comportement de liste standard).
-- **Fiche police** `/encaissements/contrats/[id]` (lecture seule, `enc.consulter`) : prime TTC, encaissé, reste dû ou
-  trop-perçu, barre des versements (confirmé / à confirmer, ce dernier jamais compté), informations du contrat avec
-  liens vers les imports qui l'ont créé et mis à jour, montants du fichier (S à X), paiements (n° PAI, date, mode,
-  référence, montant, source, statut, saisi/confirmé le), signalements de la police (par contrat **ou** par n° de
-  police : une ligne rejetée n'a pas de contrat ; 200 plus récents). `SignalementsTable` et `paiementLisible`
-  déplacés dans `components/encaissements/` (partagés avec le rapport d'import).
-- Vérifié : vitest (`encRecherche`, `encSituation`), Playwright sur PostgreSQL 16 jetable avec le fichier de test
-  anonymisé importé par l'écran réel (22 contrôles : accents/apostrophes/tirets, plusieurs mots, référence de paiement,
-  Entrée/clic/Échap, page de résultats, fiche, trop-perçu, accès Finance/Technique/Consultation, refus sans
-  `enc.consulter`, aucune erreur console, pas de défilement horizontal à 390 px).
-
-#### Commit 5a-bis — Recherche par début de mot (option B, 2026-10-04, migration additive)
-
-Remplace le balayage `translate()` du 5a, trop lent à 150 000 contrats (2,4 s). Décisions D20-D22 (conception).
-**Le commit 5a poussé (`6be7697`) ne contenait que le déplacement de `SignalementsTable`** (la commande `git add`
-citait l'ancien chemin du fichier déplacé, refusé par git, ce qui a annulé tout l'ajout) : les fichiers du 5a sont
-livrés avec ce commit.
-
-- **`EncContratMot`** (`contratId`, `mot`, clé primaire composée, suppression en cascade avec le contrat) : mots
-  normalisés du n° de police, du client (nom, ID), du partenaire (nom enregistré), du produit, de la branche et des
-  références de paiement, **plus les parties d'un mot composé** (« N'Guessan » → nguessan, n, guessan ; « POL-0031337 »
-  → pol0031337, pol, 0031337). `motsIndexes` (TypeScript) et le remplissage SQL de la migration appliquent les mêmes
-  règles (0 écart sur 150 000 contrats comparés).
-- **Colonne `mot` en collation « C »** (posée par la migration, non modélisée par Prisma) + btree ordinaire : sert
-  `LIKE 'x%'` malgré la collation `en_US.utf8` de la base. Choisie au lieu de `text_pattern_ops`, que Prisma 7 ne
-  déclare qu'en `raw` et voit comme un écart permanent (`migrate dev` recréerait l'index à chaque migration) ;
-  avec la collation, `migrate diff` ne voit aucune différence (vérifié).
-- **Recherche** (`rechercherContratIds`) : n° de police ou référence EXACTS d'abord par les index existants (le
-  contrat exact seul) ; sinon chaque mot saisi doit commencer au moins un mot du contrat — un `EXISTS` par mot (un
-  `INTERSECT` d'ensembles prenait 245 ms sur « courtage 7 », mot présent dans tous les contrats). **Limite assumée :
-  un fragment au milieu d'un mot (« uessan ») ne trouve rien.**
-- **Entretien** : `indexerMotsContrat` dans la transaction de l'import, à chaque contrat écrit (sauf réimport sans
-  changement des champs indexés ni nouveau paiement). **Tout futur point qui crée un contrat ou un paiement avec
-  référence (F3, 5c, relevés) doit l'appeler.**
-- **Migration `20261004090000_encaissements_recherche_mots`** : table, index, clé étrangère, remplissage des contrats
-  existants (SQL pur, idempotent ; rejoué : `INSERT 0 0`). Durée du remplissage : 23 s pour 50 000 contrats, 87 s
-  pour 150 000 (3,5 millions de mots, 586 Mo avec index). Sans effet en production (aucun contrat avant la mise en
-  service). **À appliquer sur la base de dev** (`prisma migrate deploy`) : sans la table, la recherche échoue.
-- **Temps mesurés** (PostgreSQL 16 jetable, données synthétiques, pire de 3 passages à chaud, code final) :
-
-  | Recherche | 50 000 contrats | 150 000 contrats |
-  |---|---|---|
-  | N° de police exact (toute casse) | 3 ms | 3 ms |
-  | Préfixe / partie numérique du n° de police | 4 / 4 ms | 4 / 3 ms |
-  | Référence exacte (toute casse) / préfixe | 3 / 3 ms | 1 / 3 ms |
-  | Identifiant inexistant / identifiant client | 2 / 3 ms | 3 / 3 ms |
-  | Nom « nguessan » / partie « guessan » | 5 / 4 ms | 4 / 4 ms |
-  | Milieu de mot « uessan » (0 résultat, voulu) | 10 ms | 1 ms |
-  | Trois mots (0 / 1 contrat) | 3 / 2 ms | 1 / 2 ms |
-  | Partenaire « courtage 7 » | 3 ms | 2 ms |
-  | Aucun résultat / un caractère | 1 / 2 ms | 1 / 1 ms |
-
-- **Coût à l'import** (5 000 lignes, sur la base à 150 000 contrats) : nouvel import 64,4 s avec l'index contre 61,0 s
-  sans (≈ 5 %) ; réimport sans changement 41,8 s (le saut évite toute réécriture).
-
-
-#### Commit 5b — Onglet « À vérifier » (2026-10-04, aucune migration)
-
-- **`/encaissements/a-verifier`** (`enc.consulter`) : signalements À TRAITER (`statut`) de tous les imports, plus
-  anciens d'abord, 50 par page, filtres branche et type en GET (types proposés avec leur nombre). « Ouvrir la police » :
-  la fiche, ou la recherche par n° de police pour une ligne rejetée (aucun contrat). Compteur sur l'accueil du module.
-- **« Marquer traité »** (`marquerSignalementTraite`, `backend/src/encSignalements.ts` ; action
-  `marquerSignalementTraiteAction`, `enc.confirmer_paiement` revérifiée) : `statut` → `TRAITE`, `traiteParId`,
-  `traiteAt`, `resolution` = « Marqué traité » ou « Marqué traité — commentaire » (facultatif, 500 caractères), audit
-  `EncAudit` `marquer_traite` dans la même transaction. Mise à jour conditionnelle (`updateMany` sur `statut =
-  A_TRAITER`) : refusée si le signalement n'est plus à traiter ; deux traitements simultanés → un seul réussit.
-  Équipe technique et Consultation : aucun bouton, action refusée si appelée directement.
-- Colonne **« État »** (À traiter / Pour information / Traité par … le … (résolution)) sur les signalements de la fiche
-  police et du rapport d'import (`SignalementsTable`, prop `afficherEtat` ; `etatSignalement` dans `libelles.ts`).
-- Rien ici ne crée de contrat ni de paiement : l'index des mots (D22) n'est pas concerné. « Ajouter quand même » (5c)
-  devra appeler `indexerMotsContrat`.
-- **Vérifié** : vitest (5 cas `encSignalements`) ; Playwright sur PostgreSQL 16 jetable (fichier anonymisé importé
-  par l'écran, 60 signalements synthétiques ajoutés pour la pagination), 15 contrôles : compteur 66 puis 65, pages
-  50 + 16, filtre par type, marquer traité avec commentaire, second traitement refusé, état sur la fiche et le
-  rapport, Technique et Consultation en lecture (aucun bouton, action rejouée refusée), 0 erreur console ; audit en
-  base (1 ligne, commentaire en motif) ; deux traitements simultanés sur PostgreSQL → 1 réussi, 1 refusé, 1 audit.
-- **Piège d'environnement** : arrêter la tâche qui a lancé `next start` ne tue pas le processus node (un serveur du
-  5a occupait encore le port 3100). Après un test, arrêter le processus par son numéro.
-
-#### Commit 5c — « Ajouter quand même » (2026-10-05, aucune migration)
-
-- **Import** : `paiementIndique` (JSON du signalement) conserve désormais aussi `paiementIdFichier` et `numeroLigne`.
-- **`ajouterPaiementQuandMeme`** (`backend/src/encSignalements.ts` ; action `ajouterQuandMemeAction`,
-  `enc.confirmer_paiement` revérifiée) sur un signalement « doublon possible » À TRAITER : verrou par police (le même
-  que l'import), relecture du statut, création du paiement « à confirmer » depuis `paiementIndique` (`source
-  FICHIER`, notre numéro PAI, PaiementID du fichier et n° de ligne s'ils existent, `importId` d'origine, `saisiParId`
-  = qui ajoute), signalement → TRAITÉ (`resolution` « Ajouté quand même — PAI-… », `encaissementCreeId`), mots de la
-  référence ajoutés à l'index (`ajouterMotsContrat`, D22), deux audits. Refusé si plus À TRAITER, paiement indiqué
-  incomplet, ou paiement déjà enregistré (`chercherDejaPresent`, désormais exportée par `encImportRegles.ts`, même
-  règle que l'import). Anciens signalements sans PaiementID/n° de ligne : ajoutables (D19).
-- **Écran** : bouton « Ajouter quand même » (confirmation en deux temps) sur les lignes « doublon possible » de
-  l'onglet « À vérifier », Finance seulement.
-- **Vérifié** : vitest (4 cas d'ajout + 1 cas d'import sur `paiementIndique`) ; Playwright sur PostgreSQL 16 jetable
-  (fichier anonymisé importé par l'écran ; doublon TEST-0004, référence « OM-4402 » distincte du paiement existant),
-  11 contrôles : « OM-4402 » introuvable avant puis trouvé après (référence exacte, et « om44 » par l'index des mots),
-  deux clics simultanés → 1 paiement créé et 1 refus, fiche police (2 paiements, signalement « Ajouté quand même »),
-  second ajout rejoué refusé, Technique et Consultation sans bouton et refusées en appel direct, 0 erreur console ; en
-  base : 1 paiement (PaiementID FX-0005, ligne 5, à confirmer), mot « om4402 » indexé, 2 audits ; **réimport du même
-  fichier** : la ligne revient « déjà présent », aucun nouveau doublon ni paiement.
-
-#### Bloc F3/F4/F5 — plan 6-0 à 6f (validé le 2026-10-06, D25-D37 de la conception)
-
-Remplace les commits 7 à 10 du §11 (saisie, paiement multiple, confirmation, relevés) ; la reprise F1.5 reste après ;
-la correction et la contre-passation (F3.5, cas 9.9) sont hors bloc. Détail de chaque commit et de ses tests : conception
-§11. Ordre : **6-0** index de `EncSignalement` ; **6a** moteur de confirmation `confirmerEncaissement` (backend seul,
-seule fonction pour toutes les voies : verrou par police, rang de prise en compte, montants figés, exigibilité §5.3,
-part d'accessoires, bénéficiaire des honoraires, trop-perçu renvoyé, `EncAudit`) ; **6b** F5 ligne par ligne et par
-lot ; **6c** F3 saisie depuis la fiche police ; **6d** F4 un paiement pour plusieurs contrats ; **6e** lecture et
-rapprochement des relevés (pur) ; **6f** import des relevés, écran des 4 groupes, frais des opérateurs (migration
-`EncReleve`, `EncReleveLigne`, `EncFraisOperateur`, `EncPreferenceUtilisateur` — jamais une colonne sur `User`).
-
-Décisions du 2026-10-06 :
-- **V2-A2** : ordre RÉEL de confirmation (dernier rang + 1) ; « Finalement reçu » = nouvelle prise en compte à sa date.
-- **V2-A6** : règle provisoire du moteur maintenue (excédent non ventilé).
-- **V2-A11** : « Ajouter quand même » reste « à confirmer ».
-- **Trop-perçu** : exclu des lots et de la confirmation automatique, décision ligne par ligne.
-- **V2-A21** : l'écran du relevé suit la branche choisie (F5.1). **V2-A22** : groupe 4 affiché et exporté en 6f,
-  bouton avec F6. **V2-A26** : ligne de relevé d'un « non reçu » montrée à part, avec « Finalement reçu ».
-- **V2-A23, PROVISOIRE** : frais dédoublonnés par identifiant de transaction (le CDC dit « remplacer » ; à confirmer).
-- **V2-A25, PROVISOIRE** : un paiement saisi au NET est confirmé au BRUT du relevé (sinon un reste dû de quelques FCFA
-  resterait pour toujours), avec trace dans `EncAudit` et sur la fiche (montant saisi, montant corrigé, relevé, ligne).
-- **Cas 9.10** : relevé réel `C:\Projets\donnees-sensibles\Releve_Wave_aout_2026_2809.xls`, lecture locale seulement,
-  **jamais copié dans le dépôt**, seuls les totaux sont rapportés (attendu : 110 paiements, brut 397 900, frais 3 977,
-  net 393 923).
-- **F3.5** : une correction = contre-passation + nouvel encaissement, jamais une modification silencieuse.
-
-#### Commit 6-0 — Index de `EncSignalement` (2026-10-08, migration additive)
-
-`@@index([statut, creeAt])` (onglet « À vérifier », plus anciens d'abord) et `@@index([numPolice])` (fiche police,
-signalements d'une ligne rejetée sans contrat) — migration `20261009130000_encaissements_index_signalements`
-(`CREATE INDEX IF NOT EXISTS`, rejouée sans effet). Mesures sur PostgreSQL 16 jetable (150 000 contrats, 300 000
-signalements dont 60 000 à traiter, pire de 3 passages à chaud) :
-
-| Requête | Avant | Après |
-|---|---|---|
-| « À vérifier », page 1 / page 100 | 19 / 17 ms | 5 / 4 ms |
-| « À vérifier » filtré par branche | 19 ms | 0,5 ms |
-| Fiche police (contrat OU n° de police) / son compteur | 17 / 19 ms | 1,3 / 0,3 ms |
-| Compteur de l'accueil (60 000 lignes comptées) | 7 à 12 ms | 10 à 17 ms (inchangé) |
-
-Plans vérifiés : index `(statut, creeAt)` avec tri incrémental sur `id` ; fiche police en deux balayages d'index
-(`contratId`, `numPolice`). Aucun écart schéma/base (`migrate diff` vide).
-
-#### Commit 6a — Moteur de confirmation (2026-10-08, backend seul, aucune migration)
-
-`backend/src/encConfirmation.ts` : **`confirmerEncaissement(db, { encaissementId, userId, maintenant, reprise?,
-accepterTropPercu?, datePriseEnCompte? })`**, SEULE fonction qui confirme un encaissement, pour toutes les voies (F5 « Reçu » et « Finalement
-reçu », F3, F4, relevé) — aucun autre code n'écrit les montants figés. Toujours dans la transaction de l'appelant :
-- verrou par police de l'import (`police:<numPolice>`), puis relecture du statut (`A_CONFIRMER` ou `NON_RECU`) ;
-- **garde-fou** : date de prise en compte TOUJOURS le jour de l'action (`maintenant`) ; une date fournie par l'appelant
-  n'est qu'un contrôle et est refusée si elle diffère (ni passée ni future). Seule exception, le mode **`reprise`**
-  explicite (F1.5) : prise en compte = date de paiement réelle, jamais de « Régularisation », audit
-  `confirmation_reprise` ; rang = dernier rang confirmé du contrat + 1 (D27) ;
-- montants figés par `figerEncaissement` sur le cumul des confirmés (contre-passations comprises) : AA, AB, AC, AD,
-  commission, honoraires, reliquat exact au soldant ; exigibilité §5.3 (mois, date limite au jour paramétré,
-  « Régularisation ») ; part d'accessoires police > partenaire > défaut ; bénéficiaire des honoraires en vigueur à la
-  date de prise en compte (`beneficiaireHonorairesId`) ;
-- **trop-perçu** : renvoie `TROP_PERCU_A_CONFIRMER` (excédent, restant dû) SANS RIEN ÉCRIRE ; confirmé seulement avec
-  `accepterTropPercu`, motif tracé dans l'audit (D30 : jamais en lot ni en confirmation automatique ; excédent non
-  ventilé, D28) ;
-- écriture conditionnée au statut lu (`updateMany`), audit `confirmation` ou `finalement_recu` (rang, montants figés,
-  part d'accessoires et sa source, exigibilité, bénéficiaire, trop-perçu), mois de rattachement = prise en compte.
-Cœur pur `calculerConfirmation` (et `confirmerSuccessivement` pour enchaîner des versements) : testé sans base.
-- **Vérifié** : vitest — 9.1 au centime (AA, AB, AD, commission, honoraires, mois), 9.4 (AB et AD des 3
-  polices, octobre), 9.8 (67,60 × 3 puis reliquat 608,39 en octobre, total 811,19), les 5 lignes du tableau §5.3 et un
-  jour limite paramétré, 9.5 partie calcul (AD 13 519,81, novembre, avant le 20/11, « Régularisation »), 9.6 (parts
-  d'accessoires), bénéficiaire selon la prise en compte, rang, trop-perçu, « Finalement reçu », refus, garde-fou de la date (passée,
-  future refusées ; reprise à la date de paiement sans « Régularisation », autre date refusée en reprise) — 19 tests. PostgreSQL 16
-  jetable : deux confirmations simultanées de la même police → rangs 1 et 2 dans l'ordre réel, montants cohérents
-  avec cet ordre (total des taxes 101,40) ; le même encaissement confirmé deux fois en même temps → un seul passe.
-- **Pas encore branché** : aucun écran ni action ne l'appelle avant 6b (F5) et 6c (F3).
-
-#### Commit 6b — Confirmation F5 ligne par ligne et par lot (2026-10-08, aucune migration)
-
-- **`/encaissements/a-confirmer`** (« Confirmation des paiements »), **réservé à `enc.confirmer_paiement`** (page,
-  actions et export ; Équipe technique et Consultation redirigées, actions refusées même rejouées directement, export
-  403). Carte avec compteur sur l'accueil du module (Finance seulement). Paiements « à confirmer » ou « non reçus »,
-  plus anciens d'abord, 50 par page ; filtres GET période de paiement, mode, partenaire, branche, recherche (même
-  recherche que la barre du module) — `lib/encaissements/filtresAConfirmer.ts`, partagé avec l'export ; nombre et total
-  affichés. Reste dû actuel de la police affiché, badge « Trop-perçu possible » quand le montant le dépasse.
-- **Ligne** : « Reçu » (ou « Finalement reçu » sur un non reçu) → `confirmerEncaissement` (6a) ; un trop-perçu ouvre
-  une demande d'accord explicite sous la ligne, rien n'est écrit avant. « Non reçu » : motif obligatoire (3 caractères),
-  `marquerNonRecu` (`backend/src/encConfirmationLot.ts` : sous le verrou de police, seulement depuis « à confirmer »,
-  statut NON_RECU + motif + auteur + date, audit `non_recu`, rien ne compte).
-- **Lot** : cases, case d'en-tête, barre de sélection (nombre, total), confirmation avant d'appliquer ; « Reçu » ou
-  « Non reçu » (même motif pour tous). `confirmerEnLot` / `marquerNonRecuEnLot` : une transaction PAR paiement (un
-  paiement déjà traité par un lot simultané est compté « déjà traité », les autres continuent), 200 paiements au plus ;
-  **trop-perçu écarté du lot** (D30), signalé pour une confirmation ligne par ligne.
-- **Export Excel des « non reçus »** (`GET /api/encaissements/non-recus/export`, filtres de l'écran) : paiement, police,
-  client, partenaire, branche, date, mode, référence, montant, source, motif, auteur et date du marquage.
-- **Fiche police** : colonnes figées des paiements confirmés (rang, reste après, prime nette, accessoires, taxe,
-  commission, honoraires), mois d'exigibilité et date limite, badge « Régularisation » avec dates de paiement et de
-  prise en compte ; motif d'un non reçu.
-- **Vérifié** : vitest (6 tests : cas 9.2 côté serveur, non reçu, lots avec trop-perçu écarté et déjà-traité refusé,
-  limites) ; Playwright 28/28 sur PostgreSQL 16 jetable, fichier synthétique importé par l'écran réel (enc-finance@,
-  enc-technique@, enc-consultation@) : 9.2 de bout en bout (à confirmer sans taxe → « Reçu » : AA 1 000, AB 466,20,
-  AD 33,80, fiche à jour), non reçu + export + « Finalement reçu », lot de 4 dont un trop-perçu écarté puis confirmé
-  explicitement (AA −500), deux lots simultanés (chaque paiement confirmé une seule fois), accès refusés. Mobile non
-  vérifié (tableau en défilement horizontal sous la largeur du contenu).
-
-#### Commit 6c — Saisie d'un versement depuis la fiche police (F3, 2026-10-08, aucune migration)
-
-- **« Ajouter un versement »** sur la fiche police (`AjouterVersement.tsx`), réservé à `enc.saisir_encaissement`
-  (bouton absent sinon, action `saisirVersementAction` revérifiée côté serveur) : date (aujourd'hui par défaut),
-  mode, référence, montant (le reste dû est proposé). Enregistré ET confirmé dans la même transaction.
-- **`saisirEncaissement`** (`backend/src/encSaisie.ts`) : sous le verrou de police, crée l'encaissement (`source
-  SAISIE`, notre numéro PAI, audit `saisie`) puis le confirme par `confirmerEncaissement` (6a, D26) ; référence ajoutée
-  à l'index des mots (D22).
-- **Contrôles §8.1** (`controlerSaisie`, purs, erreurs par champ) : date, mode, référence et montant obligatoires ;
-  date de paiement jamais dans le futur (le jour même accepté) ; montant > 0, deux décimales au plus ; Wave : `T_`
-  suivi d'au moins 10 lettres ou chiffres (`estIdentifiantWave`, la même règle que l'import).
-- **Alertes à confirmer explicitement, rien n'est écrit avant** (ni numéro consommé) : référence déjà utilisée dans un
-  autre paiement (« Enregistrer quand même », motif tracé dans l'audit) ; trop-perçu (« Confirmer le trop-perçu »,
-  D30). Un champ modifié après une alerte annule l'accord donné.
-- **Vérifié** : vitest (9 tests : contrôles, 9.8 saisi à l'écran avec rangs et taxes, alertes sans écriture puis
-  acceptées) ; Playwright 19/19 sur PostgreSQL 16 jetable (reste dû proposé ; 9.8 à l'écran : 67,60 ×3 puis 608,39,
-  reste dû 0, « Régularisation » pour une saisie tardive ; Wave refusé puis accepté ; date future refusée ; référence
-  déjà utilisée ; trop-perçu ; référence cherchable ; Technique et Consultation sans bouton et refusées même en appel
-  direct ; formulaire sans défilement horizontal à 768 px).
-- **À faire avant la mise en service — tablette** (CDC §8.2 : « utilisable sur tablette ») : les tableaux larges du
-  module défilent encore horizontalement en largeur étroite — liste « Confirmation des paiements » (6b) et tableau des
-  paiements de la fiche police (colonnes figées ajoutées en 6b), visible à 768 px. Le formulaire de saisie (6c), lui,
-  tient à 768 px. À traiter dans un commit dédié (cartes empilées ou colonnes réduites sous la largeur d'une tablette).
+Le module (préfixe `Enc*`, permissions `enc.*`, routes `/encaissements`, fichiers `backend/src/enc*.ts`) a été supprimé du portail : il est remplacé par
+**Gestion Compta** (ci-dessous), qui n'en dépendait pas. Supprimés : le code, les écrans, les routes d'API, les documents (cahier des charges V2, conception, analyse
+d'impact, maquette), les 14 tables et 7 types `Enc*` du schéma, la branche de menu, la carte d'accueil, les entrées du seed et de la réinitialisation.
+La migration `20261216090000_retrait_module_encaissements` (DESTRUCTIVE, à sauvegarder avant) supprime les tables, types, fonctions SQL `enc_*`, les permissions `enc.*`, le module
+`encaissements` et les rôles « Encaissements – … » sans compte ; un rôle encore porté par un compte est conservé sans permission. Les anciennes migrations Encaissements
+restent dans l'historique. `xlsx` (SheetJS, `backend/vendor/`) reste : Gestion Compta s'en sert pour lire les tableurs. L'historique détaillé du module est dans git
+(commits antérieurs à ce retrait). Le compte de test `enc-*@simassurances.test` du seed n'existe plus.
 
 ## Module « Gestion Compta » (en conception, lot GC-0, 2026-10-22)
 
 Troisième grand module métier, tiré du cahier `SIM-XX-XX` v1.0 (production, encaissements par relevé, rattachement, créances, TCA,
 rémunération des partenaires, clôture, comptabilité Odoo en lot 2). Documents : [docs/PLAN_GESTION_COMPTA.md](docs/PLAN_GESTION_COMPTA.md)
 (plan GC-0 à GC-12, risques, recette), [docs/compta-conception.md](docs/compta-conception.md) (arbitrages, modèle, permissions, règles),
-[docs/maquettes-compta.html](docs/maquettes-compta.html), [docs/compta-questions-rfcrh.md](docs/compta-questions-rfcrh.md). **État (2026-10-27) : lots GC-0, GC-1a à GC-1f, GC-2a à GC-2e faits ; GC-3 commencé (3a schéma, 3b contrôles de saisie, 3c application en base, 3e moteur d'échéancier, 3f écran Production, 3h anomalies, 3i écran Paramètres ; GC-4 commencé : 4a schéma des encaissements, 4b lecture des relevés, 4c reconnaissance, 4d import en base, 4e écran Encaissements)**. **Navigation (2026-10-27)** : le module n'a plus de page d'accueil, ses rubriques sont dans la barre latérale (`frontend/src/components/layout/navCompta.ts`, source unique ; rubrique sans écran = « Bientôt »), `/compta` redirige vers `/compta/referentiels`, `e2e/compta-gc1d.mjs` adapté (95 contrôles). **GC-3a** : migration `20261101160000_compta_production` (`CptContrat`, `CptActe` — ajout seul —, `CptEcheance`, `CptImport` — empreinte et fichier uniques —, `CptAnomalie`, contraintes `CHECK`, triggers de suppression après mise en service), **appliquée sur les bases jetables, pas sur la base de dev** ; vérification : étape 9 de `e2e/compta-gc1a-schema.sh` (52 contrôles, `e2e/compta-gc3a-production.sql`). **GC-3e (moteur)** : `backend/src/cptEcheancier.ts` pur (somme des échéances = prime au centime, reliquat sur la dernière, T12 = 12 × 506 486 ; états à venir / due / en retard / payée ; reste dû), 17 tests. **GC-3b** : `backend/src/cptProduction.ts` pur (21 champs internes du bordereau, lecture typée d'une ligne, contrôles — bloquants : police, produit, dates, prime TTC ; alertes : partenaire inconnu, TTC ≠ HT + accessoires + taxe, tarif, mode incohérent avec la référence (T2), référence déjà utilisée (T4), ligne en double, mois clôturé ; prime offerte en information ; à la SAISIE la référence manquante / déjà utilisée / mode incohérent deviennent bloquants ; paiement groupé = même PaiementID — et comparaison avec l'import précédent : nouvelles, modifiées, absentes), 27 tests ; helpers de dates suffixés `Cpt` (collision avec `congesCalcul`). **GC-3c (application en base)** : `backend/src/cptImportProduction.ts` (`appliquerImportProductionCpt`, nom suffixé car Encaissements exporte déjà `appliquerImportProduction`) applique un fichier lu et contrôlé dans la transaction de l'appelant — un fichier ne s'importe qu'une fois (empreinte SHA-256), verrou `pg_advisory_xact_lock` par police en une seule requête (polices triées), ligne bloquante = anomalie `CptAnomalie` sans écriture, police inconnue = contrat + acte d'origine + échéancier + client (créé au besoin, « Client non renseigné » sinon) + index de recherche `CONTRAT` (`textesIndexContratCpt`), **police connue jamais réécrite** (écart = anomalie `CONTRAT_DIFFERENT_DU_FICHIER`, acte nouveau = `ACTE_A_TRAITER` pour 3d, doublon exact = inchangé), un acte autre qu'affaire nouvelle / renouvellement sur police inconnue est rejeté (`ACTE_SANS_CONTRAT`), échéancier impossible (fractionnement libre, par exemple) = contrat créé + anomalie `ECHEANCIER_NON_GENERE`, anomalies et audit écrits par lots de 1 000, bilan sur `CptImport.bilan`. Server Action `compta/production/actions.ts` (`importerProductionCptAction`, `cpt.importer_production`, relit le fichier et recontrôle l'empreinte, format PRODUCTION par défaut ou choisi, transaction de 300 s) — **sans écran avant 3f**. Vérification : étape 10 de `e2e/compta-gc1a-schema.sh` (`e2e/compta-gc3c-import.ts`, 35 contrôles sur base fraîche : neuf lignes aux cas variés, recherche, rejeu refusé sans trace, deux imports simultanés d'une même police ; `COMPTA_PERF=1` mesure l'import : **10 000 lignes en 82 s** le 2026-11-09, base Docker postgres:16, soit 10 000 contrats, 46 674 échéances, 3 000 clients — sous les 2 minutes visées ; ≈ 8 ms par ligne, donc un fichier de 100 000 lignes dépasserait le délai de transaction de 300 s : à découper ou à optimiser (insertions par lots) avant d'en accepter de si gros). **GC-3f (écran Production)** : rubrique « Production » de la barre latérale **disponible** (`/compta/production`, `navCompta.ts` : visible pour `cpt.importer_production` ou `cpt.saisir_contrat`, page lisible par tout compte `cpt.consulter`). La page montre trois indicateurs, le **formulaire d'import** (`ImportProductionCptForm`, seulement avec `cpt.importer_production` ; dépôt par `POST /api/compta/import/upload` PUIS second clic « Lancer l'import » → `importerProductionCptAction`, bilan affiché), la liste des contrats (50 récents, **recherche par mots** `?q=` sur l'index `CONTRAT` : police, client, apporteur, produit, référence), les **anomalies à traiter** (50 plus récentes) et l'historique des imports. Libellés et formats propres au module : `frontend/src/components/compta/libellesProduction.ts`. **Format d'import PRODUCTION par défaut** : migration `20261101170000_compta_format_production_defaut` (un en-tête par champ interne = libellé de `CHAMPS_PRODUCTION_CPT`, dates en texte JJ/MM/AAAA) — sans elle l'action répond « aucun format par défaut », puisque l'écran de paramétrage des formats n'existe pas encore ; `formatProductionParDefautCpt()` est la source, `cptFormatProductionDefaut.test.ts` échoue si le JSON de la migration diverge. **Piège évité** : `CONTRAT` est une entité de `CptMot` ; `rechercherCpt` gagne l'option `entites` et la page des référentiels l'utilise (`CLIENT`, `PARTENAIRE`, `PRODUIT`), sinon des milliers de contrats occuperaient les 500 places du résultat et feraient disparaître partenaires et produits. Vérification : `e2e/compta-gc3f.mjs` (25 contrôles, base neuve : format par défaut posé, import d'un CSV par l'écran réel — 2 contrats, 13 échéances, 1 ligne rejetée —, recherche, rejeu refusé, lecture seule + route de dépôt 403, mobile 390 px, aucune erreur JS) et `compta-gc1d.mjs` adapté (97 contrôles). **Migrations `20261101150000`, `…160000` et `…170000` non appliquées sur la base de dev** (`prisma migrate deploy` quand l'utilisateur le décide). **GC-3h (traitement des anomalies)** : `backend/src/cptAnomalies.ts` (`traiterAnomalieCpt` / `traiterAnomaliesCpt`, 200 au plus par appel) marque des `CptAnomalie` « traitées » — traitant, date, conclusion facultative de 500 caractères (« Marquée traitée » à défaut), audit `CptAudit` `traitement` — **sans rien corriger dans les données** ; mise à jour conditionnée au statut (`updateMany`) : deux traitements simultanés, un seul passe, la seconde personne reçoit « déjà traitée ». Server Action `traiterAnomaliesCptAction` (`compta/production/actions.ts`), **droit = `cpt.importer_production` OU `cpt.saisir_contrat`** (aucune permission nouvelle, donc aucune migration de rôles), revérifié côté serveur ; cases, commentaire et bouton `AnomaliesProduction` visibles seulement pour ces comptes (Direction en lecture seule : liste sans cases). Une anomalie traitée ne revient jamais « à traiter ». Tests : `cptAnomalies.test.ts` (9) et 10 contrôles ajoutés à `e2e/compta-gc3f.mjs` (35 au total). **GC-3g (mesures à 10 ans, 2026-11-09)** : `e2e/compta-gc3g-explain.sh` (Docker jetable, 150 000 contrats sur 10 ans, 600 000 échéances, 300 000 anomalies dont 60 000 à traiter, 900 000 mots d'index) chronomètre par `EXPLAIN ANALYZE` chaque requête de `/compta/production`, seuil 300 ms : **la plus lente fait 18 ms** (50 contrats récents, tri sur `creeAt` SANS index : tri partiel de 150 000 lignes), compteurs 5 à 6 ms, anomalies à traiter 0,07 ms (index `statut, creeAt`), recherche par mots 0,07 à 0,25 ms, contrats trouvés 7 ms, échéances en retard 15 ms. **Aucun index ajouté** ; le tri sur `creeAt` croît linéairement avec le nombre de contrats : à indexer si la table atteint le million. **GC-3i (écran Paramètres, 2026-11-09)** : rubrique « Paramètres » de la barre latérale **disponible** (`/compta/parametres`, visible pour `cpt.parametrer`, page lisible par tout compte `cpt.consulter`). Elle liste les formats d'import (type, ligne d'en-têtes, nombre de colonnes, défaut, actif) et, pour qui a `cpt.parametrer`, permet de **créer un format de bordereau de production à partir d'un fichier d'exemple** : dépôt par `POST /api/compta/import/upload` (garde élargie à `cpt.parametrer` ; un fichier d'exemple n'importe aucun contrat), lecture des en-têtes à la ligne choisie (1 à 50), association de chaque colonne à un champ du bordereau **suggérée** (`proposerFormatProduction` : accents, ponctuation, synonymes ; un champ n'est proposé qu'une fois) et toujours modifiable, **ordre des dates jamais deviné** quand les valeurs sont ambiguës (`devinerFormatDate`, `FORMATS_DATE_CPT`), contrôles avant enregistrement (champs obligatoires, doublons, dates sans ordre, nom de 3 à 80 caractères). Moteur pur `backend/src/cptFormatApercu.ts` (`apercuTableurCpt`, `construireDefinitionProduction`, qui délègue à `validerDefinitionFormat` ; `lireClasseur` de `cptImportLecture.ts` exporté), Server Actions `compta/parametres/actions.ts` (`apercuFormatProductionAction`, `creerFormatProductionAction` — le premier format actif devient le défaut —, `definirFormatParDefautAction`, `basculerFormatActifAction` — **le format par défaut ne se désactive pas** —), `cpt.parametrer` revérifié à chaque action, verrou `cpt:format:<type>`, audit `creation_format` / `format_par_defaut` / `desactivation_format` / `reactivation_format`. Un format créé sert réellement : une fois désigné par défaut, l'écran Production l'utilise (prouvé par l'e2e). Seuls les bordereaux de production sont paramétrables à l'écran ; les relevés viendront avec GC-4. Tests : `cptFormatApercu.test.ts` (19) ; vérification : `e2e/compta-gc3i.mjs` (25 contrôles, base neuve requise : suggestions, blocage tant qu'incomplet, création, défaut, désactivation, import avec le format créé — dates `03/04/2027` lues JJ/MM/AAAA —, 403 pour la Direction, mobile 390 px, aucune erreur JS) et `compta-gc1d.mjs` adapté (98 contrôles). Piège de test : `getByText("Par défaut")` correspond aussi au bouton « Définir par défaut » (sous-chaîne) — utiliser `{ exact: true }`. **Pas encore branchés** : 3d (actes, ristourne ; Q9 ouverte). **GC-4a (schéma des encaissements, 2026-11-09)** : migration `20261101180000_compta_encaissements` (**non appliquée sur la base de dev**), 3 enums (`CptTypeFlux` : ENCAISSEMENT, VIREMENT_INTERNE_ENTRANT / SORTANT, REMBOURSEMENT, TEST, FRAIS, AUTRE_DEBIT — le sens vient du type, `montant` est toujours positif ; `CptStatutEncaissement` : A_RATTACHER, SOLDE, SANS_OBJET ; `CptStatutCheque`) et 4 tables : `CptEncaissement` (identifiant métier `CPE-AAAA-NNNNNN`, **unique (compte, référence du relevé)** = RG-04, frais, payeur, téléphone, référence client, session `cos-…`, reste à rattacher, **`montantPasUnePrime` + motif** — ajout par rapport à la conception, nécessaire au cas T1 : 4 500 payés = 2 500 rattachés + 2 000 « pas une prime » ; invariant du moteur GC-5 : Σ rattachements validés + pas une prime + reste = montant), `CptReleve` (un par import, plusieurs par mois possibles), `CptTransfertInterne` (une ligne sortante et une entrante, chacune une seule fois), `CptCheque` (l'encaissement n'existe qu'à la remise en banque ; **les espèces n'ont pas de table** : un reçu de caisse est un encaissement du compte CAISSE). `CptRattachement` reste au lot GC-5a. Contraintes en base : montants positifs et reste + pas une prime ≤ montant, **statut ⇔ type** (seul un crédit attend un rattachement), motif obligatoire pour une part « pas une prime » (RG-03), relevé et rang vont ensemble, chèque reçu = sans date de remise ni encaissement. Triggers : **les champs qui décrivent une ligne d'encaissement ne changent jamais** (seuls statut, reste, pas une prime, motif, pièce et date Odoo évoluent), relevé et virement jamais modifiés, suppression et TRUNCATE interdits après la mise en service. Câblages W7 (4 entrées de classement) et W8 (3 relations `creeParId` comptées à la suppression d'un compte). Vérification : étape 11 de `e2e/compta-gc1a-schema.sh` (`e2e/compta-gc4a-encaissements.sql`, **64 contrôles** sur base fraîche, `migrate diff` vide), `tsc` backend et frontend propres. **GC-4b (lecture des relevés, 2026-11-09)** : `backend/src/cptReleve.ts` pur, indépendant d'`enc*` (réexporté par `index.ts`, jamais par `backend/client`). **13 champs internes** (`CHAMPS_RELEVE_CPT` : référence et date obligatoires, montant signé OU crédit/débit, frais, net, type chez l'opérateur, payeur, téléphone, référence client, libellé, session) ; `verifierFormatReleveCpt` (toutes les erreurs d'un coup : référence, date, montant sans colonne, champ inconnu, type incohérent) ; `lireReleveCpt` = `lireTableurSelonFormat` + `ligneReleveDepuisValeurs` (montant en centimes signés, frais toujours positifs, **un débit écrit en positif ou en négatif donne le même montant**, référence en majuscules sans espaces, téléphone réduit aux chiffres) ; contrôles `controlerLotReleve` — **bloquants** : référence, date ou montant manquant, **référence répétée dans le fichier (la première occurrence reste importable)** ; **alertes** : montant nul, frais supérieurs au montant, net ≠ brut − frais (crédits seulement, tolérance 1 FCFA), date future, date hors du mois du relevé ; `moisCouvertsReleve` / `moisPrincipalReleve` / `totauxReleve` (crédits, débits, frais). **⚠️ `formatReleveProposeCpt` : formats PROVISOIRES** pour les 5 types (Wave Business, Wave hors Business, banque, microfinance, PeyaPay), bâtis sur les colonnes décrites par le plan et non sur un vrai relevé (**question Q6 ouverte : aucun échantillon fourni**) ; **volontairement non posés en base** (pas de migration : un faux format « par défaut » en production serait pire qu'aucun) — ils serviront de modèle à l'écran de paramétrage (4e), la Finance enregistre le format réel. Tests : `cptReleve.test.ts` (36 + indépendance), relevé Wave synthétique lu de bout en bout (crédit, remboursement, transaction test), relevé bancaire à débit/crédit, date `03/04/2026` lue selon l'ordre déclaré. **GC-4c (reconnaissance, 2026-11-09)** : `backend/src/cptReconnaissance.ts` pur (indépendant d'`enc*` ; **`DecisionLigneReleveCpt`** suffixé : `DecisionLigne` existe déjà dans les exports d'Encaissements). `reconnaitreLignesReleve(lignes, contexte)` classe chaque ligne complète (`enLigneComplete`) — priorité : **déjà importée** (référence connue pour CE compte = RG-04, jamais recréée : un relevé importé deux fois ne crée rien) > **transaction test** (mot entier « test » dans le type ou le payeur) > **remboursement** (`refund` / `rembours…`, reconnu pour un **débit** ; un remboursement REÇU reste un crédit avec l'alerte `REMBOURSEMENT_RECU`, à classer « pas une prime ») > **frais** (débit seulement) > **virement interne** > crédit (ENCAISSEMENT) ou débit (AUTRE_DEBIT) ordinaire. **Appariement prudent** : contrepartie = ligne d'un AUTRE compte, de sens opposé, même montant (tolérance 0 par défaut), à ≤ 3 jours (réglable) ; reconnu seulement si **une seule** contrepartie est la plus proche en date ET qu'aucune autre ligne du relevé ne la réclame ; sinon alerte `VIREMENT_AMBIGU` et la ligne reste ordinaire (un humain tranche : se tromper ferait disparaître une prime ou compter deux fois le même argent). `bilanReconnaissance` (par type, virements appariés, alertes). Tests : `cptReconnaissance.test.ts` (27). **Ajustement du schéma 4a** (migration `…180000` corrigée, non appliquée ailleurs que sur bases jetables) : le relevé BNI arrive APRÈS celui de Wave, donc la ligne Wave déjà en base doit pouvoir devenir virement — le trigger autorise désormais **quatre passages seulement, le sens conservé** (ENCAISSEMENT ↔ VIREMENT_INTERNE_ENTRANT, AUTRE_DEBIT ↔ VIREMENT_INTERNE_SORTANT) ; un virement ne devient jamais test, remboursement ou frais ; SQL étendu à **72 contrôles**. **Piège trouvé par l'e2e** : une première règle « un des deux côtés est un virement » laissait un virement devenir une transaction test. **GC-4d (application en base, 2026-11-09)** : `backend/src/cptImportReleve.ts` (`appliquerImportReleveCpt`, nom suffixé comme `appliquerImportProductionCpt`), dans la transaction de l'appelant, **sans écran ni Server Action avant 4e**. **Un verrou global** `pg_advisory_xact_lock(hashtext('cpt:releves'))` pris EN PREMIER sérialise les imports de relevés (l'appariement lit les lignes des AUTRES comptes : deux imports simultanés, Wave et BNI, ne doivent pas se disputer la même contrepartie) ; un fichier ne s'importe qu'une fois (empreinte) ; le compte doit exister, être actif et du **bon type** (`TYPE_COMPTE_PAR_TYPE_RELEVE` : un relevé Wave ne va pas dans un compte bancaire) ; le mois du relevé est celui indiqué ou le plus chargé. Chaîne : contrôle du lot (4b) → lignes bloquées **ou datées d'un mois clôturé (`PERIODE_CLOTUREE`)** écartées en anomalies → références déjà connues du compte et contreparties libres des autres comptes (même montant, ±3 jours ; un crédit déjà entamé n'est plus une contrepartie) → reconnaissance (4c) → **numéros `CPE-AAAA-NNNNNN` réservés par bloc** (`reserverNumerosCpt` ajouté à `cptSequence.ts` : une instruction par année de la date de valeur, dans l'ordre du fichier) → `CptReleve` + encaissements en `createMany` (ids générés, `statut` A_RATTACHER avec reste = montant pour un crédit, SANS_OBJET sinon) → **pour un virement apparié : la ligne de l'autre compte passe en virement interne (mise à jour conditionnée à son état, sinon l'import échoue) et le `CptTransfertInterne` est créé** → anomalies par lots (rejets, alertes du contrôle et de la reconnaissance, cellules illisibles) → audit (création de chaque encaissement, `reconnaissance_virement`, `import_releve`) → bilan sur `CptImport`. **`CptReleve.nbLignes` / `totalCredits` = les lignes CRÉÉES par cet import** (pas celles déjà importées) : la somme des relevés d'un mois égale la somme de ses encaissements, base du contrôle mensuel (4e). **Limite pour GC-5** : les propositions de rattachement encore ouvertes sur une ligne qui devient virement devront être annulées par le moteur de rattachement. **Vérifié** : étape 12 de `e2e/compta-gc1a-schema.sh` (`e2e/compta-gc4d-import.ts`, **40 contrôles** sur base fraîche : relevé Wave aux cas variés, même fichier refusé sans rien laisser — numéro de séquence compris —, relevé réexporté avec recouvrement (T9), virement Wave → BNI de bout en bout, compte du mauvais type, mois clôturé, deux imports simultanés (un seul réussit), numérotation par année, trigger d'immuabilité) ; **`COMPTA_PERF=1` : relevé bancaire de 10 000 lignes 4,9 s + relevé Wave de 10 000 débits avec 10 000 virements à apparier 21,9 s = 26,8 s** (objectif : moins de 2 minutes). **GC-4e (écran Encaissements, 2026-11-09)** : rubrique « Encaissements » de la barre latérale **disponible** (`/compta/encaissements`, visible pour `cpt.importer_releves`, `cpt.identifier_encaissement` ou `cpt.classer_pas_une_prime` ; page lisible par tout compte `cpt.consulter`). Contenu : trois indicateurs (à rattacher, relevés importés, **écarts de contrôle mensuel**), **formulaire d'import** (`ImportReleveCptForm`, `cpt.importer_releves` seulement ; le compte est choisi AVANT et **son type détermine le type de relevé** donc le format — `TYPE_RELEVE_PAR_TYPE_COMPTE` / `TYPE_RELEVE_PAR_TYPE_COMPTE` inverse ; la caisse n'est pas proposée : les espèces se saisissent ; dépôt par `POST /api/compta/import/upload` PUIS second clic), **contrôle mensuel par compte** (crédits du relevé = primes rattachées + à rattacher + autres crédits « pas une prime » + virements internes reçus, badge « Concorde » ou écart), liste des encaissements **filtrable par compte, statut et nature** (50 par page), anomalies de relevé à traiter, historique des relevés. Actions `compta/encaissements/actions.ts` : `importerReleveCptAction(compteId, pieceJointeId)` (relit le fichier, contrôle l'empreinte, **format par défaut du type** sinon message « Aucun format par défaut… (Paramètres > Formats de relevé) », limites lues dans les paramètres, transaction de 300 s) et `traiterAnomaliesReleveCptAction` (`importer_releves` OU `identifier_encaissement`). **Moteur du contrôle** : `cptControleReleves.ts` pur + `cptControleRelevesDb.ts` (lecture seule ; un encaissement est rattaché à un mois par SON relevé, pas par sa date de valeur). **Correction de 4d** : `CptReleve.totalCredits` **exclut les transactions test** (le sens d'une ligne test n'est pas conservé et ce n'est jamais de l'argent reçu) — sans cela le contrôle ne pouvait pas être exact. **Paramètres** : section « Formats de relevé » (`FormatsRelevesProposes`, `creerFormatReleveProposeAction`, `cpt.parametrer`) : un bouton par type SANS format crée le **modèle proposé (provisoire)** comme format par défaut, audit `creation_format` avec `source: modele_propose`, jamais en écrasant un format existant. **Page Production** : ses anomalies sont désormais limitées aux imports `PRODUCTION` (celles des relevés vivent dans Encaissements). **Piège d'environnement rencontré** : des serveurs `next start` d'un lot précédent, restés sur le port 3100, répondaient avec l'ancien build (404 sur la nouvelle route) alors que `base-jetable.sh` annonçait « Serveur prêt » — arrêter les processus `node` par leur numéro avant de relancer. **Vérifié** : `e2e/compta-gc4e.mjs` (**32 contrôles** Playwright sur base neuve : sans format l'import dit pourquoi, formats proposés créés par le RFCRH, import Wave puis BNI par l'écran réel avec virement reconnu, contrôle « Concorde » par compte, filtres, même fichier refusé, anomalie traitée par le commercial et absente de « Production », Direction en lecture seule, routes de dépôt 403, mobile 390 px, aucune erreur JS), `compta-gc1d` (101), `compta-gc3f` (35), `compta-gc3i` (25), script de schéma (GC-4d 40/40, perf 10 000 lignes + 10 000 virements : 5,1 s + 20,7 s), 384 tests `cpt*`. **Reste GC-4** : 4f chèques et espèces. **GC-5 (rattachement, 2026-11-10)** : **5a** moteur pur `backend/src/cptRapprochement.ts` (les 5 méthodes — référence exacte, référence incomplète, montant et date, groupe d'un partenaire, probable —, niveaux preuve / déduction / à confirmer, **contrats indexés une fois** : 10 000 encaissements × 50 000 contrats en 42 s dans un cas volontairement hostile, 1 000 × 5 000 en 0,2 s ; un encaissement résolu par sa référence ne « concurrence » pas un autre pour la méthode 3 ; transitions `transitionRattachementCpt`, plafonds `refusSommesValidationCpt`, `resteARattacherCpt`), 26 tests. **5b** migration `20261101190000_compta_rattachements` (`CptRattachement`, 3 enums ; contraintes : motif de rejet, reçu obligatoire à la confirmation, **le compte qui valide n'est jamais celui qui a confirmé**, un seul rattachement vivant par couple encaissement / échéance ; triggers : seul un ENCAISSEMENT se rattache, champs de la proposition immuables, statut qui n'avance que dans un sens, **plafonds Σ validés ≤ encaissement et ≤ montant dû vérifiés sous verrou en base**, suppression interdite après la mise en service) — étape 13 de `compta-gc1a-schema.sh` (`e2e/compta-gc5b-rattachements.sql`, 39 contrôles, `migrate diff` vide). **5c** couche base `backend/src/cptRattachement.ts` (lancer le rapprochement, confirmer, valider, rejeter, identifier à la main, classer « pas une prime » ; ordre de verrouillage fixe encaissements puis échéances, mises à jour conditionnées au statut, **avancement recalculé depuis les sommes** jamais incrémenté, groupes traités d'un bloc) — étape 14 (`e2e/compta-gc5c-rattachements.ts`, 40 contrôles dont deux cas de concurrence : une seule validation passe). **5d** écran `/compta/rattachements` (Server Actions revérifiant chaque permission : le Commercial confirme et identifie, le RFCRH valide, rejette et classe « pas une prime » ; trois composants clients ; rubrique active dans `navCompta.ts`) : `tsc`, `eslint` et `next build` propres, **script Playwright `e2e/compta-gc5d.mjs` écrit mais NON exécuté** (Docker Desktop ne redémarrait plus ce jour-là : à lancer avec `next build` puis `bash e2e/base-jetable.sh`). **Limites** : la signature manuscrite des validations (D5) n'est pas branchée ; l'aide au rattachement de T13 existe dans le moteur (`aideRattachementCpt`) mais pas encore à l'écran ; le reçu est une référence saisie (la pièce jointe est prévue au schéma, pas à l'écran) ; la migration `…190000` n'est pas appliquée sur la base de développement. Détail des lots GC-2 : (**GC-2e** : onglet « Correspondances Odoo » de `/compta/referentiels` (tiers, compte, journal des partenaires, clients, produits et comptes d'encaissement, fiches à compléter d'abord, filtre, compteurs sur les fiches actives), moteur pur `backend/src/cptCorrespondancesOdoo.ts`, Server Action `modifierCorrespondanceOdooAction` (`cpt.parametrer`, audit `correspondance_odoo`, réindexation), aucune migration ; vérification : `e2e/compta-gc2e.mjs`, 46 contrôles, base neuve requise ; `compta-gc2c.mjs` attend désormais sept onglets) (**GC-2d** : recherche par début de mot sur les partenaires, clients et produits — table `CptMot` (collation « C » + btree, sans extension), `backend/src/cptRecherche.ts`, champ « Recherche rapide » et compteurs d'onglets sur `/compta/referentiels?q=` ; index écrit avec chaque fiche ; migration `20261101150000_compta_recherche_mots` **non encore appliquée sur la base de dev** (`prisma migrate deploy` quand l'utilisateur le décide) ; pire recherche 174 ms pour 150 000 clients ; vérification : `e2e/compta-gc2d.mjs` (35 contrôles, base neuve requise), `e2e/compta-gc2d-mots.ts` et étape 8 de `compta-gc1a-schema.sh`) (**GC-2c** : écran `/compta/referentiels`, six onglets, Server Actions `compta/referentiels/actions.ts` — droits C-16 provisoires revérifiés à chaque action, verrou `pg_advisory_xact_lock` pour taux et conventions, audit `CptAudit`, jamais de suppression, code de produit immuable ; rubrique « Référentiels » disponible sur `/compta` ; vérification : `e2e/compta-gc2c.mjs`, **79 contrôles** dont le refus serveur par rejeu de Server Action avec la session d'un autre rôle — `compta-gc1d.mjs` adapté, 83 contrôles ; ce script écrit en base : le rejouer exige une base neuve via `base-jetable.sh`) (**GC-2** : schéma des référentiels `CptPartenaire` / `CptClient` / `CptProduit` / `CptTauxTca` / `CptCompte` / `CptConvention` — taux jamais modifié, convention dont seule `dateFin` change, unicité `NULLS NOT DISTINCT` déclarée dans `schema.prisma` sous le même nom que l'index de la migration — et moteur pur `backend/src/cptReferentiels.ts` ; **recherche par mots (2d) à faire** ; vérification : étape 7 de `e2e/compta-gc1a-schema.sh`, 31 contrôles sur base fraîche) (socle de données, moteurs `cpt*.ts`, module/permissions/rôles/seed, navigation : branche de menu, carte d'accueil du portail, `/compta` gardé par `cpt.consulter` avec ses rubriques « Bientôt disponible » ; aucun autre écran). Vérifications : `bash e2e/compta-gc1a-schema.sh` et `bash e2e/compta-gc1c-roles.sh` (Docker, base jetable), `e2e/compta-gc1d.mjs` (77 contrôles, `next build` + `bash e2e/base-jetable.sh`, Playwright installé sans l'enregistrer ; avec Chrome installé : `E2E_CHROMIUM="C:/Program Files/Google/Chrome/Application/chrome.exe"`). **GC-1e** : `supprimerUtilisateurAction` compte les 5 relations `Cpt*` vers `User` (W8) ; trois tâches planifiées **vides** `COMPTA_CONTROLE_HEBDO` (lundi 07:30), `COMPTA_RELANCES` (lundi à vendredi 08:00), `COMPTA_RAPPEL_TCA` (les 10 et 17 du mois, 08:00) enregistrées dans le planificateur (W9, `frontend/src/lib/taches/compta.ts`) — **un planificateur actif les exécute dès son premier passage** : celui qui les remplira (GC-6/8/9) doit d'abord vérifier que le module est mis en service ; vérifications : `e2e/compta-gc1e.mjs` (même démarche que GC-1d). **GC-1f** : table `CptFormatImport` (index unique partiel « un format par défaut par type »), moteurs purs `cptFormatImport.ts` / `cptImportLecture.ts` (colonnes retrouvées **par en-tête**, dates ambiguës jamais devinées, type de fichier déduit du **contenu**) / `cptExportCsv.ts`, `frontend/src/lib/compta/pieceJointe.ts` et `exportFlux.ts`, routes `POST /api/compta/import/upload` et `GET /api/compta/export/essai` ; **plafond d'un dépôt = 10 Mo (décision du 2026-10-26)** : Next tronque le corps au-delà (`experimental.proxyClientMaxBodySize` de `next.config.ts`, non touché), donc la borne de `import.limite_taille_mo` est ramenée à 10 ; `normaliserEnteteCpt` provisoire ; vérifications : `e2e/compta-gc1f.mjs` (44 contrôles, 100 000 lignes exportées en CSV en 0,6 s et en Excel en 5,7 s) et étape 6 de `e2e/compta-gc1a-schema.sh`. Migrations `20261101090000` à `…140000` **appliquées sur la base de dev le 2026-10-26** (`migrate deploy` a aussi rattrapé 7 migrations antérieures, de `20261024090000` à `20261030090000` ; `migrate diff` vide).
+[docs/maquettes-compta.html](docs/maquettes-compta.html), [docs/compta-questions-rfcrh.md](docs/compta-questions-rfcrh.md). **État (2026-10-27) : lots GC-0, GC-1a à GC-1f, GC-2a à GC-2e faits ; GC-3 commencé (3a schéma, 3b contrôles de saisie, 3c application en base, 3e moteur d'échéancier, 3f écran Production, 3h anomalies, 3i écran Paramètres ; GC-4 commencé : 4a schéma des encaissements, 4b lecture des relevés, 4c reconnaissance, 4d import en base, 4e écran Encaissements)**. **Navigation (2026-10-27)** : le module n'a plus de page d'accueil, ses rubriques sont dans la barre latérale (`frontend/src/components/layout/navCompta.ts`, source unique ; rubrique sans écran = « Bientôt »), `/compta` redirige vers `/compta/referentiels`, `e2e/compta-gc1d.mjs` adapté (95 contrôles). **GC-3a** : migration `20261101160000_compta_production` (`CptContrat`, `CptActe` — ajout seul —, `CptEcheance`, `CptImport` — empreinte et fichier uniques —, `CptAnomalie`, contraintes `CHECK`, triggers de suppression après mise en service), **appliquée sur les bases jetables, pas sur la base de dev** ; vérification : étape 9 de `e2e/compta-gc1a-schema.sh` (52 contrôles, `e2e/compta-gc3a-production.sql`). **GC-3e (moteur)** : `backend/src/cptEcheancier.ts` pur (somme des échéances = prime au centime, reliquat sur la dernière, T12 = 12 × 506 486 ; états à venir / due / en retard / payée ; reste dû), 17 tests. **GC-3b** : `backend/src/cptProduction.ts` pur (21 champs internes du bordereau, lecture typée d'une ligne, contrôles — bloquants : police, produit, dates, prime TTC ; alertes : partenaire inconnu, TTC ≠ HT + accessoires + taxe, tarif, mode incohérent avec la référence (T2), référence déjà utilisée (T4), ligne en double, mois clôturé ; prime offerte en information ; à la SAISIE la référence manquante / déjà utilisée / mode incohérent deviennent bloquants ; paiement groupé = même PaiementID — et comparaison avec l'import précédent : nouvelles, modifiées, absentes), 27 tests ; helpers de dates suffixés `Cpt` (collision avec `congesCalcul`). **GC-3c (application en base)** : `backend/src/cptImportProduction.ts` (`appliquerImportProductionCpt`, nom suffixé car Encaissements exporte déjà `appliquerImportProduction`) applique un fichier lu et contrôlé dans la transaction de l'appelant — un fichier ne s'importe qu'une fois (empreinte SHA-256), verrou `pg_advisory_xact_lock` par police en une seule requête (polices triées), ligne bloquante = anomalie `CptAnomalie` sans écriture, police inconnue = contrat + acte d'origine + échéancier + client (créé au besoin, « Client non renseigné » sinon) + index de recherche `CONTRAT` (`textesIndexContratCpt`), **police connue jamais réécrite** (écart = anomalie `CONTRAT_DIFFERENT_DU_FICHIER`, acte nouveau = `ACTE_A_TRAITER` pour 3d, doublon exact = inchangé), un acte autre qu'affaire nouvelle / renouvellement sur police inconnue est rejeté (`ACTE_SANS_CONTRAT`), échéancier impossible (fractionnement libre, par exemple) = contrat créé + anomalie `ECHEANCIER_NON_GENERE`, anomalies et audit écrits par lots de 1 000, bilan sur `CptImport.bilan`. Server Action `compta/production/actions.ts` (`importerProductionCptAction`, `cpt.importer_production`, relit le fichier et recontrôle l'empreinte, format PRODUCTION par défaut ou choisi, transaction de 300 s) — **sans écran avant 3f**. Vérification : étape 10 de `e2e/compta-gc1a-schema.sh` (`e2e/compta-gc3c-import.ts`, 35 contrôles sur base fraîche : neuf lignes aux cas variés, recherche, rejeu refusé sans trace, deux imports simultanés d'une même police ; `COMPTA_PERF=1` mesure l'import : **10 000 lignes en 82 s** le 2026-11-09, base Docker postgres:16, soit 10 000 contrats, 46 674 échéances, 3 000 clients — sous les 2 minutes visées ; ≈ 8 ms par ligne, donc un fichier de 100 000 lignes dépasserait le délai de transaction de 300 s : à découper ou à optimiser (insertions par lots) avant d'en accepter de si gros). **GC-3f (écran Production)** : rubrique « Production » de la barre latérale **disponible** (`/compta/production`, `navCompta.ts` : visible pour `cpt.importer_production` ou `cpt.saisir_contrat`, page lisible par tout compte `cpt.consulter`). La page montre trois indicateurs, le **formulaire d'import** (`ImportProductionCptForm`, seulement avec `cpt.importer_production` ; dépôt par `POST /api/compta/import/upload` PUIS second clic « Lancer l'import » → `importerProductionCptAction`, bilan affiché), la liste des contrats (50 récents, **recherche par mots** `?q=` sur l'index `CONTRAT` : police, client, apporteur, produit, référence), les **anomalies à traiter** (50 plus récentes) et l'historique des imports. Libellés et formats propres au module : `frontend/src/components/compta/libellesProduction.ts`. **Format d'import PRODUCTION par défaut** : migration `20261101170000_compta_format_production_defaut` (un en-tête par champ interne = libellé de `CHAMPS_PRODUCTION_CPT`, dates en texte JJ/MM/AAAA) — sans elle l'action répond « aucun format par défaut », puisque l'écran de paramétrage des formats n'existe pas encore ; `formatProductionParDefautCpt()` est la source, `cptFormatProductionDefaut.test.ts` échoue si le JSON de la migration diverge. **Piège évité** : `CONTRAT` est une entité de `CptMot` ; `rechercherCpt` gagne l'option `entites` et la page des référentiels l'utilise (`CLIENT`, `PARTENAIRE`, `PRODUIT`), sinon des milliers de contrats occuperaient les 500 places du résultat et feraient disparaître partenaires et produits. Vérification : `e2e/compta-gc3f.mjs` (25 contrôles, base neuve : format par défaut posé, import d'un CSV par l'écran réel — 2 contrats, 13 échéances, 1 ligne rejetée —, recherche, rejeu refusé, lecture seule + route de dépôt 403, mobile 390 px, aucune erreur JS) et `compta-gc1d.mjs` adapté (97 contrôles). **Migrations `20261101150000`, `…160000` et `…170000` non appliquées sur la base de dev** (`prisma migrate deploy` quand l'utilisateur le décide). **GC-3h (traitement des anomalies)** : `backend/src/cptAnomalies.ts` (`traiterAnomalieCpt` / `traiterAnomaliesCpt`, 200 au plus par appel) marque des `CptAnomalie` « traitées » — traitant, date, conclusion facultative de 500 caractères (« Marquée traitée » à défaut), audit `CptAudit` `traitement` — **sans rien corriger dans les données** ; mise à jour conditionnée au statut (`updateMany`) : deux traitements simultanés, un seul passe, la seconde personne reçoit « déjà traitée ». Server Action `traiterAnomaliesCptAction` (`compta/production/actions.ts`), **droit = `cpt.importer_production` OU `cpt.saisir_contrat`** (aucune permission nouvelle, donc aucune migration de rôles), revérifié côté serveur ; cases, commentaire et bouton `AnomaliesProduction` visibles seulement pour ces comptes (Direction en lecture seule : liste sans cases). Une anomalie traitée ne revient jamais « à traiter ». Tests : `cptAnomalies.test.ts` (9) et 10 contrôles ajoutés à `e2e/compta-gc3f.mjs` (35 au total). **GC-3g (mesures à 10 ans, 2026-11-09)** : `e2e/compta-gc3g-explain.sh` (Docker jetable, 150 000 contrats sur 10 ans, 600 000 échéances, 300 000 anomalies dont 60 000 à traiter, 900 000 mots d'index) chronomètre par `EXPLAIN ANALYZE` chaque requête de `/compta/production`, seuil 300 ms : **la plus lente fait 18 ms** (50 contrats récents, tri sur `creeAt` SANS index : tri partiel de 150 000 lignes), compteurs 5 à 6 ms, anomalies à traiter 0,07 ms (index `statut, creeAt`), recherche par mots 0,07 à 0,25 ms, contrats trouvés 7 ms, échéances en retard 15 ms. **Aucun index ajouté** ; le tri sur `creeAt` croît linéairement avec le nombre de contrats : à indexer si la table atteint le million. **GC-3i (écran Paramètres, 2026-11-09)** : rubrique « Paramètres » de la barre latérale **disponible** (`/compta/parametres`, visible pour `cpt.parametrer`, page lisible par tout compte `cpt.consulter`). Elle liste les formats d'import (type, ligne d'en-têtes, nombre de colonnes, défaut, actif) et, pour qui a `cpt.parametrer`, permet de **créer un format de bordereau de production à partir d'un fichier d'exemple** : dépôt par `POST /api/compta/import/upload` (garde élargie à `cpt.parametrer` ; un fichier d'exemple n'importe aucun contrat), lecture des en-têtes à la ligne choisie (1 à 50), association de chaque colonne à un champ du bordereau **suggérée** (`proposerFormatProduction` : accents, ponctuation, synonymes ; un champ n'est proposé qu'une fois) et toujours modifiable, **ordre des dates jamais deviné** quand les valeurs sont ambiguës (`devinerFormatDate`, `FORMATS_DATE_CPT`), contrôles avant enregistrement (champs obligatoires, doublons, dates sans ordre, nom de 3 à 80 caractères). Moteur pur `backend/src/cptFormatApercu.ts` (`apercuTableurCpt`, `construireDefinitionProduction`, qui délègue à `validerDefinitionFormat` ; `lireClasseur` de `cptImportLecture.ts` exporté), Server Actions `compta/parametres/actions.ts` (`apercuFormatProductionAction`, `creerFormatProductionAction` — le premier format actif devient le défaut —, `definirFormatParDefautAction`, `basculerFormatActifAction` — **le format par défaut ne se désactive pas** —), `cpt.parametrer` revérifié à chaque action, verrou `cpt:format:<type>`, audit `creation_format` / `format_par_defaut` / `desactivation_format` / `reactivation_format`. Un format créé sert réellement : une fois désigné par défaut, l'écran Production l'utilise (prouvé par l'e2e). **Formats de relevé créés à l'écran (2026-12-14, cahier §« Imports » : formats paramétrables pour les relevés ET les bordereaux)** : second bloc « Nouveau format de relevé » sur `/compta/parametres` (`cpt.parametrer`), même démarche que la production (type de relevé, fichier d'exemple, ligne d'en-têtes, association colonne → champ suggérée puis corrigeable, ordre des dates jamais deviné, nom, défaut). Moteur pur dans `cptFormatApercu.ts` : `proposerFormatReleve` (synonymes `SYNONYMES_RELEVE`, **provisoires, aucun vrai relevé fourni, Q6**) et `construireDefinitionReleve` (champs de `CHAMPS_RELEVE_CPT`, puis `verifierFormatReleveCpt` : référence, date et un montant — colonne signée ou crédit/débit — indispensables) ; la logique d'association est partagée avec la production (`proposerAssociations`, `construireDefinition`, comportement de production inchangé). Actions `apercuFormatReleveAction` et `creerFormatReleveAction(type, entree)` (même verrou par type, même audit `creation_format`, premier format d'un type = défaut) ; le composant `NouveauFormatProduction` sert aux deux via la prop `typesReleve`. Le modèle proposé provisoire (`creerFormatReleveProposeAction`) reste pour démarrer sans fichier. Tests : `cptFormatApercuReleve.test.ts` (4) ; `compta-gc3i.mjs` non relancé. **Restent** : modifier un format sur place (on en crée un nouveau puis on le désigne par défaut), bordereaux des partenaires (GC-9d). Tests : `cptFormatApercu.test.ts` (19) ; vérification : `e2e/compta-gc3i.mjs` (25 contrôles, base neuve requise : suggestions, blocage tant qu'incomplet, création, défaut, désactivation, import avec le format créé — dates `03/04/2027` lues JJ/MM/AAAA —, 403 pour la Direction, mobile 390 px, aucune erreur JS) et `compta-gc1d.mjs` adapté (98 contrôles). Piège de test : `getByText("Par défaut")` correspond aussi au bouton « Définir par défaut » (sous-chaîne) — utiliser `{ exact: true }`. **GC-4a (schéma des encaissements, 2026-11-09)** : migration `20261101180000_compta_encaissements` (**non appliquée sur la base de dev**), 3 enums (`CptTypeFlux` : ENCAISSEMENT, VIREMENT_INTERNE_ENTRANT / SORTANT, REMBOURSEMENT, TEST, FRAIS, AUTRE_DEBIT — le sens vient du type, `montant` est toujours positif ; `CptStatutEncaissement` : A_RATTACHER, SOLDE, SANS_OBJET ; `CptStatutCheque`) et 4 tables : `CptEncaissement` (identifiant métier `CPE-AAAA-NNNNNN`, **unique (compte, référence du relevé)** = RG-04, frais, payeur, téléphone, référence client, session `cos-…`, reste à rattacher, **`montantPasUnePrime` + motif** — ajout par rapport à la conception, nécessaire au cas T1 : 4 500 payés = 2 500 rattachés + 2 000 « pas une prime » ; invariant du moteur GC-5 : Σ rattachements validés + pas une prime + reste = montant), `CptReleve` (un par import, plusieurs par mois possibles), `CptTransfertInterne` (une ligne sortante et une entrante, chacune une seule fois), `CptCheque` (l'encaissement n'existe qu'à la remise en banque ; **les espèces n'ont pas de table** : un reçu de caisse est un encaissement du compte CAISSE). `CptRattachement` reste au lot GC-5a. Contraintes en base : montants positifs et reste + pas une prime ≤ montant, **statut ⇔ type** (seul un crédit attend un rattachement), motif obligatoire pour une part « pas une prime » (RG-03), relevé et rang vont ensemble, chèque reçu = sans date de remise ni encaissement. Triggers : **les champs qui décrivent une ligne d'encaissement ne changent jamais** (seuls statut, reste, pas une prime, motif, pièce et date Odoo évoluent), relevé et virement jamais modifiés, suppression et TRUNCATE interdits après la mise en service. Câblages W7 (4 entrées de classement) et W8 (3 relations `creeParId` comptées à la suppression d'un compte). Vérification : étape 11 de `e2e/compta-gc1a-schema.sh` (`e2e/compta-gc4a-encaissements.sql`, **64 contrôles** sur base fraîche, `migrate diff` vide), `tsc` backend et frontend propres. **GC-4b (lecture des relevés, 2026-11-09)** : `backend/src/cptReleve.ts` pur, indépendant d'`enc*` (réexporté par `index.ts`, jamais par `backend/client`). **13 champs internes** (`CHAMPS_RELEVE_CPT` : référence et date obligatoires, montant signé OU crédit/débit, frais, net, type chez l'opérateur, payeur, téléphone, référence client, libellé, session) ; `verifierFormatReleveCpt` (toutes les erreurs d'un coup : référence, date, montant sans colonne, champ inconnu, type incohérent) ; `lireReleveCpt` = `lireTableurSelonFormat` + `ligneReleveDepuisValeurs` (montant en centimes signés, frais toujours positifs, **un débit écrit en positif ou en négatif donne le même montant**, référence en majuscules sans espaces, téléphone réduit aux chiffres) ; contrôles `controlerLotReleve` — **bloquants** : référence, date ou montant manquant, **référence répétée dans le fichier (la première occurrence reste importable)** ; **alertes** : montant nul, frais supérieurs au montant, net ≠ brut − frais (crédits seulement, tolérance 1 FCFA), date future, date hors du mois du relevé ; `moisCouvertsReleve` / `moisPrincipalReleve` / `totauxReleve` (crédits, débits, frais). **⚠️ `formatReleveProposeCpt` : formats PROVISOIRES** pour les 5 types (Wave Business, Wave hors Business, banque, microfinance, PeyaPay), bâtis sur les colonnes décrites par le plan et non sur un vrai relevé (**question Q6 ouverte : aucun échantillon fourni**) ; **volontairement non posés en base** (pas de migration : un faux format « par défaut » en production serait pire qu'aucun) — ils serviront de modèle à l'écran de paramétrage (4e), la Finance enregistre le format réel. Tests : `cptReleve.test.ts` (36 + indépendance), relevé Wave synthétique lu de bout en bout (crédit, remboursement, transaction test), relevé bancaire à débit/crédit, date `03/04/2026` lue selon l'ordre déclaré. **GC-4c (reconnaissance, 2026-11-09)** : `backend/src/cptReconnaissance.ts` pur (indépendant d'`enc*` ; **`DecisionLigneReleveCpt`** suffixé : `DecisionLigne` existe déjà dans les exports d'Encaissements). `reconnaitreLignesReleve(lignes, contexte)` classe chaque ligne complète (`enLigneComplete`) — priorité : **déjà importée** (référence connue pour CE compte = RG-04, jamais recréée : un relevé importé deux fois ne crée rien) > **transaction test** (mot entier « test » dans le type ou le payeur) > **remboursement** (`refund` / `rembours…`, reconnu pour un **débit** ; un remboursement REÇU reste un crédit avec l'alerte `REMBOURSEMENT_RECU`, à classer « pas une prime ») > **frais** (débit seulement) > **virement interne** > crédit (ENCAISSEMENT) ou débit (AUTRE_DEBIT) ordinaire. **Appariement prudent** : contrepartie = ligne d'un AUTRE compte, de sens opposé, même montant (tolérance 0 par défaut), à ≤ 3 jours (réglable) ; reconnu seulement si **une seule** contrepartie est la plus proche en date ET qu'aucune autre ligne du relevé ne la réclame ; sinon alerte `VIREMENT_AMBIGU` et la ligne reste ordinaire (un humain tranche : se tromper ferait disparaître une prime ou compter deux fois le même argent). `bilanReconnaissance` (par type, virements appariés, alertes). Tests : `cptReconnaissance.test.ts` (27). **Ajustement du schéma 4a** (migration `…180000` corrigée, non appliquée ailleurs que sur bases jetables) : le relevé BNI arrive APRÈS celui de Wave, donc la ligne Wave déjà en base doit pouvoir devenir virement — le trigger autorise désormais **quatre passages seulement, le sens conservé** (ENCAISSEMENT ↔ VIREMENT_INTERNE_ENTRANT, AUTRE_DEBIT ↔ VIREMENT_INTERNE_SORTANT) ; un virement ne devient jamais test, remboursement ou frais ; SQL étendu à **72 contrôles**. **Piège trouvé par l'e2e** : une première règle « un des deux côtés est un virement » laissait un virement devenir une transaction test. **GC-4d (application en base, 2026-11-09)** : `backend/src/cptImportReleve.ts` (`appliquerImportReleveCpt`, nom suffixé comme `appliquerImportProductionCpt`), dans la transaction de l'appelant, **sans écran ni Server Action avant 4e**. **Un verrou global** `pg_advisory_xact_lock(hashtext('cpt:releves'))` pris EN PREMIER sérialise les imports de relevés (l'appariement lit les lignes des AUTRES comptes : deux imports simultanés, Wave et BNI, ne doivent pas se disputer la même contrepartie) ; un fichier ne s'importe qu'une fois (empreinte) ; le compte doit exister, être actif et du **bon type** (`TYPE_COMPTE_PAR_TYPE_RELEVE` : un relevé Wave ne va pas dans un compte bancaire) ; le mois du relevé est celui indiqué ou le plus chargé. Chaîne : contrôle du lot (4b) → lignes bloquées **ou datées d'un mois clôturé (`PERIODE_CLOTUREE`)** écartées en anomalies → références déjà connues du compte et contreparties libres des autres comptes (même montant, ±3 jours ; un crédit déjà entamé n'est plus une contrepartie) → reconnaissance (4c) → **numéros `CPE-AAAA-NNNNNN` réservés par bloc** (`reserverNumerosCpt` ajouté à `cptSequence.ts` : une instruction par année de la date de valeur, dans l'ordre du fichier) → `CptReleve` + encaissements en `createMany` (ids générés, `statut` A_RATTACHER avec reste = montant pour un crédit, SANS_OBJET sinon) → **pour un virement apparié : la ligne de l'autre compte passe en virement interne (mise à jour conditionnée à son état, sinon l'import échoue) et le `CptTransfertInterne` est créé** → anomalies par lots (rejets, alertes du contrôle et de la reconnaissance, cellules illisibles) → audit (création de chaque encaissement, `reconnaissance_virement`, `import_releve`) → bilan sur `CptImport`. **`CptReleve.nbLignes` / `totalCredits` = les lignes CRÉÉES par cet import** (pas celles déjà importées) : la somme des relevés d'un mois égale la somme de ses encaissements, base du contrôle mensuel (4e). **Limite pour GC-5** : les propositions de rattachement encore ouvertes sur une ligne qui devient virement devront être annulées par le moteur de rattachement. **Vérifié** : étape 12 de `e2e/compta-gc1a-schema.sh` (`e2e/compta-gc4d-import.ts`, **40 contrôles** sur base fraîche : relevé Wave aux cas variés, même fichier refusé sans rien laisser — numéro de séquence compris —, relevé réexporté avec recouvrement (T9), virement Wave → BNI de bout en bout, compte du mauvais type, mois clôturé, deux imports simultanés (un seul réussit), numérotation par année, trigger d'immuabilité) ; **`COMPTA_PERF=1` : relevé bancaire de 10 000 lignes 4,9 s + relevé Wave de 10 000 débits avec 10 000 virements à apparier 21,9 s = 26,8 s** (objectif : moins de 2 minutes). **GC-4e (écran Encaissements, 2026-11-09)** : rubrique « Encaissements » de la barre latérale **disponible** (`/compta/encaissements`, visible pour `cpt.importer_releves`, `cpt.identifier_encaissement` ou `cpt.classer_pas_une_prime` ; page lisible par tout compte `cpt.consulter`). Contenu : trois indicateurs (à rattacher, relevés importés, **écarts de contrôle mensuel**), **formulaire d'import** (`ImportReleveCptForm`, `cpt.importer_releves` seulement ; le compte est choisi AVANT et **son type détermine le type de relevé** donc le format — `TYPE_RELEVE_PAR_TYPE_COMPTE` / `TYPE_RELEVE_PAR_TYPE_COMPTE` inverse ; la caisse n'est pas proposée : les espèces se saisissent ; dépôt par `POST /api/compta/import/upload` PUIS second clic), **contrôle mensuel par compte** (crédits du relevé = primes rattachées + à rattacher + autres crédits « pas une prime » + virements internes reçus, badge « Concorde » ou écart), liste des encaissements **filtrable par compte, statut et nature** (50 par page), anomalies de relevé à traiter, historique des relevés. Actions `compta/encaissements/actions.ts` : `importerReleveCptAction(compteId, pieceJointeId)` (relit le fichier, contrôle l'empreinte, **format par défaut du type** sinon message « Aucun format par défaut… (Paramètres > Formats de relevé) », limites lues dans les paramètres, transaction de 300 s) et `traiterAnomaliesReleveCptAction` (`importer_releves` OU `identifier_encaissement`). **Moteur du contrôle** : `cptControleReleves.ts` pur + `cptControleRelevesDb.ts` (lecture seule ; un encaissement est rattaché à un mois par SON relevé, pas par sa date de valeur). **Correction de 4d** : `CptReleve.totalCredits` **exclut les transactions test** (le sens d'une ligne test n'est pas conservé et ce n'est jamais de l'argent reçu) — sans cela le contrôle ne pouvait pas être exact. **Paramètres** : section « Formats de relevé » (`FormatsRelevesProposes`, `creerFormatReleveProposeAction`, `cpt.parametrer`) : un bouton par type SANS format crée le **modèle proposé (provisoire)** comme format par défaut, audit `creation_format` avec `source: modele_propose`, jamais en écrasant un format existant. **Page Production** : ses anomalies sont désormais limitées aux imports `PRODUCTION` (celles des relevés vivent dans Encaissements). **Piège d'environnement rencontré** : des serveurs `next start` d'un lot précédent, restés sur le port 3100, répondaient avec l'ancien build (404 sur la nouvelle route) alors que `base-jetable.sh` annonçait « Serveur prêt » — arrêter les processus `node` par leur numéro avant de relancer. **Vérifié** : `e2e/compta-gc4e.mjs` (**32 contrôles** Playwright sur base neuve : sans format l'import dit pourquoi, formats proposés créés par le RFCRH, import Wave puis BNI par l'écran réel avec virement reconnu, contrôle « Concorde » par compte, filtres, même fichier refusé, anomalie traitée par le commercial et absente de « Production », Direction en lecture seule, routes de dépôt 403, mobile 390 px, aucune erreur JS), `compta-gc1d` (101), `compta-gc3f` (35), `compta-gc3i` (25), script de schéma (GC-4d 40/40, perf 10 000 lignes + 10 000 virements : 5,1 s + 20,7 s), 384 tests `cpt*`. **GC-5 (rattachement, 2026-11-10)** : **5a** moteur pur `backend/src/cptRapprochement.ts` (les 5 méthodes — référence exacte, référence incomplète, montant et date, groupe d'un partenaire, probable —, niveaux preuve / déduction / à confirmer, **contrats indexés une fois** : 10 000 encaissements × 50 000 contrats en 42 s dans un cas volontairement hostile, 1 000 × 5 000 en 0,2 s ; un encaissement résolu par sa référence ne « concurrence » pas un autre pour la méthode 3 ; transitions `transitionRattachementCpt`, plafonds `refusSommesValidationCpt`, `resteARattacherCpt`), 26 tests. **5b** migration `20261101190000_compta_rattachements` (`CptRattachement`, 3 enums ; contraintes : motif de rejet, reçu obligatoire à la confirmation, **le compte qui valide n'est jamais celui qui a confirmé**, un seul rattachement vivant par couple encaissement / échéance ; triggers : seul un ENCAISSEMENT se rattache, champs de la proposition immuables, statut qui n'avance que dans un sens, **plafonds Σ validés ≤ encaissement et ≤ montant dû vérifiés sous verrou en base**, suppression interdite après la mise en service) — étape 13 de `compta-gc1a-schema.sh` (`e2e/compta-gc5b-rattachements.sql`, 39 contrôles, `migrate diff` vide). **5c** couche base `backend/src/cptRattachement.ts` (lancer le rapprochement, confirmer, valider, rejeter, identifier à la main, classer « pas une prime » ; ordre de verrouillage fixe encaissements puis échéances, mises à jour conditionnées au statut, **avancement recalculé depuis les sommes** jamais incrémenté, groupes traités d'un bloc) — étape 14 (`e2e/compta-gc5c-rattachements.ts`, 40 contrôles dont deux cas de concurrence : une seule validation passe). **5d** écran `/compta/rattachements` (Server Actions revérifiant chaque permission : le Commercial confirme et identifie, le RFCRH valide, rejette et classe « pas une prime » ; trois composants clients ; rubrique active dans `navCompta.ts`) : `tsc`, `eslint` et `next build` propres, **script Playwright `e2e/compta-gc5d.mjs` écrit mais non exécuté à ce moment-là (exécuté depuis, 28/28 au lot GC-11)** (Docker Desktop ne redémarrait plus ce jour-là : à lancer avec `next build` puis `bash e2e/base-jetable.sh`). **5g (2026-11-30)** aide au rattachement sans référence à l'écran : bouton « Suggestions » sur chaque encaissement sans proposition (`SuggestionsRattachement.tsx`), `chargerSuggestionsRattachementCpt` / `choisirSuggestionRattachementCpt` (`cptRattachement.ts`, calcul `aideRattachementCpt` inchangé ; échéances **en cours** = 3 plus anciennes ouvertes d'un contrat `EN_COURS`, une suggestion par contrat, 10 affichées) ; retenir une suggestion crée une **proposition** `MANUELLE` à l'état `PROPOSE`, à confirmer avec le reçu puis à valider (jamais `VALIDE`), sous le verrou du rapprochement ; mêmes permissions que l'identification manuelle (`identifier_encaissement` ET `confirmer_rattachement`) ; aucune migration ; la garde des chèques C-67 s'y applique (échéance couverte jamais suggérée à une ligne de banque, choix forgé refusé, confirmation et validation refusées si le chèque arrive après) ; registre C-70 à C-72, questions Q40 à Q42 (provisoire) ; vérification `e2e/compta-gc5g.mjs` (base neuve). **Limites** : la signature manuscrite des validations (D5) n'est pas branchée ; le reçu est une référence saisie (la pièce jointe est prévue au schéma, pas à l'écran) ; la migration `…190000` n'est pas appliquée sur la base de développement. Détail des lots GC-2 : (**GC-2e** : onglet « Correspondances Odoo » de `/compta/referentiels` (tiers, compte, journal des partenaires, clients, produits et comptes d'encaissement, fiches à compléter d'abord, filtre, compteurs sur les fiches actives), moteur pur `backend/src/cptCorrespondancesOdoo.ts`, Server Action `modifierCorrespondanceOdooAction` (`cpt.parametrer`, audit `correspondance_odoo`, réindexation), aucune migration ; vérification : `e2e/compta-gc2e.mjs`, 46 contrôles, base neuve requise ; `compta-gc2c.mjs` attend désormais sept onglets) (**GC-2d** : recherche par début de mot sur les partenaires, clients et produits — table `CptMot` (collation « C » + btree, sans extension), `backend/src/cptRecherche.ts`, champ « Recherche rapide » et compteurs d'onglets sur `/compta/referentiels?q=` ; index écrit avec chaque fiche ; migration `20261101150000_compta_recherche_mots` **non encore appliquée sur la base de dev** (`prisma migrate deploy` quand l'utilisateur le décide) ; pire recherche 174 ms pour 150 000 clients ; vérification : `e2e/compta-gc2d.mjs` (35 contrôles, base neuve requise), `e2e/compta-gc2d-mots.ts` et étape 8 de `compta-gc1a-schema.sh`) (**GC-2c** : écran `/compta/referentiels`, six onglets, Server Actions `compta/referentiels/actions.ts` — droits C-16 provisoires revérifiés à chaque action, verrou `pg_advisory_xact_lock` pour taux et conventions, audit `CptAudit`, jamais de suppression, code de produit immuable ; rubrique « Référentiels » disponible sur `/compta` ; vérification : `e2e/compta-gc2c.mjs`, **79 contrôles** dont le refus serveur par rejeu de Server Action avec la session d'un autre rôle — `compta-gc1d.mjs` adapté, 83 contrôles ; ce script écrit en base : le rejouer exige une base neuve via `base-jetable.sh`) (**GC-2** : schéma des référentiels `CptPartenaire` / `CptClient` / `CptProduit` / `CptTauxTca` / `CptCompte` / `CptConvention` — taux jamais modifié, convention dont seule `dateFin` change, unicité `NULLS NOT DISTINCT` déclarée dans `schema.prisma` sous le même nom que l'index de la migration — et moteur pur `backend/src/cptReferentiels.ts` ; **recherche par mots (2d) à faire** ; vérification : étape 7 de `e2e/compta-gc1a-schema.sh`, 31 contrôles sur base fraîche) (socle de données, moteurs `cpt*.ts`, module/permissions/rôles/seed, navigation : branche de menu, carte d'accueil du portail, `/compta` gardé par `cpt.consulter` avec ses rubriques « Bientôt disponible » ; aucun autre écran). Vérifications : `bash e2e/compta-gc1a-schema.sh` et `bash e2e/compta-gc1c-roles.sh` (Docker, base jetable), `e2e/compta-gc1d.mjs` (77 contrôles, `next build` + `bash e2e/base-jetable.sh`, Playwright installé sans l'enregistrer ; avec Chrome installé : `E2E_CHROMIUM="C:/Program Files/Google/Chrome/Application/chrome.exe"`). **GC-1e** : `supprimerUtilisateurAction` compte les 5 relations `Cpt*` vers `User` (W8) ; trois tâches planifiées **vides** `COMPTA_CONTROLE_HEBDO` (lundi 07:30), `COMPTA_RELANCES` (lundi à vendredi 08:00), `COMPTA_RAPPEL_TCA` (les 10 et 17 du mois, 08:00) enregistrées dans le planificateur (W9, `frontend/src/lib/taches/compta.ts`) — **un planificateur actif les exécute dès son premier passage** : celui qui les remplira (GC-6/8/9) doit d'abord vérifier que le module est mis en service ; vérifications : `e2e/compta-gc1e.mjs` (même démarche que GC-1d). **GC-1f** : table `CptFormatImport` (index unique partiel « un format par défaut par type »), moteurs purs `cptFormatImport.ts` / `cptImportLecture.ts` (colonnes retrouvées **par en-tête**, dates ambiguës jamais devinées, type de fichier déduit du **contenu**) / `cptExportCsv.ts`, `frontend/src/lib/compta/pieceJointe.ts` et `exportFlux.ts`, routes `POST /api/compta/import/upload` et `GET /api/compta/export/essai` ; **plafond d'un dépôt = 10 Mo (décision du 2026-10-26)** : Next tronque le corps au-delà (`experimental.proxyClientMaxBodySize` de `next.config.ts`, non touché), donc la borne de `import.limite_taille_mo` est ramenée à 10 ; `normaliserEnteteCpt` provisoire ; vérifications : `e2e/compta-gc1f.mjs` (44 contrôles, 100 000 lignes exportées en CSV en 0,6 s et en Excel en 5,7 s) et étape 6 de `e2e/compta-gc1a-schema.sh`. Migrations `20261101090000` à `…140000` **appliquées sur la base de dev le 2026-10-26** (`migrate deploy` a aussi rattrapé 7 migrations antérieures, de `20261024090000` à `20261030090000` ; `migrate diff` vide).
 
 - **Clé `compta`, préfixe de tables `Cpt`, permissions `cpt.*`, route `/compta`, lots `GC-n`** ; libellé affiché « Gestion Compta ».
 - **RÈGLE D'INDÉPENDANCE (décision du 2026-10-22)** : ne jamais modifier le comportement de ce qui existe déjà (Trésorerie, Pointage, Congés,
@@ -7142,145 +6715,45 @@ rémunération des partenaires, clôture, comptabilité Odoo en lot 2). Document
 - **Rattachement en deux étapes (décision du 2026-10-22)** : le commercial **confirme** avec le reçu (`cpt.confirmer_rattachement`, obligatoire pour les
   niveaux déduction et probable et pour toute identification manuelle), puis le RFCRH **valide** (`cpt.valider_rattachement`, signée). Seul un rattachement
   `VALIDE` rend la prime payée (RG-01). Le RFCRH ne porte pas la permission de confirmer.
-- **Risque d'exploitation R1** : Encaissements et Gestion Compta calculent chacun la TCA ; avant la mise en service, **un seul des deux fait foi** pour la TCA
-  et les honoraires (sinon double déclaration).
+- **Trop-versé (C-42, Q26, provisoire)** : annuler un règlement demande un choix explicite ; « versement fait » crée dans la même transaction une créance (`CptTropVerse`, migration `20261202090000`), récupérée par un virement classé « pas une prime » **en le liant** (écran Rattachements, lecture C-36 en plus) ou réimputée sur le net payable du jour (`cpt.regler_partenaire`, jamais l'auteur du règlement). Reste calculé ; **aucune retenue** ; tables en ajout seul, jamais supprimées ligne par ligne (`TRUNCATE` avant la mise en service). **Toute lecture du payé compte les réimputations** (`chargerLignesEnregistreesCpt`, `cpt_verifier_ligne_remuneration`). Moteur `cptTropVerse.ts` / `cptTropVerseDb.ts` ; étape 22 de `compta-gc1a-schema.sh`, partie 9v de `compta-gc9.mjs`.
+- **Relevé reproductible (C-43, provisoire)** : si la fin de période est passée, le relevé est calculé à cette date (`chargerRemunerationPartenaireCpt(…, aLaDate)`, `contratALaDateCpt`). Les dates d'abandon (`CptEcheance.abandonneeLe`, `CptContrat.abandonneLe`, migration `20261203090000`) sont posées **par la base** au changement de statut ; avant la migration elles sont inconnues et l'abandon vaut pour toutes les périodes.
+- **Alertes d'écart (C-44, provisoire)** : « Marquer traitée » (`cpt.gerer_conventions` + lecture C-36, motif, définitif, migration `20261204090000`) ; tolérance `remuneration.tolerance_ecart_fcfa` réglable sur `/compta/parametres` (`modifierParametreCpt`, `cpt.parametrer`) ; les alertes couvertes par la tolérance sortent de « à traiter » sans être effacées.
+- **GC-4f — chèques et espèces (2026-11-30, C-60 à C-66 provisoires, Q35 à Q39)** : un chèque reçu ou un reçu d'espèces crée **tout de suite** un encaissement à rattacher sur un compte de type `CAISSE` (date de valeur = réception ; remplace la règle GC-4a « à la remise »), identité (compte, `CHQ-`/`ESP-` + numéro). La **remise en banque / dépôt** (`CptRemise`) écrit un **débit de caisse** que le crédit du relevé de la banque vient apparier par la reconnaissance des virements de GC-4c (aucun second mécanisme), aussi dans l'ordre inverse, sinon rapprochement à la main : la prime n'est comptée qu'une fois. **Deux règles à ne pas casser dans `cptImportReleve.ts`** : un encaissement d'un compte `CAISSE` n'est jamais une contrepartie de virement ; le débit d'une remise ne s'apparie qu'au relevé de sa banque. Droits : `cpt.importer_releves` (saisie, remise), `cpt.classer_pas_une_prime` (impayé), aucune permission nouvelle. Impayé : seulement un chèque remis, neutralisé « pas une prime » ; **refusé** s'il porte un rattachement (validé : rien n'est défait, Q35) ou une avance de taxe. Remise non retrouvée au-delà de `remise.delai_alerte_jours` (7) : contrôle hebdomadaire. Migration `20261211090000_compta_cheques_especes` (non appliquée sur la base de dev) ; `cptCaisse.ts` / `cptCaisseDb.ts` ; `e2e/compta-gc4f.mjs` et étape 23 de `compta-gc1a-schema.sh`. GC-11 : vider `CptRemiseLigne` et `CptRemise` avant les encaissements. **Chèque : le relevé fait foi (Q39, réponse provisoire)** : étape 1 dès la réception, **VALIDE seulement si la remise est retrouvée sur un relevé importé** (serveur, trigger `cpt_rattachement_valide_cheque`, bouton grisé) ; espèces : **même règle depuis C-98** (GC-10, migration `20261215090000`). **Double comptage (C-67)** : `refusLignesCouvertesCpt` — un crédit de banque qui peut être celui d'un chèque non retrouvé ne se propose, confirme, identifie ni valide sur l'échéance que ce chèque couvre ; trou restant pour les espèces et les autres échéances.
+- **GC-3d — actes (2026-12-01, C-50 à C-59 provisoires sauf la date de référence, Q30 à Q34 et Q43)** : les actes d'un bordereau sont appliqués au contrat (`cptActes.ts`, `cptActesDb.ts` ; migrations `20261210090000_compta_actes` et `20261210100000_compta_actes_attente`, non appliquées sur la base de dev) : échéancier modifié par ajout, échéance encaissée jamais touchée, un même acte jamais deux fois, acte incohérent ou sur une police inconnue en anomalie (un renouvellement sur police inconnue crée le contrat, comportement antérieur). **Date de référence = date d'effet** (C-58, décision de l'utilisateur) : un retrait ou une annulation à effet futur attend (`CptActeAttente`, appliqué à l'import de production ou par la tâche des relances) ; il n'apparaît pas dans l'historique avant application et aucun écran ne l'annule. L'abandon est daté dans les colonnes de C-43. **Comportements existants modifiés (C-59)** : « la plus ancienne échéance » se lit sur la date prévue puis le rang ; une échéance abandonnée ne se confirme plus ; « déclaré payé non prouvé » compte les primes d'actes déclarées payées (`CptActe.declarePaye`). Effets sur la rémunération, y compris les périodes antérieures après résiliation (C-55, à confirmer, Q43). Chèques et rattachements en attente inchangés et signalés (C-57). **Aucun crédit de taxe après une ristourne** (C-56, Q34) ; Q9 (taux de ristourne) reste ouverte. Contrôles : `e2e/compta-gc3d-actes.ts` (étape 24 de `compta-gc1a-schema.sh`), `e2e/compta-gc3d.mjs`. Performance à 10 000 lignes non mesurée depuis ce lot.
+- **R1 tranché (2026-11-27, C-41)** : **Gestion Compta fait foi pour la TCA, les honoraires et la rémunération des partenaires.** Les écrans de taxe et de rémunération portent une phrase courte qui le dit (`AvertissementTaxe` / `AvertissementHonoraires`, attribut `data-reference-compta`), plus aucun avertissement. **Tâche séparée à faire dans Encaissements** : rendre ses calculs de taxe et d'honoraires indicatifs ou les retirer (aucun fichier `enc*` touché par Gestion Compta).
+- **Écart bordereau / conventions et période du relevé (C-39, C-40, 2026-11-27, provisoires)** : migration `20261201090000_compta_ecarts_remuneration` ; montants de commission et de gestion enregistrés à la création du contrat, comparés au dû du moteur (`cptEcartRemuneration.ts`, `cptEcartRemunerationDb.ts`, tolérance `remuneration.tolerance_ecart_fcfa`), alerte `CptAlerteControle` `ECART_REMUNERATION` listée sur `/compta/controle` (lecture C-36 seulement). Relevé par période (`du` / `au` / `periode=tout`, trimestre civil par défaut), solde = reste dû avec ouverture et clôture, un seul calcul (`cptReleveRemuneration.ts`). **Renouvellement sous le même numéro de police** : depuis GC-3d, la convention est choisie période par période (C-55).
+- **Règlements de partenaires (C-37, C-38, 2026-11-27, provisoires)** : plus aucune avance volontaire (un règlement au-delà du net payable est toujours refusé ; `montantAvance` ne reste que sur les anciennes lignes). Une erreur se corrige par une **annulation tracée** (`CptAnnulationRemuneration`, migration `20261130090000`, ajout seul, jamais supprimée) : moteur pur `cptAnnulationRemuneration.ts` (même raison de blocage à l'écran et au serveur), écriture `cptAnnulationRemunerationDb.ts` sous le verrou `cpt:remuneration:<partenaire>`. **Toute lecture du payé doit écarter les opérations annulées** (`chargerLignesEnregistreesCpt`, fonction SQL `cpt_verifier_ligne_remuneration`). Jamais l'auteur ; la Direction (`cpt.trancher_litige`) peut annuler. Versement réellement parti à tort : non traité (Q26).
+- **Lecture de la rémunération réservée (C-36, 2026-11-27, provisoire)** : permission `cpt.consulter_remuneration` (RFCRH, Direction, DG ; migration `20261129090000_compta_consulter_remuneration`, par permission sœur). Toute page, export, PDF ou action qui montre commissions, accessoires reversés, honoraires, conventions ou règlements de partenaires passe par `peutVoirRemunerationCpt` (`frontend/src/lib/compta/droitsRemuneration.ts` : consulter ET consulter_remuneration) ; l'onglet Conventions des référentiels aussi. Aucune permission d'écriture ne l'implique. Le Comptable n'y a plus accès (Q25, à revoir avec GC-10).
+- **GC-CORR corr-b — trop-versé (C-80, C-81, provisoires, Q45, Q46)** : une récupération reste datée du classement ; la date de valeur du virement est affichée (fiche, relevé écran / exports / PDF, écran de liaison). À la liaison, le payeur (à défaut le libellé) est comparé au nom du partenaire (`controlePayeurTropVerseCpt`, règle `memeNomCpt`) : avertissement, jamais un blocage.
+- **GC-CORR corr-c — actes (C-82, provisoire, Q47)** : la référence et la date de paiement déclarées sur la ligne d'un acte (appliqué ou en attente) sont enregistrées en ajout seul (migration `20261213090000_compta_corrections`) ; « référence déjà utilisée » (`indexerReferencesUtiliseesCpt`) et « déclaré payé sans encaissement » (`declarationAProuverCpt`, âge et référence) en tiennent compte. Pas le rapprochement automatique.
+- **GC-CORR corr-e — annulation d'un rattachement validé (C-83 à C-86, provisoires, Q48 à Q50)** : ajout seul (`CptAnnulationRattachement`, migration `20261213100000_compta_annulation_rattachement`), permission `cpt.annuler_rattachement` (Direction ; **retirée au DG, C-96** ; jamais le validateur ni le confirmateur, serveur et base). **Tout calcul qui lit des rattachements doit passer par `RATTACHEMENT_VALIDE_CPT` ou `RATTACHEMENT_VIVANT_CPT`** (`cptRattachementActif.ts`). Échéance rouverte, montant à rattacher, rémunération en baisse (avance si versée), relevé passé inchangé ; **aucune ligne de taxe touchée** : « à régulariser », aucune avance sur cet argent. Le couple annulé peut être rattaché de nouveau par une personne (C-95, modifie C-86 : circuit complet, mention dans la justification ; le moteur ne le repropose pas ; unicité en base par le trigger `cpt_rattachement_couple_unique`, migration `20261214090000`) ; `cpt_rattachement_garde` ignore les annulés dans ses plafonds. `cptAnnulationRattachement.ts` / `cptAnnulationRattachementDb.ts` ; écran `/compta/rattachements` (`RattachementsValides.tsx`) ; GC-11 : `TRUNCATE` avec les rattachements.
+- **GC-10 10a — anomalies (C-98 à C-101, provisoires, Q52 à Q55)** : rubrique « Anomalies » (`/compta/anomalies`, export `/api/compta/export/anomalies`) ; détections dans `cptDetection.ts` / `cptDetectionDb.ts`, **chacune sur la fonction de son module** (ne jamais recalculer ailleurs) ; traitement des détections `CptTraitementAnomalie` (ajout seul, clé du fait), droit `cpt.traiter_anomalie` (RFCRH, migration `20261215090000_compta_anomalies`) ; **espèces validables seulement une fois le dépôt retrouvé** (C-98, comme les chèques). `e2e/compta-gc10a.mjs`, mesure `compta-gc10a-mesure.ts`. **Performance (C-102, C-103, migration `20261215110000`)** : paires candidates de doubles comptages inscrites par la base (`CptPaireDoublon`), contrats sans encaissement en une requête groupée dont l'identité avec le filtre du contrôle hebdomadaire est testée (`compta-gc10a-identite.ts`) ; 0,38 s à 100 000 encaissements ; **volume à 10 ans non mesuré (disque plein)** ; ne jamais prendre un verrou consultatif PAR LIGNE dans un trigger.
+- **GC-10 10b — clôture mensuelle (C-104 à C-112, provisoires, Q56 à Q63 ; vérifié le 2026-12-03 : étapes 12 et 26 de `compta-gc1a-schema.sh`, `e2e/compta-gc10b.mjs` 49/49 sur base neuve ; les autres scripts e2e ne sont pas relancés avant GC-11)** : rubrique « Clôture du mois » (`/compta/cloture`, `cpt.cloturer_periode`) ; règles pures `cptCloture.ts`, base `cptClotureDb.ts` (contrôles lus dans les fonctions de chaque module) ; **tout mois antérieur ou égal au dernier mois clôturé est fermé**, par le trigger `cpt_periode_verrou` (migration `20261215100000_compta_cloture`) et par l'application. **Aucune ligne de relevé n'est perdue** : enregistrée à la date du jour avec `dateOrigine` ; **toute reconnaissance lit `dateReconnaissanceCpt` / `dansLaFenetreReconnaissanceCpt`** (SQL : `COALESCE("dateOrigine","dateValeur")`). Mois d'imputation de la taxe : `dernierMoisFermeTaxeCpt`. Retrait et annulation à effet dans une période fermée : `planifierActeEnPeriodeOuverteCpt` (`dateEffetOrigine`). **Toute nouvelle table de faits datés doit recevoir le trigger.** GC-11 : vider `CptTacheCloture` et `CptPrimeAcquise` avant les périodes. Sous Windows, si les ports 55497 / 55498 sont réservés par le système, lancer avec `E2E_PG_PORT` / `COMPTA_PG_PORT` et `E2E_DATABASE_URL`.
+- **GC-10 10c — tableaux de bord (C-113 à C-115, provisoires, Q64, Q65)** : `/compta/tableaux-de-bord` (rubrique « Tableaux de bord », en tête de barre) ; cartes choisies côté serveur par `cartesVisiblesCpt` (rémunération seulement avec C-36) ; calculs `cptPilotage.ts` (pur), lectures `cptPilotageDb.ts` (**chaque chiffre vient de la fonction de son module ; un total sur période manquant s'ajoute là et nulle part ailleurs**) ; graphiques `components/compta/BarresCpt.tsx` (SVG sans `<title>`). `e2e/compta-gc10c.mjs` 32/32 et `compta-gc1d.mjs` 101/101 ; volume non mesuré (GC-11).
+- **GC-10 10d — exports (C-116, provisoire, Q66)** : route unique `/api/compta/export/listes/[liste]` (registre `frontend/src/lib/compta/listesExport.ts` : droit de l'écran, colonnes, lignes lues par lots) ; **les filtres d'une liste sont définis une seule fois** (`backend/src/cptListes.ts`) et lus par l'écran ET l'export ; **toute nouvelle liste ajoute son entrée au registre et un `LiensExportCpt`** ; anomalies en flux (`parcourirAnomaliesCpt`) ; écran `/compta/odoo` « non comptabilisés ». Inventaire dans `docs/compta-conception.md`. `e2e/compta-gc10d.mjs` 79/79, `gc10a` 52/52, `gc1d` 101/101. **Reste pour GC-11** : régression complète (tous les scripts, dont `gc4e`, `gc4f`, `gc5d`, `gc7`, `gc8`, `gc9`, non relancés après GC-10 10b à 10d), mesures de volume (dont T11).
+- **GC-11 11e — remise à zéro et mise en service (C-117, C-118, provisoires, Q67, Q68)** : `backend/src/cptMiseEnService.ts`, écran `/compta/mise-en-service` (`cpt.mettre_en_service` lue sur le RÔLE), sauvegarde `GET /api/compta/mise-en-service/sauvegarde`. Une seule opération à usage unique : `TRUNCATE` des tables de faits (sans `CASCADE`) puis `CptMiseEnService`. Référentiels, formats et paramètres jamais vidés. **Toute nouvelle table `Cpt*` doit être classée dans `TABLES_REMISE_A_ZERO_CPT` ou `TABLES_CONSERVEES_CPT`** (`cptMiseEnService.test.ts` échoue sinon). Jamais exécutée ailleurs que sur base jetable (`e2e/compta-gc11e.mjs`). Aucune migration.
+- **GC-11 11c — vérification avant mise en service (C-119, C-120, provisoires, Q69, Q70)** : `/compta/mise-en-service/verification` (lecture seule, `cpt.mettre_en_service`), calcul pur `cptVerificationService.ts`. Constate sans bloquer. **Toute question ajoutée à `docs/compta-questions-rfcrh.md` s'ajoute à `QUESTIONS_RFCRH_OUVERTES_CPT`** (ou aux répondues), sinon le test échoue.
+- **GC-11 11d — documentation (C-121, Q71)** : procédure dans `docs/mise-en-production.md` § 11, guide `docs/compta-guide-utilisateur.md` (une page par profil). **Ordre imposé : mise en service, puis reprise des données, puis première clôture.** Reste à faire (hors lot) : reprise 11a — qui devra empêcher les relances sur l'historique repris —, recette T1 à T13, mesures (T11), bordereaux (9d), format Odoo, signature D5. Vérifications du lot : vitest, tsc, eslint, `next build`, `e2e/compta-gc11e.mjs`, `compta-gc4e.mjs`, `compta-gc5d.mjs` (les autres scripts non relancés ; `compta-gc1d.mjs` : rubrique « Mise en service » ajoutée à l'attendu du DG, non relancé).
+- **GC-10 10-0 (suites de GC-CORR)** : couple annulé rattachable (C-95), DG sans annulation (C-96), avertissement « taxe à régulariser » à la déclaration d'un mois, sans blocage (C-97, `taxeARegulariserDuMoisCpt`).
+- **GC-CORR corr-f — chèque impayé déjà validé (C-87, provisoire)** : le refus reste et dit de faire d'abord annuler le rattachement ; après annulation de tous les rattachements validés, l'impayé passe par le chemin existant. Deux gestes séparés (annulation : Direction ; impayé : `cpt.classer_pas_une_prime`), aucun bouton ne fait les deux.
+- **GC-CORR corr-g — écran mobile du commercial (C-88, C-89, Q51)** : recherche du contrat par client / partenaire / produit / police dans l'identification ; « Contrat introuvable » = anomalie `CptAnomalie` `CONTRAT_A_CREER` (`cptContratAbsent.ts`), au contrôle hebdomadaire et dans les anomalies de « Production », sans notification ni création. **Tout nouveau tableau d'un écran ouvert au commercial doit être enveloppé dans `TableCartesCpt`** (cartes sous 768 px). Vérification de bout en bout du lot GC-CORR : `e2e/compta-corr.mjs` (base neuve requise).
 - **Le DG est un superviseur (réponse Q4, 2026-10-23)** : le rôle qui porte `systeme.reinitialiser` reçoit, par permission sœur, `cpt.consulter`, `cpt.trancher_litige` et `cpt.mettre_en_service` — jamais une permission de saisie ou de décision comptable.
 - **GC-6 — contrôle hebdomadaire (2026-11-24, terminé : 6a, 6b, 6c)** : écran `/compta/controle` (rubrique « Contrôle hebdomadaire », `cpt.consulter`, lecture seule) ; moteur pur `backend/src/cptSuiviHebdo.ts`, accès base `cptSuiviHebdoDb.ts` (les deux filtres `where` des listes servent aussi aux compteurs : aucun second calcul). **6a fait** : « encaissements sans contrat » = crédits `A_RATTACHER` (statut du rapprochement, non recalculé) ; « contrats déclarés payés sans encaissement » = `declarePaye`, non annulé, sans rattachement proposé/confirmé/validé ; âge en jours du calendrier depuis la date de valeur / la date de paiement déclarée (à défaut l'import) ; filtres GET période, compte (encaissements), partenaire et branche (contrats) ; pagination à 50 ; registre C-17 (provisoire). **6b fait** : tâches `COMPTA_RELANCES` (relance 7 j → commercial / production, alerte 30 j → RFCRH, escalade 60 j → direction ; seuils `CptParametre`) et `COMPTA_CONTROLE_HEBDO` (résumé du lundi, une fois par semaine) remplies ; migration `20261124090000_compta_alertes_controle` (`CptAlerteControle` : un palier se RÉSERVE avant tout envoi, unique par objet + identifiant + palier) ; notifications groupées (une par destinataire et palier), catégorie `SYSTEME`. **Palier sans destinataire** : réservé (jamais renvoyé), compté en erreur et tracé au journal technique (`COMPTA_PALIER_SANS_DESTINATAIRE`, sans donnée personnelle). **Règle du premier passage (C-18)** : module non mis en service = rien ; premier passage après la mise en service = arriéré réservé SANS envoi (marqueur `compta.relances_initiales`) ; une ligne ne reçoit que le palier le plus élevé franchi. Écart plan / code : `COMPTA_CONTROLE_HEBDO` était rangée en GC-9 dans le commentaire de `compta.ts`, le plan la met en GC-6. **6c fait** : cinq indicateurs en tête de `/compta/controle`, globaux, calculés par les MÊMES filtres `where` que les listes ; « taxe payée d'avance non encore imputée » **non calculée** (carte « Disponible au lot GC-8 ») ; « écart technique / réel depuis le 1er janvier » en **définition provisoire** (registre C-19, question Q17) : prime TTC des contrats déclarés payés en une fois (comptant) moins les rattachements validés sur ces contrats. Vérification : `e2e/compta-gc6.mjs` (41) et `compta-gc6b.mjs` (24) (base neuve requise), `compta-gc6b-relances.ts` (étape 15 de `compta-gc1a-schema.sh`). **Écart relevé** : `compta-gc1d.mjs` attendait « Rattachements » en « Bientôt » alors qu'il est un lien depuis GC-5d ; corrigé. Autre défaut de test corrigé : `compta-gc3a-production.sql` faisait `TRUNCATE "CptEcheance"` sans `CASCADE` (Postgres refuse avant le trigger, « referenced in a foreign key constraint »), ce qui arrêtait `compta-gc1a-schema.sh` à l'étape 9 — les étapes suivantes (GC-4, GC-5, GC-6b) n'étaient donc plus atteintes.
 - **GC-7 — Clients et créances (2026-11-24)**. **7a fiche client — fait** : moteur pur `backend/src/cptCreances.ts` (tranches 0–30 / 31–90 / 91–180 / plus de 180, `syntheseContratCreanceCpt` : prime émise, encaissé prouvé = `CptEcheance.montantRegle` (tenu par `cptRattachement.ts` à la validation, RG-01), reste dû, reste échu / en retard, « déclaré payé non prouvé » = le reste dû d'un contrat que la production dit payé (inclus dans le reste dû, jamais en plus), ancienneté depuis la **date prévue** de la plus ancienne échéance impayée et échue (C-5) ; une échéance qui tombe aujourd'hui est échue (ancienneté 0) mais pas en retard ; 9 tests dont T7 et T12), chargement en lecture seule `cptFicheClientDb.ts` (`chargerFicheClientCpt`, `listerClientsCpt` par l'index de mots `CptMot`/`rechercherCpt`, aucun second calcul), écrans `/compta/clients` (recherche par début de mot, 50 par page) et `/compta/clients/[id]` (identité, totaux, contrats et échéances avec leur état, paiements PROUVÉS = rattachements `VALIDE` avec canal, référence, date, montant ; rattachements proposés ou confirmés à part « en attente de validation » ; sommes « pas une prime » avec motif ; accès `cpt.consulter`, lecture seule), rubrique « Clients » de la barre latérale, liens vers la fiche depuis `/compta/controle` et `/compta/production`. Les relances et échanges de la fiche arrivent avec 7d. **7b état des créances — fait** : `cptCreances.ts` (débiteur C-20 : client du contrat, ou partenaire apporteur marqué `estClient` qui paie pour ses clients ; `regrouperParDebiteurCpt`, `repartitionParTrancheCpt`, filtres GET `lireFiltresCreancesCpt`), `cptCreancesDb.ts` (`chargerEtatCreancesCpt` sur les contrats ayant un reste dû, calculés en mémoire ; `listerEcheancesProchesCpt` / `parcourirEcheancesProchesCpt` : échéances ouvertes en retard ou dues d'ici 7 jours), écran `/compta/creances` (rubrique « Créances et relances », `cpt.consulter`, tranches, détail contrat par contrat, « relance proposée » = signalement sans envoi, 50 par page) et `GET /api/compta/export/creances?vue=debiteurs|echeances&format=csv|xlsx` en flux (mêmes filtres que l'écran). **Pas de filtre « commercial »** : aucun commercial n'est rattaché aux contrats (Q18). Registre C-20. **7c relevé client PDF — fait** : `GET /api/compta/clients/[id]/releve` (401 sans session, 403 sans `cpt.consulter`, 404 client inconnu), gabarit `lib/compta/RelevePdfClient.tsx` propre au module (échéances, paiements validés, reste dû, ancienneté, aux couleurs du portail) ; **réutilisé : seulement l'infrastructure générique de `lib/pdf`** (`colors.ts`, `registerFonts.ts` pour la police embarquée, `format.ts` pour l'espace des milliers), jamais un document ni une règle d'un autre module ; lien « Relevé PDF » sur la fiche. **7d relances et promesses (Q10 option A, provisoire, AUCUN envoi) — fait** : migration `20261125090000_compta_relances_promesses` (`CptRelance` en ajout seul avec `origine` MANUELLE / AUTOMATIQUE pour un envoi futur, `CptPromesse`, triggers), `cptRelances.ts` (validation, `etatAffichePromesseCpt`, `relanceProposeeAvecPromessesCpt`), `cptRelancesClientDb.ts`, actions `enregistrerRelanceCptAction` / `evaluerPromessesCptAction` (`cpt.relancer` revérifiée). Règle C-21 : promesse TENUE dès que l'encaissé prouvé de la fenêtre [création, date promise] atteint le montant, NON TENUE le lendemain de la date promise sinon ; **état AFFICHÉ calculé à chaque affichage** par la seule fonction pure `etatAffichePromesseCpt` (fenêtre de preuve `prouvePourPromesseCpt`, chargement `cptPromessesDb.ts`), utilisée par la fiche, l'état des créances et la prévision, jamais le statut enregistré ; une promesse échue jamais évaluée s'affiche « non tenue » ; le statut enregistré n'est que la trace d'une évaluation faite par une personne (audit `evaluation_promesse`, pas de tâche planifiée faute d'auteur) ; « relance proposée » = échéance en retard sans promesse en cours. Classement de réinitialisation et blocage de suppression de compte mis à jour. **7e prévision d'encaissements — fait** : `cptPrevision.ts` pur (13 semaines ou 9 mois ; prévu = montants dus des échéances de la période, reste à encaisser, encaissé = rattachements validés par date de valeur, promesses en cours jamais ajoutées au prévu), `cptPrevisionDb.ts` (trois requêtes groupées par jour), écran `/compta/previsions` (rubrique « Prévision d'encaissements », `cpt.consulter`, lecture seule). Registre C-22. `e2e/compta-gc7.mjs` (base neuve requise ; T7 et T12 chiffrés).
-- **GC-8 — Taxe sur les contrats (TCA), en cours (2026-11-26)**. **8a schéma — fait** : migration `20261126090000_compta_taxe` (`CptLigneTaxe` ajout seul avec origines AVANCE / RATTACHEMENT / IMPUTATION, `CptDeclarationTca` `CPD-AAAA-NN` un mois = une déclaration, `CptCreditTaxe`, quittance sur la déclaration ; triggers : **une ligne déclarée est verrouillée** (UPDATE et DELETE refusés ; seule l'affectation à une déclaration est permise), montants d'une déclaration figés, paiement une seule fois, crédit récupéré une fois ; index uniques : une ligne RATTACHEMENT et une IMPUTATION par rattachement, une AVANCE par encaissement). Classement de réinitialisation et blocage de suppression de compte mis à jour. Registre C-23 (conception). **Avertissement R1** à afficher sur chaque écran de taxe : « Le module Encaissements calcule aussi la taxe. Avant la mise en service, un seul des deux doit faire foi (décision à prendre). » — aucun lien, aucun import d'`enc*`. Vérification : étape 16 de `e2e/compta-gc1a-schema.sh` (`e2e/compta-gc8a-taxe.sql`, 28 contrôles, `migrate diff` vide). `compta-gc5b-rattachements.sql` : le TRUNCATE de `CptRattachement` se fait désormais `CASCADE` (la nouvelle clé étrangère de `CptLigneTaxe` fait échouer un TRUNCATE simple avant le trigger).
+- **GC-8 — Taxe sur les contrats (TCA), en cours (2026-11-26)**. **8a schéma — fait** : migration `20261126090000_compta_taxe` (`CptLigneTaxe` ajout seul avec origines AVANCE / RATTACHEMENT / IMPUTATION, `CptDeclarationTca` `CPD-AAAA-NN` un mois = une déclaration, `CptCreditTaxe`, quittance sur la déclaration ; triggers : **une ligne déclarée est verrouillée** (UPDATE et DELETE refusés ; seule l'affectation à une déclaration est permise), montants d'une déclaration figés, paiement une seule fois, crédit récupéré une fois ; index uniques : une ligne RATTACHEMENT et une IMPUTATION par rattachement, une AVANCE par encaissement). Classement de réinitialisation et blocage de suppression de compte mis à jour. Registre C-23 (conception). Aucun lien, aucun import d'`enc*` (R1 tranché depuis : voir C-41). Vérification : étape 16 de `e2e/compta-gc1a-schema.sh` (`e2e/compta-gc8a-taxe.sql`, 28 contrôles, `migrate diff` vide). `compta-gc5b-rattachements.sql` : le TRUNCATE de `CptRattachement` se fait désormais `CASCADE` (la nouvelle clé étrangère de `CptLigneTaxe` fait échouer un TRUNCATE simple avant le trigger).
   **8b moteur — fait** : `backend/src/cptTaxe.ts` pur (taxe contenue arrondie à l'unité, taux applicable, cinq cas, prorata et reliquat exact, avance et imputation, mois de la ligne ; 26 tests dont le tableau des cinq taux 169 / 37 / 96 / 278 / 0, T1, T3, T5) et `cptTaxeDb.ts` (`appliquerTaxeRattachementsCpt`, appelée par `validerRattachementsCpt` dans la même transaction, `taxerEncaissementCpt` pour l'avance, `rattraperTaxesManquantesCpt`). Registre C-24. Vérification : `e2e/compta-gc8b-taxe.ts` (étape 17 de `compta-gc1a-schema.sh`, 15 contrôles : T1, T3, T5 — 101 non redemandée —, reliquat 725, idempotence, taux manquant puis rattrapage, mois déjà déclaré). Piège : `pg_advisory_xact_lock` s'appelle par `$executeRaw`, `$queryRaw` ne sait pas lire son résultat `void`.
-  **8c calcul du mois — fait** : `calculerMoisTcaCpt` (pur, 11 tests dont le report d'un trop-payé sur le mois suivant), `chargerCalculMoisCpt` / `listerTauxManquantsCpt` (lecture seule), écran `/compta/tca` (rubrique « Taxe sur les contrats d'assurance » de la barre latérale, accessible à tout compte `cpt.consulter`) : **avertissement R1 en tête de chaque écran de taxe** (`AvertissementTaxe`), calcul du mois, liste « taux manquant » (aucune taxe devinée ; la déclaration d'un mois est refusée tant qu'elle n'est pas vide), « Recalculer les taxes manquantes », avance de taxe sur un encaissement (par produit ou par numéro de police). Registre C-25. Vérification : `e2e/compta-gc8.mjs` partie 8c (T1, T3, T5 par le vrai moteur ; à payer 1 009 recoupé par SQL ; taux saisi puis recalcul ; refus serveur par rejeu sans permission ; 390 px). Le script se lance avec `E2E_PARTIES=8c` (chaque partie suppose les précédentes, sur base neuve).
+  **8c calcul du mois — fait** : `calculerMoisTcaCpt` (pur, 11 tests dont le report d'un trop-payé sur le mois suivant), `chargerCalculMoisCpt` / `listerTauxManquantsCpt` (lecture seule), écran `/compta/tca` (rubrique « Taxe sur les contrats d'assurance » de la barre latérale, accessible à tout compte `cpt.consulter`) : mention « Gestion Compta est la référence » en tête de chaque écran de taxe (`AvertissementTaxe`, C-41), calcul du mois, liste « taux manquant » (aucune taxe devinée ; la déclaration d'un mois est refusée tant qu'elle n'est pas vide), « Recalculer les taxes manquantes », avance de taxe sur un encaissement (par produit ou par numéro de police). Registre C-25. Vérification : `e2e/compta-gc8.mjs` partie 8c (T1, T3, T5 par le vrai moteur ; à payer 1 009 recoupé par SQL ; taux saisi puis recalcul ; refus serveur par rejeu sans permission ; 390 px). Le script se lance avec `E2E_PARTIES=8c` (chaque partie suppose les précédentes, sur base neuve).
   **8d déclaration, quittance, verrouillage — fait** : `declarerMoisTcaCpt` / `enregistrerPaiementTcaCpt` (`cptTaxeDb.ts`, sous le verrou `cpt:tca`), Server Actions `declarerMoisTcaAction` (`cpt.declarer_tca`) et `enregistrerPaiementTcaAction` (`cpt.payer_tca`), formulaire de paiement et de quittance sur `/compta/tca`. **Signature manuscrite NON branchée** (D5, décision du 2026-11-25) : tout est tracé dans `CptAudit`. Registre C-26. Vérification : e2e partie 8d (déclaration CPD-2026-01 = somme des lignes, lignes verrouillées — UPDATE SQL refusé —, quittance, crédit de 13 reporté : mars à payer 101 − 13 = 88, deux déclarations simultanées d'avril : une seule passe, rejeu direct sans permission refusé).
   **8e état par taux — fait** : `etatParTauxCpt` (pur, 4 tests), `chargerEtatParTauxCpt`, écran `/compta/tca/etat` (un tableau par taux : primes et accessoires hors taxe, base, impôt ; primes remboursées « à compléter (Q15) » ; crédits à part) et export `GET /api/compta/export/tca?mois=AAAA-MM&format=csv|xlsx`. Registre C-27. Vérification : e2e partie 8e (chaque taux recoupé par un GROUP BY SQL, export 200/401/403/400, 390 px).
-  **8f suivi et rappels — fait** : `ligneSuiviTaxeCpt` / `chargerSuiviTaxeCpt` (pur 5 tests + trois requêtes groupées), écran `/compta/tca/suivi` (émise, exigible, payée d'avance et imputée, déclarée, payée par contrat et par mois), carte « taxe payée d'avance non encore imputée » **calculée** sur `/compta/controle` (`chargerAvancesNonImputeesCpt`), tâche `COMPTA_RAPPEL_TCA` remplie (`cptRappelTca.ts` pur 5 tests, `cptRappelTcaDb.ts`, `executerComptaRappelTca`). Registre C-28. **GC-8 terminé** ; reste ouvert : R1 (un seul module fait foi pour la TCA), Q7 (taux SECURPRO saisi sur le contrat, jamais deviné), Q15 (primes remboursées), D5 (signature manuscrite non branchée). Vérification : e2e parties 8f (suivi, carte à 68 puis 0 après imputation, correction au premier mois ouvert) et `e2e/compta-gc8f-rappel.ts` à horloge simulée (étape 18 de `compta-gc1a-schema.sh` : module hors service, premier passage sans envoi, deux exécutions simultanées un seul rappel, rattrapage, payer, mois payé, jour limite paramétré).
+  **8f suivi et rappels — fait** : `ligneSuiviTaxeCpt` / `chargerSuiviTaxeCpt` (pur 5 tests + trois requêtes groupées), écran `/compta/tca/suivi` (émise, exigible, payée d'avance et imputée, déclarée, payée par contrat et par mois), carte « taxe payée d'avance non encore imputée » **calculée** sur `/compta/controle` (`chargerAvancesNonImputeesCpt`), tâche `COMPTA_RAPPEL_TCA` remplie (`cptRappelTca.ts` pur 5 tests, `cptRappelTcaDb.ts`, `executerComptaRappelTca`). Registre C-28. **GC-8 terminé** ; reste ouvert : Q7 (taux SECURPRO saisi sur le contrat, jamais deviné), Q15 (primes remboursées), D5 (signature manuscrite non branchée). Vérification : e2e parties 8f (suivi, carte à 68 puis 0 après imputation, correction au premier mois ouvert) et `e2e/compta-gc8f-rappel.ts` à horloge simulée (étape 18 de `compta-gc1a-schema.sh` : module hors service, premier passage sans envoi, deux exécutions simultanées un seul rappel, rattrapage, payer, mois payé, jour limite paramétré).
+- **GC-9 — Rémunération des partenaires, SANS 9d (en cours, 2026-11-26)** : les bordereaux des partenaires (formats inconnus) ne sont ni créés ni importés, T8 non traité. **9a schéma — fait** : migration `20261128090000_compta_remuneration` — `CptLigneRemuneration` (contrat, échéance, bénéficiaire, nature, convention, dû ; exigible / payable / payé **jamais stockés**), `CptDecisionModeRemuneration`, `CptReglementPartenaire` (`CPR-…`) + `CptAffectationReglement`, `CptCompensation` + `CptAffectationCompensation` ; **rien ne se modifie** (correction = nouvelle écriture ; seule la pièce Odoo vide se renseigne une fois) ; contrôles DIFFÉRÉS en base (Σ affectations = montant, compensation équilibrée, payé d'une ligne entre 0 et son dû, même partenaire et nature). Vérification : étape 19 de `compta-gc1a-schema.sh` (38 contrôles). Registre C-29, C-30.
+  **9b moteur — fait** : `backend/src/cptRemuneration.ts` pur (18 tests, T6 et T6 ter) ; conventions par `conventionEnVigueurCpt` (date d'effet du contrat ; commission / accessoires sans apporteur = contrats du partenaire seulement ; honoraires = tout contrat) ; dû arrondi à l'unité, reliquat sur la dernière échéance ; payable au prorata de `montantRegle` ; prime abandonnée (annulée, résiliée) → à régulariser ; décision « en une fois / au prorata » ; lignes figées au premier règlement ; soldes par nature jamais compensés. Registre C-31 (Q20).
+  **9c honoraires — fait** : `cptHonoraires.ts` (ventilation de l'exigible « sur primes encaissées / non encaissées », à régulariser, reste dû et ancienneté par `cptCreances.ts`) et `cptRemunerationDb.ts` (chargement en lecture seule d'un partenaire, 4ᵉ solde = créance s'il est client, montants de compensation lus **avec leur signe**) ; T6 bis (5 tests + étape 20 de `compta-gc1a-schema.sh`, 10 contrôles). Registre C-32 (Q21).
+  **9e règlements — fait** : écrans `/compta/partenaires` (quatre soldes) et `/compta/partenaires/[id]` (soldes, honoraires, détail par échéance, nouveau règlement, décision « en une fois / au prorata », historique), mention de référence (honoraires, C-41) et « Bordereaux des partenaires : en attente des modèles de fichiers » ; rubrique « Partenaires » visible de tout compte `cpt.consulter`. Règle : **au-delà du payable, refusé**, sauf avance explicite avec motif dans la limite du reste dû ; jamais au-delà. Verrou `cpt:remuneration:<partenaire>`, `CPR-…`, lignes figées en bloc, audit, signature non branchée, aucune annulation de règlement. Actions `cpt.regler_partenaire`. `e2e/compta-gc9.mjs` (partie 9e, 33 contrôles). Registre C-33 (Q22).
+  **9f compensation — fait** : `cptCompensation.ts` / `cptCompensationDb.ts`, action `cpt.compenser` : l'**avance** d'une nature est imputée sur le **net à verser** d'une autre (montant ≤ les deux, motif ≥ 10), jamais automatique, **jamais la créance** (RG-01) ; même verrou que les règlements ; audit, signature non branchée. `compta-gc9.mjs` partie 9f (16 contrôles). Registre C-34 (Q23).
+  **9g relevés — fait (2026-11-27)** : `cptReleveRemuneration.ts` (un seul objet pour l'écran `/compta/partenaires/[id]/releve`, l'export `/api/compta/export/remuneration` et le PDF `/api/compta/partenaires/[id]/releve`, gabarit du relevé client avec la même infrastructure `lib/pdf`) ; mouvements dans l'ordre de saisie, leur somme = payé. `compta-gc9.mjs` complet : **64 contrôles** (PDF relu par `pdftotext`, requis). Registre C-35 (Q24). **GC-9 terminé sauf 9d** (bordereaux, T8) ; points ouverts : alerte d'écart de taux impossible (commission / gestion du bordereau non enregistrées, Q19), compensation avec la créance non gérée (Q23), aucune annulation de règlement ni de compensation (Q22), signature (D5) non branchée, R1.
+  **Scripts e2e (corrigés le 2026-11-27)** : ne jamais attendre `networkidle` (le flux temps réel SSE garde une requête ouverte) ; `compta-gc7.mjs` et `compta-gc1d.mjs` attendent un élément précis (titre hydraté par React, redirection puis message, message d'une action). Le KO « 7a. aucun bouton sur la fiche » venait de l'**invitation aux notifications push** (un `<aside>` dans `<main>`, 1,5 s après le chargement), et non du formulaire de relance : le contrôle l'exclut désormais. 101/101 chacun.
 - Question ouverte : Q5 (qui occupe chaque profil ; un seul rôle par utilisateur) — les rôles de départ « Compta – … » sont provisoires et se corrigent dans `/admin/roles`.
-
-## Module Congés
-
-La RH a son propre logiciel de congés (décision du 19/10). Le portail sert seulement à **demander** un congé, le **faire valider** (responsable du
-service, puis RH) et **ne compter aucune absence** pendant le congé. **Retirés** : soldes, types de congé, date d'embauche, pièces jointes,
-permissions de quelques heures (l'ancien module « Permissions d'absence » n'existe plus). Statuts (`StatutDemandeConge`) : `EN_ATTENTE_RESPONSABLE`,
-`EN_ATTENTE_RH`, `MODIFICATION_DEMANDEE`, `VALIDEE`, `REJETEE`, `ANNULEE`. Référence `CNG-AAAAMM-NNNN` (`genererReferenceConge`, sous verrou).
-Règles pures : `backend/src/circuitConge.ts`, `congesCalcul.ts`, `congesPasse.ts` ; écritures (une transaction, `RefusConge` annule tout) : `congesDb.ts`.
-
-### Règles R1 à R14
-
-- **R1 Nature** : `CONGE` ou `PERMISSION_EXCEPTIONNELLE` (`LIBELLE_NATURE_CONGE`), contrôlée par `preparerConge` (congesDb.ts, aussi pour R2 à R4).
-- **R2 Motif** : 3 à 500 caractères, espaces réduits (`nettoyerMotifConge`, `MOTIF_CONGE_MIN` / `_MAX`).
-- **R3 Période** : début ≤ fin, **jamais avant aujourd'hui, même pour la RH** (`refusDateDebutPassee`, `MESSAGE_CONGE_DANS_LE_PASSE` partagé avec le
-  formulaire), 366 jours au plus (`MAX_JOURS_PERIODE`).
-- **R4 Jours ouvrés** : lundi à vendredi hors `JourFerie` (`decompterJours`), affichés seulement (`nbJoursOuvres`) ; période sans jour ouvré refusée.
-- **R5 Chevauchement** : refus si une autre demande du salarié est en attente, à modifier ou validée (`controlerChevauchement`,
-  `STATUTS_CONGE_OCCUPANT_LA_PERIODE`). Un verrou par salarié (`verrouillerCongeUtilisateur`, clé `conge-utilisateur:<id>`) est pris par la
-  soumission, la resoumission, la saisie RH et chaque décision.
-- **R6 Circuit** (`resoudreParcoursConge`) : responsable (`Service.responsableId`, sans permission) puis RH (compte actif dont le RÔLE porte
-  `conges.valider_rh`). Étape responsable **« non requise »** — demande directement `EN_ATTENTE_RH` — si le demandeur n'a pas de service, son
-  service pas de responsable, le responsable est désactivé, ou le demandeur **est** le responsable (`resoudreEtapeResponsable`). Le décideur est
-  recalculé à chaque action (`decideurPourStatutConge`) ; si le responsable devient inutilisable en cours d'attente, la RH décide à sa place et
-  termine directement (`viaRepli`, historique `accord_par_repli`). Personne ne décide sa propre demande (`refusDecideurConge`).
-  **Repli DG (O1)** : si aucun autre compte RH que le demandeur n'existe, le DG (RÔLE `treso.decider_dg`) décide à l'étape RH (`resoudreEtapeRH`) ;
-  ni RH ni DG : dépôt refusé (`MESSAGE_AUCUN_DECIDEUR`).
-- **R7 Actions d'un décideur** (`transitionConge`) : valider (responsable → `EN_ATTENTE_RH` ; RH ou DG → `VALIDEE`), refuser, demander une
-  modification (motif ≥ 3 caractères). Observation RH facultative (500 car.), à l'étape RH seulement (`controlerObservationRH`). Le droit de décider
-  se lit sur le RÔLE (`session.rolePermissions`), jamais sur une délégation. Les boutons impossibles restent visibles, grisés avec la raison
-  (`actionsPossiblesConge`).
-- **R8 Modification** : seul le demandeur renvoie (`/conges/[id]/modifier`, `resoumettreConge`) ; nature, motif et dates sont recontrôlés (R2 à R5), le
-  parcours est recalculé, les décisions et l'observation sont effacées (l'historique les garde), les plages sont remplacées (R10).
-- **R9 Annulation** (`transitionConge`, motif ≥ 3) : jamais une demande déjà rejetée ou annulée ; le **demandeur** tant que `dateDebut` n'est pas
-  atteinte (`MESSAGE_CONGE_COMMENCE` ensuite) ; un compte dont le RÔLE porte `conges.annuler`, **à tout moment** (c'est la RH après le début).
-- **R10 Plages** : une `PlageAbsenceAutorisee` (source `CONGE`, 00:00–23:59, `demandeCongeId`) par jour de la période (`creerPlagesConge`),
-  `provisoire = true` dès la soumission (saisie RH : définitives), rendues définitives à la validation (`validerPlages`). Une journée couverte
-  n'est **jamais** une absence, provisoire ou non (`journeeCouverteParAbsence`, lue par la tâche des absences et « Présence du jour »).
-- **R11 Refus tardif** : au **refus** d'une demande dont des plages sont déjà passées (`joursPassesProteges`), le décideur voit la case
-  « Compter les jours déjà passés comme absences » (`compterJoursPassesAbsents`, décochée par défaut). **Cochée** : plages passées retirées et une
-  `Absence` `A_CONTROLER` créée (`compterJoursPassesAbsents` de congesDb.ts) par jour ouvré passé sans arrivée pointée ni absence existante, à
-  partir de `lireDateDebutAbsences`, après le jour d'entrée en vigueur du compte (`jourEntreeEnVigueur`), compte actif. **Décochée** : plages
-  passées gardées, jamais comptées absentes. Choix écrit sur la demande (`joursPassesComptesAbsents`) et en historique (`jours_passes`). La demande
-  de modification n'offre pas ce choix : ses jours passés restent couverts.
-- **R12 Saisie RH** (`saisirCongeRH`, `conges.valider_rh` sur le RÔLE) : congé pour un **autre** salarié actif, `VALIDEE` d'emblée
-  (`saisieParRH`, étape responsable non requise, plages définitives), mêmes contrôles R2 à R5 ; le salarié est notifié.
-- **R13 Pointage pendant un congé validé** : enregistré normalement, signalé « Pointé pendant un congé » (`pointeEnConge`, `joursPointesEnConge`).
-- **R14 Visibilité** (`peutConsulterConge`) : le demandeur, le responsable ACTUEL de son service, les comptes qui portent `conges.valider_rh` ou
-  `conges.consulter_tous` (rôle ou délégation). Liste complète et export : `consulter_tous` ou `valider_rh`.
-
-### États d'une journée couverte
-
-`etatPlageConge` (circuitConge.ts) est la **seule** règle d'affichage, jamais le champ `provisoire` seul : plage définitive → « En congé » ;
-provisoire d'une demande en attente → « Congé en attente de validation » ; autre provisoire (demande refusée, annulée, à modifier) →
-« Non compté absent (demande non validée à temps) ». Plusieurs plages le même jour : la plus forte l'emporte (`etatCongeDuJour`). Affichée dans
-« Présence du jour » (onglet « Absence autorisée », `libelleAbsenceAutorisee`), « Mon équipe » (`etatJourMembre`, `equipe.ts`), le reporting
-RH et son export (`pointageReporting.ts` : colonnes « Jours de congé », qui ne compte que les jours ouvrés « En congé », et « Pointé pendant un
-congé »). L'export `/api/conges/export` donne le statut de la DEMANDE, pas l'état d'une journée.
-
-### Plages retirées : annulation, refus, modification (décision du 20/10, Thierry)
-
-Dans `deciderConge` : **annulation après le début** → plages supprimées **à partir de demain** (`aPartirDe = demain`) ; le jour même et les jours passés
-restent couverts (« En congé » si le congé était validé, sinon « Non compté absent »). Annulation avant le début : toutes les plages. **Refus** et
-**demande de modification** → plages d'**aujourd'hui** et des jours suivants supprimées (le jour même n'est donc **pas** gardé, contrairement à
-l'annulation) ; jours passés gardés, sauf refus avec la case R11 cochée. Resoumission : aujourd'hui et la suite remplacés (`remplacerPlages`).
-
-### Permissions
-
-Quatre `conges.*` (module `conges`, source unique `congesPermissions.ts`, posées par la migration `20261030090000_conges_permissions_absence` ET par
-le seed, synchronisation vérifiée par `congesPermissions.test.ts`) : `soumettre`, `valider_rh`, `annuler`, `consulter_tous`.
-- **Attribution par permission sœur, jamais par nom de rôle** (le rôle qui porte la sœur reçoit la nouvelle ; seed : `permissionsCongePourCles`) :
-  `soumettre` ← `pointage.pointer`, `treso.creer_demande`, `treso.decider_dg` ; `valider_rh` et `annuler` ← `pointage.corriger_pointage` ;
-  `consulter_tous` ← `pointage.corriger_pointage`, `pointage.consulter_tous`, `treso.decider_dg` (le DG la reçoit, jamais `valider_rh`).
-- **Rôles `estAdmin`** : ils ne reçoivent que `conges.soumettre` (en base de dev l'Admin porte les permissions sœurs : il serait devenu décideur RH et
-  aurait supprimé le repli DG) ; `valider_rh`, `annuler`, `consulter_tous` se cochent à la main dans `/admin/roles`. **À vérifier en production avant
-  déploiement** : quels comptes portent un rôle `estAdmin` (ils pourront demander un congé).
-- **Lues sur le RÔLE** : `conges.valider_rh` (étape RH, saisie RH ; non délégable, `PERMISSIONS_DECISION_NON_DELEGABLES`), `treso.decider_dg` (repli),
-  `conges.annuler`. `soumettre` et `consulter_tous` passent par `hasPermission` (rôle + délégations).
-- **Responsable de service, sans permission** : désigné par `Service.responsableId`, comme « Mon équipe » ; il accède à « À décider » et au détail des
-  demandes de son service. Sans `conges.soumettre`, `/conges` et `/conges/nouvelle` le redirigent vers « À décider ».
-
-### Écrans et routes (`frontend/src/app/(dashboard)/conges/`)
-
-Le layout garde la session (accès : `soumettre`, `valider_rh`, `consulter_tous`, responsable de service ou DG, sinon `/?error=acces_refuse_conges`) ;
-chaque page revérifie. Menu « Congés » et compteur « À décider » : `lib/conges/navigation.ts` ; carte dans « Mon équipe ».
-- `/conges` « Mes congés » et `/conges/nouvelle` (aperçu des jours ouvrés, `apercuConge`, mêmes contrôles que le dépôt) : `conges.soumettre`.
-- `/conges/a-decider` : responsable de service, `valider_rh` ou DG ; chacun ne voit que ce qu'il peut décider **maintenant** (`chargerFileDecisionConges`,
-  du plus ancien au plus récent). `/conges/[id]` : frise (`friseConge`), historique, actions ; `/conges/[id]/modifier` : le demandeur.
-- `/conges/saisie-rh` : `conges.valider_rh`. `/conges/toutes` : `consulter_tous` ou `valider_rh`, 3 onglets en GET (« En congé aujourd'hui »,
-  « À venir » = début dans 30 jours, « Toutes les demandes » : filtres du / au / service / statut / nature, défaut mois en cours et statut Validée,
-  50 par page).
-- `GET /api/conges/export` : mêmes filtres (`filtresCongesDepuisRecherche`, 400 si invalides, 401, 403), **toutes** les lignes sans pagination,
-  13 colonnes (`COLONNES_EXPORT_CONGE`).
-- Notifications (`lib/conges/notifier.ts`, catégorie `RH`) : dépôt → décideur de l'étape ; décision → demandeur et étape suivante ; annulation →
-  `destinatairesAnnulationConge` (jamais l'auteur) ; saisie RH → le salarié.
-
-### Rappel quotidien
-
-Tâche `RAPPELS_CONGES` (« Rappels des congés en attente », `planificateur.ts`) : lundi à vendredi à 08:30, rattrapée après un arrêt comme les autres ;
-exécution `executerRappelsConges` (`frontend/src/lib/taches/rappelsConges.ts`) via `executerTache`. `rappelCongeDu` (congesRappels.ts) : statut
-`EN_ATTENTE_*` et dernier rappel (à défaut `etapeDepuis`, remis à zéro à chaque décision) d'au moins 24 h. Destinataires = ceux de l'étape
-(`destinatairesEtapeConge`), jamais le demandeur. Priorité (`prioriteRappelConge`) : `IMPORTANT` si le congé commence dans 2 jours ou moins (ou a
-commencé), sinon `INFO`. **Réservation** : `updateMany` conditionné au statut et au `dernierRappelAt` lu avant l'envoi, donc jamais deux rappels
-pour la même demande, même avec deux exécutions simultanées. Suivi et « Lancer maintenant » : `/admin/journal-technique` (bilan « N rappels, N erreurs »).
-
-### Intégrations
-
-« Présence du jour » (`lib/presenceJour.ts`), « Mon équipe », reporting et export du Pointage, tâche des absences : voir « États d'une journée ».
-**Purge du Pointage refusée dès qu'une `DemandeConge` existe**, même rejetée ou annulée (`refusPurgePointageAbsences` : exécution ET sauvegarde,
-409), car elle supprimerait toutes les plages. **Suppression de compte** (`supprimerUtilisateurAction`) : compte les 5 relations de `DemandeConge`
-vers `User` (demandeur, créateur, approbateur, valideur, annulateur) et affiche le message habituel au lieu d'échouer.
-
-### Vérifications
-
-Cinq scripts, **sur base PostgreSQL jetable seulement**, jamais la base de dev (chacun refuse une base dont le nom ne contient pas `jetable`, `e2e` ou
-`conges` ; `conges-rappels.ts` : `jetable` ou `test`) :
-`DATABASE_URL=… npx tsx e2e/conges-couche-base.ts` (couche base R3 à R12, repli DG, concurrence) et `e2e/conges-vue-ensemble.ts` (vue d'ensemble,
-export) depuis la racine ; `npx tsx ../e2e/conges-pointage.ts` (lundi à jeudi) et `../e2e/conges-rappels.ts` depuis `frontend/` ;
-`npm i --no-save playwright`, puis `PLANIFICATEUR_ACTIF=false bash e2e/base-jetable.sh && node e2e/conges-recette.mjs && bash e2e/arreter.sh`, puis
-`npm uninstall --no-save playwright`. **Dernière recette** (`conges-recette.mjs`) : **48/48**, trois passages, 20/10/2026, aucune erreur JavaScript.
-
-### Points ouverts
-
-- **O1** : le repli sur le DG (RH seule demandeuse) est provisoire ; une seule condition à retirer, dans `resoudreEtapeRH`.
-- **O2** : un responsable de service qui porte aussi `conges.valider_rh` valide les deux étapes d'une demande de son service (seule la propre demande
-  est interdite).
-- **O3** : la saisie RH n'accepte aucune date de début passée (R3) : un congé déjà commencé ne s'enregistre pas après coup.
-- **Fusion faite (lot Q, 2026-10-22)** : la migration est le dossier `20261030090000_conges_permissions_absence` (après toutes les migrations d'Aristide ; sa copie `20261028110000_…`, restée par erreur dans la fusion, est supprimée). Elle contient aussi `ALTER TYPE "TacheNom" ADD VALUE 'RAPPELS_CONGES'`. Contenu rejouable ; jamais déployée en production : plus aucun renommage.
 
 ## Socle Portail — Authentification et permissions
 
@@ -7474,7 +6947,7 @@ ou bénéficiaire de délégation, **auteur d'un motif Finance sur dépense non
 justifiée** — voir "Motif Finance sur dépense non justifiée"). Si au moins
 une relation existe : refus
 avec message précis listant chaque catégorie non nulle, invitant à
-désactiver plutôt. Le module Congés y ajoute les 5 relations de `DemandeConge` vers `User` (« Module Congés », Intégrations). Sinon : suppression réelle + `HistoriqueEntry`.
+désactiver plutôt. Le module Congés y ajoute les 5 relations de `DemandeConge` vers `User` (section 21 du module Pointage, Intégrations). Sinon : suppression réelle + `HistoriqueEntry`.
 Toujours refusée pour l'auto-suppression et pour le **dernier compte dont
 le rôle a `estAdmin: true`** (comptage des autres comptes admin restants).
 Confirmation à deux temps côté UI, la vraie autorité restant toujours
@@ -7627,6 +7100,11 @@ désactiver, changer le rôle, supprimer si jamais utilisé), `/admin/roles`
 `/admin/delegations` (toutes les délégations). Chaque case à cocher
 applique la mutation immédiatement (pas de bouton « Enregistrer » global).
 Toute mutation est historisée dans `HistoriqueEntry`.
+
+**`/admin/roles` : cartes pliables et réordonnables** (affichage seul, `RolesListe.tsx`) : le corps de chaque carte reste rendu par la page
+(Server Component) ; plier le **cache** sans le démonter (les cases utilisent `defaultChecked`). Ordre (glisser par la poignée, ou « Monter » /
+« Descendre » au clavier et au doigt) et cartes dépliées en `localStorage` (`admin-roles:ordre`, `admin-roles:deplies`), propres au navigateur,
+jamais en base. Le compteur de l'en-tête compte seulement les permissions qui ont une case sur la carte (donc jamais les `systeme.*`).
 
 **Renommer un compte** : `modifierNomUtilisateurAction(userId, nom)` (`admin/users/actions.ts`, Admin seul revérifié dans
 l'action) modifie `User.fullName` (2 à 100 caractères, espaces réduits ; aucune écriture si identique) et écrit
@@ -8227,7 +7705,7 @@ combinaison de permissions** : chaque action a sa permission.
 | `treso.reorienter_demande` | Réorienter l'étape Service d'une demande vers un autre responsable (lot K, migration `20261026090000`, rôles portant `treso.decider_finance` : la Finance ; le demandeur réoriente la sienne sans permission) |
 
 **Jamais délégables** (circuit, 2026-10-06) : `treso.decider_finance`, `treso.soumettre_dg`, `treso.decider_dg`,
-`treso.approuver_validation_complete` et, depuis le module Congés, `conges.valider_rh` — voir « Circuit de validation des demandes — moteur ».
+`treso.approuver_validation_complete` et, depuis le module Congés, `pointage.valider_conge` — voir « Circuit de validation des demandes — moteur ».
 
 La migration accorde les 9 premières **aux rôles qui remplissaient la règle « Resp » au moment de la migration**
 (calculé en SQL, jamais un nom de rôle), et `modifier_description` à « Resp OU `treso.effectuer_reglement` » (garde
@@ -8264,6 +7742,8 @@ etc.) ont déjà leur migration. **Toute nouvelle permission ajoutée au seed do
   réel) ; « Assistant Finance » est un rôle réel et reste. Les textes d'historique déjà enregistrés en base ne sont
   pas réécrits.
 
+**Responsable de service** (module `pointage`, aucun droit RH) : `pointage.consulter_equipe`, `pointage.decider_equipe` (avec la désignation).
+
 **Pointage RH** (`pointage.*`) : `pointer`, `consulter_historique`,
 `consulter_tous`, `pointage_exceptionnel`, `corriger_pointage`,
 `gerer_horaires`, `voir_dashboard_rh`, `voir_reporting`, `reinitialiser` (purge du Pointage seul, § 19 : Admin, jamais déléguée).
@@ -8273,7 +7753,7 @@ n'a pas de responsable actif ; s'il n'existe aucun autre compte RH actif, le DG 
 Le responsable de service décide sans permission (`Service.responsableId`). Routes : `/pointage/justifier/[pointageId]`,
 `/pointage/justifications`, `/api/cron/relances-justification` ; modèle `JustificationPointage`.
 
-**Congés** (`conges.*`) : `soumettre`, `valider_rh`, `annuler`, `consulter_tous` (attribution par permission sœur ; `valider_rh` non délégable) — voir « Module Congés ».
+**Congés** (module `pointage` depuis la fusion, ex-`conges.*`) : `pointage.demander_conge`, `pointage.valider_conge`, `pointage.annuler_conge`, `pointage.consulter_conges` (attribution par permission sœur ; aucune n'est délégable) — voir la section 21 du module Pointage.
 
 **Champs de rôle transverses** (jamais un nom de rôle en dur) :
 `Role.estAdmin` (accès `/admin`, figé à la création),

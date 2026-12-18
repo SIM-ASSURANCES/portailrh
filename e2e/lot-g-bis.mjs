@@ -240,7 +240,7 @@ const ligneA = `${DA}-l1`;
   const recu = await f.request.get(`${B}/api/treso/reglements/${PREFIXE}rBanque/recu`);
   const pdf = join(dossier, "recu.pdf");
   writeFileSync(pdf, await recu.body());
-  const t = net(execFileSync("pdftotext", ["-layout", pdf, "-"]).toString());
+  const t = net(execFileSync("pdftotext", ["-enc", "UTF-8", "-layout", pdf, "-"]).toString("utf8"));
   verifier("3. reçu du règlement Banque : « Retours enregistrés par la Finance (fonds versé par banque) » 15 000, solde final 0", recu.status() === 200 && /retours enregistrés par la finance/i.test(t) && /15 000/.test(t) && /Solde à régulariser[^]{0,20}0 FCFA/i.test(t), t.slice(0, 200));
   await f.close();
   const c = await connecter("collaborateur@simassurances.test");

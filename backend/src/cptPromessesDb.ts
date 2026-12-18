@@ -1,6 +1,7 @@
 import type { PrismaClient } from "./generated/prisma/client";
 import { enCentimesEcheancier } from "./cptEcheancier";
 import { etatAffichePromesseCpt, prouvePourPromesseCpt, type PaiementProuveCpt, type StatutPromesseCpt } from "./cptRelances";
+import { RATTACHEMENT_VALIDE_CPT } from "./cptRattachementActif";
 
 /**
  * État AFFICHÉ des promesses de paiement (règle C-21, `cptRelances.ts`) : LECTURE SEULE. Tous les écrans et calculs qui montrent ou utilisent l'état
@@ -35,7 +36,7 @@ export async function etatsAffichesPromessesCpt(db: PromessesDbCpt, promesses: r
   const debut = promesses.map((p) => jourDe(p.creeAt)).sort()[0];
   const fin = promesses.map((p) => jourDe(p.datePromise)).sort().pop() as string;
   const lignes = await db.cptRattachement.findMany({
-    where: { statut: "VALIDE", echeance: { contrat: { clientId: { in: clients } } }, encaissement: { dateValeur: { gte: enDate(debut), lte: enDate(fin) } } },
+    where: { ...RATTACHEMENT_VALIDE_CPT, echeance: { contrat: { clientId: { in: clients } } }, encaissement: { dateValeur: { gte: enDate(debut), lte: enDate(fin) } } },
     select: { montant: true, echeance: { select: { contrat: { select: { clientId: true } } } }, encaissement: { select: { dateValeur: true } } },
   });
   const parClient = new Map<string, PaiementProuveCpt[]>();

@@ -168,7 +168,10 @@ export function ImportProductionCptForm() {
             <li>{resultat.bilan.lignesInchangees.toLocaleString("fr-FR")} ligne(s) déjà enregistrée(s)</li>
             <li>{resultat.bilan.lignesRejetees.toLocaleString("fr-FR")} ligne(s) rejetée(s)</li>
             <li>{resultat.bilan.contratsDifferents.toLocaleString("fr-FR")} contrat(s) différent(s) du fichier</li>
-            <li>{resultat.bilan.actesATraiter.toLocaleString("fr-FR")} acte(s) à traiter</li>
+            <li>{resultat.bilan.actesCrees.toLocaleString("fr-FR")} acte(s) enregistré(s)</li>
+            <li>{resultat.bilan.echeancesAbandonnees.toLocaleString("fr-FR")} échéance(s) abandonnée(s) par un acte</li>
+            <li>{resultat.bilan.actesNonAppliques.toLocaleString("fr-FR")} acte(s) non appliqué(s)</li>
+            <li>{resultat.bilan.actesEnAttente.toLocaleString("fr-FR")} acte(s) en attente de leur date d&apos;effet</li>
           </ul>
         </div>
       )}

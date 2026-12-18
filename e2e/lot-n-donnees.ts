@@ -46,8 +46,6 @@ async function main() {
   await prisma.notification.create({ data: { titre: "Alerte système (lot N)", message: "à conserver", userId: finance, category: "SYSTEME" } });
   await prisma.historiqueEntry.create({ data: { entity: "User", entityId: collab, action: "audit_conserve", detail: "audit à conserver", userId: finance } });
   await prisma.marqueurUnique.upsert({ where: { cle: "lot-n.marqueur" }, create: { cle: "lot-n.marqueur" }, update: {} });
-  const branche = await prisma.encBranche.create({ data: { code: "LOTN", libelle: "Branche lot N", creeParId: finance } });
-  await prisma.encPartenaire.create({ data: { cleNom: "partenaire-lot-n", nom: "Partenaire lot N", creeParId: finance } });
 
   // ---------------- DONNÉES DE TEST (purgées) ----------------
   const demande = await prisma.demande.create({
@@ -103,15 +101,6 @@ async function main() {
   await prisma.executionTache.create({ data: { tache: "RELANCES_JUSTIFICATION", declenchement: "MANUEL", debut: maintenant, fin: maintenant, statut: "SUCCES" } });
   await prisma.journalTechnique.create({ data: { niveau: "ERREUR", source: "EMAIL", code: "SMTP_ECHEC", message: "incident de test" } });
 
-  // Encaissements (module pas encore en service)
-  const imp = await prisma.encImport.create({ data: { type: "PRODUCTION", statut: "VALIDE", nomFichier: "test.xlsx", sha256: "n".repeat(64), nbLignes: 1, importeParId: finance, importeAt: maintenant } as never });
-  const contrat = await prisma.encContrat.create({ data: { numPolice: "POL-N-1", brancheId: branche.id, dateEffet: jour, S: 1000, T: 700, U: 100, V: 100, W: 50, X: 50, creeParImportId: imp.id } as never });
-  await prisma.encContratMot.create({ data: { contratId: contrat.id, mot: "poln1" } });
-  await prisma.encEncaissement.create({ data: { paiementId: "PAI-2026-000001", contratId: contrat.id, brancheId: branche.id, source: "FICHIER", datePaiement: jour, mode: "ORANGE_MONEY", Z: 1000, dateSaisie: maintenant, saisiParId: finance } as never });
-  await prisma.encSignalement.create({ data: { importId: imp.id, analyse: "DOUBLON_POSSIBLE", niveau: "A_TRAITER", statut: "A_TRAITER", detail: "signalement de test" } as never });
-  await prisma.encSequence.upsert({ where: { cle: "PAI-2026" }, create: { cle: "PAI-2026", valeur: 1 }, update: { valeur: 1 } });
-  await prisma.encAudit.create({ data: { entite: "EncContrat", entiteId: contrat.id, action: "import_production", userId: finance } });
-  await prisma.encPieceJointe.create({ data: { url: "enc-lot-n.xlsx", mime: "application/vnd.ms-excel", taille: 10, sha256: "m".repeat(64), deposeeParId: finance } });
 
   console.log("Base remplie (lot N).");
 }

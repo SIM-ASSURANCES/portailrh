@@ -16,7 +16,7 @@ if (!secret) throw new Error("AUTH_SECRET introuvable (variable d'environnement 
 const NOM_COOKIE = "authjs.session-token";
 const resultats = [];
 const verifier = (nom, ok, detail = "") => resultats.push(`${ok ? "OK " : "KO "} ${nom}${detail ? ` — ${detail}` : ""}`);
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.E2E_CHROMIUM ? { executablePath: process.env.E2E_CHROMIUM } : {});
 const erreursJs = [];
 
 async function expiration(ctx) {

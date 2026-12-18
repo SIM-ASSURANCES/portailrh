@@ -133,7 +133,7 @@ const caisseAvant = await soldeCaisse();
   const recu = await f.request.get(`${B}/api/treso/reglements/${PREFIXE}rBanque/recu`);
   const pdf = join(dossier, "recu1.pdf");
   writeFileSync(pdf, await recu.body());
-  const t = net(execFileSync("pdftotext", ["-layout", pdf, "-"]).toString());
+  const t = net(execFileSync("pdftotext", ["-enc", "UTF-8", "-layout", pdf, "-"]).toString("utf8"));
   verifier("1. reçu PDF : fonds remis 571 000, solde à régulariser 100 000, « Dont reste non détaillé » 100 000", recu.status() === 200 && /571 000/.test(t) && /Solde à régulariser[^]{0,30}100 000/i.test(t) && /reste non détaillé[^]{0,60}100 000/i.test(t), t.slice(0, 300));
   await f.close();
 
@@ -178,7 +178,7 @@ const caisseAvant = await soldeCaisse();
   const recu = await f.request.get(`${B}/api/treso/reglements/${PREFIXE}rBanque/recu`);
   const pdf = join(dossier, "recu2.pdf");
   writeFileSync(pdf, await recu.body());
-  const t = net(execFileSync("pdftotext", ["-layout", pdf, "-"]).toString());
+  const t = net(execFileSync("pdftotext", ["-enc", "UTF-8", "-layout", pdf, "-"]).toString("utf8"));
   verifier("2. reçu PDF : solde à régulariser 0, plus de « reste non détaillé »", recu.status() === 200 && /Solde à régulariser[^]{0,30}0 FCFA/i.test(t) && !/reste non détaillé/i.test(t), t.slice(0, 300));
   await f.close();
 

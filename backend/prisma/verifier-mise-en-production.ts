@@ -21,6 +21,8 @@ import {
   verifierMigrations,
   verifierMinimumComptes,
   verifierPermissionsConges,
+  verifierPermissionJoursFeries,
+  verifierPermissionsResponsables,
   verifierResponsablesServices,
   verifierRoleDG,
   verifierRoleFinance,
@@ -125,7 +127,6 @@ async function main() {
           verifierRoleFinance(roles),
           verifierRoleDG(roles),
           verifierMinimumComptes("assistants-finance", "Assistants Finance actifs", assistantsFinanceActifs(comptes), 2),
-          verifierMinimumComptes("rh-correction", `RH avec ${PERMISSION_RH}`, comptesRHCorrection(comptes), 2),
           verifierServicesDesComptes(comptes),
           verifierResponsablesServices(
             services.map((s) => ({ nom: s.name, responsableNom: s.responsable?.fullName ?? null, responsableActif: s.responsable?.isActive ?? false }))
@@ -139,6 +140,8 @@ async function main() {
               aSignature: avecSignature.has(u.id),
             }))
           ),
+          // Une seule section « Pointage & Congés » (fusion, lot 6) : comptes RH, permissions, étape RH, responsables, délégations.
+          verifierMinimumComptes("rh-correction", `Pointage & Congés — comptes RH avec ${PERMISSION_RH}`, comptesRHCorrection(comptes), 2),
           ...verifierPermissionsConges({
             catalogue: cataloguePermissions,
             roles,
@@ -149,14 +152,19 @@ async function main() {
               responsableDeServices: u._count.servicesResponsable,
             })),
           }),
+          listerDelegationsPointage(
+            delegations.map((d) => ({ donneur: d.donneur.fullName, beneficiaire: d.beneficiaire.fullName, depuis: jourDe(d.createdAt) as string }))
+          ),
+          verifierPermissionJoursFeries({ catalogue: cataloguePermissions, roles }),
+          verifierPermissionsResponsables({
+            catalogue: cataloguePermissions,
+            comptes: actifs.map((u) => ({ nom: u.fullName, email: u.email, rolePermissions: u.role.permissions.map((rp) => rp.permission.key), responsableDeServices: u._count.servicesResponsable })),
+          }),
           verifierSeuilsCaisse(parametrages, jour),
           verifierBudgetsCategories(parametrages, jour),
           verifierDateCategorisation(jourDe(regle?.valeurDate ?? null), jour),
           ...verifierEnvironnement(process.env),
           verifierComptesDeTest(utilisateurs.map((u) => ({ nom: u.fullName, email: u.email, isActive: u.isActive })), final),
-          listerDelegationsPointage(
-            delegations.map((d) => ({ donneur: d.donneur.fullName, beneficiaire: d.beneficiaire.fullName, depuis: jourDe(d.createdAt) as string }))
-          ),
           {
             id: "reinitialisation",
             titre: "Réinitialisation globale",

@@ -1,5 +1,7 @@
+import { routeConge } from "backend/client";
 import {
   chargerContexteCircuit,
+  TEXTES_NATURE_CONGE,
   destinatairesEtapeConge,
   jourCivilDepuisColonneDate,
   messageRappelConge,
@@ -7,7 +9,7 @@ import {
   prisma,
   rappelCongeDu,
 } from "backend";
-import { aujourdhui } from "@/lib/conges/format";
+import { aujourdhui } from "@/lib/pointage/conges/format";
 import { notify } from "@/lib/notifications";
 
 export interface BilanRappelsConges {
@@ -94,9 +96,9 @@ export async function executerRappelsConges(): Promise<BilanRappelsConges> {
         destinataires.map((userId) =>
           notify({
             userId,
-            titre: "Demande de congé en attente",
+            titre: `${TEXTES_NATURE_CONGE[d.nature].demande} en attente`,
             message,
-            lien: `/conges/${d.id}`,
+            lien: routeConge(d.id),
             priority,
             category: "RH",
           })

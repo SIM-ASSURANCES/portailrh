@@ -23,11 +23,11 @@ describe("Gestion Compta — module et permissions (conception §4)", () => {
     expect(CPT_MODULE_LABEL).toBe("Gestion Compta");
   });
 
-  it("18 permissions de module + la mise en service = 19, toutes uniques et préfixées `cpt.`", () => {
+  it("21 permissions de module + la mise en service = 22, toutes uniques et préfixées `cpt.`", () => {
     const toutes = [...CPT_PERMISSIONS.map((p) => p.key as string), CPT_PERMISSION_MISE_EN_SERVICE.key];
-    expect(CPT_PERMISSIONS).toHaveLength(18);
-    expect(toutes).toHaveLength(19);
-    expect(new Set(toutes).size).toBe(19);
+    expect(CPT_PERMISSIONS).toHaveLength(21);
+    expect(toutes).toHaveLength(22);
+    expect(new Set(toutes).size).toBe(22);
     for (const k of toutes) expect(k, k).toMatch(/^cpt\.[a-z_]+$/);
   });
 
@@ -104,14 +104,19 @@ describe("Gestion Compta — rôles de départ (profils du cahier §2, provisoir
   it("le comptable (stagiaire) ne valide ni ne paramètre ; la production ne valide pas un rattachement", () => {
     for (const k of CPT_PERMISSIONS_DECISION) {
       expect(cles("Comptable"), `Comptable ${k}`).not.toContain(k);
-      expect(cles("Production"), `Production ${k}`).not.toContain(k);
+      // Exception décidée (guide utilisateur) : la production marque traitées les anomalies détectées (C-98).
+      if (k !== "cpt.traiter_anomalie") expect(cles("Production"), `Production ${k}`).not.toContain(k);
       expect(cles("Commercial"), `Commercial ${k}`).not.toContain(k);
     }
     expect(cles("Comptable")).not.toContain("cpt.parametrer");
   });
 
   it("la direction consulte et tranche les litiges, sans aucune saisie", () => {
-    expect(cles("Direction")).toEqual(["cpt.consulter", "cpt.trancher_litige"]);
+    // Annuler une validation (C-83) n'est pas une saisie : la Direction seule la porte au départ.
+    expect(cles("Direction")).toEqual(["cpt.consulter", "cpt.consulter_remuneration", "cpt.trancher_litige", "cpt.annuler_rattachement"]);
+    expect(roles("cpt.annuler_rattachement")).toEqual(["Direction"]);
+    // La lecture de la rémunération (Q10) : RFCRH et Direction seuls.
+    expect(roles("cpt.consulter_remuneration")).toEqual(["RFCRH", "Direction"]);
   });
 });
 
@@ -120,7 +125,7 @@ describe("Gestion Compta — décisions non délégables (indépendance du modul
     const connues = new Set<string>(CPT_PERMISSIONS.map((p) => p.key));
     for (const k of CPT_PERMISSIONS_DECISION) expect(connues.has(k), k).toBe(true);
     expect(CPT_PERMISSIONS_DECISION as readonly string[]).not.toContain("cpt.confirmer_rattachement");
-    expect(CPT_PERMISSIONS_DECISION).toHaveLength(8);
+    expect(CPT_PERMISSIONS_DECISION).toHaveLength(10);
   });
 
   it("`compta` ne figure dans AUCUNE liste de modules délégables : ses permissions ne sont délégables à personne", () => {

@@ -9,6 +9,7 @@
 //  6. refus : route de dépôt refusée à la Direction ; formulaire absent sans `cpt.parametrer` ; mobile 390 px ; aucune erreur JS.
 import { chromium } from "playwright";
 import pg from "pg";
+import { attendreElement, declencherAction } from "./attente.mjs";
 
 const B = process.env.E2E_BASE_URL ?? "http://localhost:3100";
 const DB = process.env.E2E_DATABASE_URL ?? "postgresql://postgres:pw@localhost:55497/e2e";
@@ -41,8 +42,7 @@ async function ouvrir(email, chemin = "/compta/parametres") {
   const p = await ctx.newPage();
   p.on("pageerror", (e) => erreursJs.push(`${email} : ${e.message}`));
   await p.goto(`${B}${chemin}`);
-  await p.waitForSelector("h1");
-  await p.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+  await attendreElement(p);
   return p;
 }
 
@@ -72,15 +72,16 @@ const liste = await p.locator("[data-formats-import]").innerText();
 verifier("1. le format par défaut de la migration est listé, « Par défaut » et « Actif »", /Bordereau de production standard/.test(liste) && /Par défaut/.test(liste) && /Actif/.test(liste));
 verifier("1. le formulaire de création est visible pour qui paramètre", (await p.locator("[data-nouveau-format-production]").count()) === 1);
 await p.close();
-p = await ouvrir(DIRECTION);
-verifier("1. Direction : formats lisibles, ni formulaire ni boutons", (await p.locator("[data-formats-import]").count()) === 1 && (await p.locator("[data-nouveau-format-production]").count()) === 0 && (await p.locator("[data-format-defaut], [data-format-bascule]").count()) === 0);
-await p.close();
+{
+  const r = await (await contexte(DIRECTION)).request.get(`${B}/compta/parametres`, { maxRedirects: 0 });
+  verifier("1. Direction : la page Paramètres est refusée (sans `cpt.parametrer`)", r.status() === 307 && (r.headers()["location"] ?? "").includes("acces_refuse_compta"), `statut ${r.status()}`);
+}
 
 // ---------- 2. Fichier d'exemple : suggestions ----------
 p = await ouvrir(RFCRH);
-await p.locator('input[name="ligneEntete"]').fill("2");
-await p.locator("input[data-format-fichier]").setInputFiles({ name: "exemple.csv", mimeType: "text/csv", buffer: EXEMPLE });
-await p.locator("[data-format-colonnes]").waitFor({ timeout: 20000 });
+await p.locator('input[name="ligneEntete"]').first().fill("2");
+await p.locator("input[data-format-fichier]").first().setInputFiles({ name: "exemple.csv", mimeType: "text/csv", buffer: EXEMPLE });
+await p.locator("[data-format-colonnes]").first().waitFor({ timeout: 20000 });
 const selecteur = (entete, n = 0) => p.locator(`[data-format-colonne="${entete}"] select`).nth(n);
 verifier("2. « N° Police » → numPolice (ponctuation)", (await selecteur("N° Police").inputValue()) === "numPolice");
 verifier("2. « Désignation du produit » : aucune suggestion hasardeuse", (await selecteur("Désignation du produit").inputValue()) === "");
@@ -88,17 +89,17 @@ verifier("2. « Apporteur » → partenaire (synonyme)", (await selecteur("Appor
 verifier("2. « Date d'échéance » → dateEcheance (accent)", (await selecteur("Date d'échéance").inputValue()) === "dateEcheance");
 verifier("2. « Observations » ignorée", (await selecteur("Observations").inputValue()) === "");
 verifier("2. les dates 03/04/2027 sont ambiguës : l'ordre n'est PAS deviné", (await selecteur("Date d'effet", 1).inputValue()) === "");
-verifier("2. le bouton Enregistrer est grisé (produit, ordre des dates, nom manquants)", await p.locator("[data-format-enregistrer]").isDisabled());
-const controles = (await p.locator("[data-format-controles]").innerText()).replace(/\s+/g, " ");
+verifier("2. le bouton Enregistrer est grisé (produit, ordre des dates, nom manquants)", await p.locator("[data-format-enregistrer]").first().isDisabled());
+const controles = (await p.locator("[data-format-controles]").first().innerText()).replace(/\s+/g, " ");
 verifier("2. les contrôles disent ce qui manque", /Champs obligatoires sans colonne/.test(controles) && /ordre de la date/.test(controles), controles);
 
 // ---------- 3. Compléter puis enregistrer ----------
 await selecteur("Désignation du produit").selectOption("produit");
 await selecteur("Date d'effet", 1).selectOption("JJ/MM/AAAA");
 await selecteur("Date d'échéance", 1).selectOption("JJ/MM/AAAA");
-await p.locator('input[name="nomFormat"]').fill("Bordereau Courtier A");
-verifier("3. tout est renseigné : « Associations complètes » et bouton dégrisé", /Associations complètes/.test(await p.locator("[data-format-controles]").innerText()) && !(await p.locator("[data-format-enregistrer]").isDisabled()));
-await p.locator("[data-format-enregistrer]").click();
+await p.locator('input[name="nomFormat"]').first().fill("Bordereau Courtier A");
+verifier("3. tout est renseigné : « Associations complètes » et bouton dégrisé", /Associations complètes/.test(await p.locator("[data-format-controles]").first().innerText()) && !(await p.locator("[data-format-enregistrer]").first().isDisabled()));
+await p.locator("[data-format-enregistrer]").first().click();
 await p.locator('[data-format-nom="Bordereau Courtier A"]').waitFor({ timeout: 20000 });
 const cree = (await db.query(`SELECT id, "ligneEntete", "parDefaut", actif, colonnes FROM "CptFormatImport" WHERE nom = 'Bordereau Courtier A'`)).rows[0];
 verifier("3. en base : ligne d'en-têtes 2, actif, PAS par défaut (le standard l'est déjà)", cree?.ligneEntete === 2 && cree.actif === true && cree.parDefaut === false, JSON.stringify(cree && { l: cree.ligneEntete, d: cree.parDefaut }));
@@ -114,8 +115,7 @@ await ligneNouveau.locator("[data-format-defaut]").click();
 await p.locator('[data-format-nom="Bordereau Courtier A"]').getByText("Par défaut", { exact: true }).waitFor({ timeout: 15000 });
 verifier("5. « Définir par défaut » : le nouveau format l'est, l'ancien ne l'est plus (un seul)", (await compter(`SELECT count(*)::int AS n FROM "CptFormatImport" WHERE type = 'PRODUCTION' AND "parDefaut"`)) === 1 && (await compter(`SELECT count(*)::int AS n FROM "CptFormatImport" WHERE nom = 'Bordereau Courtier A' AND "parDefaut"`)) === 1);
 verifier("5. audit « format_par_defaut » écrit", (await compter(`SELECT count(*)::int AS n FROM "CptAudit" WHERE action = 'format_par_defaut'`)) === 1);
-await ligneNouveau.locator("[data-format-bascule]").click();
-await p.waitForTimeout(1000);
+await declencherAction(p, () => ligneNouveau.locator("[data-format-bascule]").click());
 verifier("5. le format par défaut ne se désactive pas (reste actif)", (await compter(`SELECT count(*)::int AS n FROM "CptFormatImport" WHERE nom = 'Bordereau Courtier A' AND actif`)) === 1);
 await p.locator('[data-format-nom="Bordereau de production standard"] [data-format-bascule]').click();
 await p.locator('[data-format-nom="Bordereau de production standard"]').getByText("Inactif").waitFor({ timeout: 15000 });
@@ -145,8 +145,7 @@ await connexion.fill('input[name="email"]', RFCRH);
 await connexion.fill('input[name="password"]', "password123");
 await Promise.all([connexion.waitForURL((u) => !u.pathname.startsWith("/login")), connexion.click('button[type="submit"]')]);
 await connexion.goto(`${B}/compta/parametres`);
-await connexion.waitForSelector("h1");
-await connexion.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+await attendreElement(connexion);
 const debord = await connexion.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 verifier("6. mobile 390 px : aucun défilement horizontal de la page", debord <= 1, `débordement ${debord} px`);
 await ctxMobile.close();

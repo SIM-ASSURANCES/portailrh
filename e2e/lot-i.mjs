@@ -37,7 +37,7 @@ const dossier = mkdtempSync(join(tmpdir(), "loti-"));
 const pdfTexte = async (reponse, nom) => {
   const f = join(dossier, nom);
   writeFileSync(f, await reponse.body());
-  return net(execFileSync("pdftotext", ["-layout", f, "-"]).toString());
+  return net(execFileSync("pdftotext", ["-enc", "UTF-8", "-layout", f, "-"]).toString("utf8"));
 };
 
 const P = "e2e-loti-";

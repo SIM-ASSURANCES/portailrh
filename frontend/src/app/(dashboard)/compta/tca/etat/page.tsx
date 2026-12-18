@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation";
 
+import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { AvertissementTaxe, OngletsTaxe } from "@/components/compta/AvertissementTaxe";
 import { formaterMontantCpt } from "@/components/compta/libellesProduction";
 import { Badge, Input, Button, PageHeader } from "@/components/ui";
+import { peutAccederRubriqueCompta } from "@/components/layout/navCompta";
 import { getSession, hasPermission } from "@/lib/auth";
 import { chargerEtatParTauxCpt, LIBELLE_PRIMES_REMBOURSEES_CPT, prisma } from "backend";
 
@@ -24,7 +26,7 @@ function moisDemande(brut: string | undefined, maintenant: Date): string {
  */
 export default async function EtatParTauxPage({ searchParams }: { searchParams: Promise<{ mois?: string }> }) {
   const session = await getSession();
-  if (!session || !hasPermission(session, "cpt.consulter")) redirect("/?error=acces_refuse_compta");
+  if (!session || !peutAccederRubriqueCompta("tca", (p) => hasPermission(session, p))) redirect("/?error=acces_refuse_compta");
   const mois = moisDemande((await searchParams).mois, new Date());
   const e = await chargerEtatParTauxCpt(prisma, mois);
   const exporter = (format: "csv" | "xlsx") => `/api/compta/export/tca?mois=${mois.slice(0, 7)}&format=${format}`;
@@ -50,7 +52,7 @@ export default async function EtatParTauxPage({ searchParams }: { searchParams: 
       </form>
       {!e.declaration && <p className="text-sm text-muted-foreground" data-etat-provisoire>Ce mois n&apos;est pas encore déclaré : l&apos;état peut encore changer.</p>}
 
-      <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated" data-etat-par-taux>
+      <div data-etat-par-taux><TableCartesCpt className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
         <table className="min-w-full divide-y divide-border">
           <thead>
             <tr>
@@ -95,7 +97,7 @@ export default async function EtatParTauxPage({ searchParams }: { searchParams: 
             </tfoot>
           )}
         </table>
-      </div>
+      </TableCartesCpt></div>
       <p className="text-sm text-muted-foreground">
         Base d&apos;imposition = primes + accessoires hors taxe. L&apos;impôt est la somme des lignes de taxe du taux (la taxe de chaque ligne est arrondie à l&apos;unité : il peut différer de quelques FCFA du produit base × taux). Les primes remboursées ne sont pas calculées : question Q15 en attente.
       </p>

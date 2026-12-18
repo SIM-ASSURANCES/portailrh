@@ -10,6 +10,7 @@
 //  6. mobile 390 px sans défilement horizontal de la page, aucune erreur JavaScript.
 import { chromium } from "playwright";
 import pg from "pg";
+import { attendreElement } from "./attente.mjs";
 
 const B = process.env.E2E_BASE_URL ?? "http://localhost:3100";
 const DB = process.env.E2E_DATABASE_URL ?? "postgresql://postgres:pw@localhost:55497/e2e";
@@ -42,8 +43,7 @@ async function ouvrir(email, q = "") {
   const p = await ctx.newPage();
   p.on("pageerror", (e) => erreursJs.push(`${email} : ${e.message}`));
   await p.goto(`${B}/compta/production${q ? `?q=${encodeURIComponent(q)}` : ""}`);
-  await p.waitForSelector("h1");
-  await p.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+  await attendreElement(p);
   return p;
 }
 
@@ -128,10 +128,10 @@ verifier("4. rien de plus en base (2 contrats, 1 import)", (await compter(`SELEC
 await p.close();
 
 // ---------- 5. Lecture seule ----------
-p = await ouvrir(DIRECTION);
-verifier("5. Direction : aucun formulaire d'import", (await p.locator("[data-import-production-cpt]").count()) === 0);
-verifier("5. Direction : la liste des contrats est lisible", (await p.locator("[data-contrat-police]").count()) === 2);
-await p.close();
+{
+  const r = await (await contexte(DIRECTION)).request.get(`${B}/compta/production`, { maxRedirects: 0 });
+  verifier("5. Direction : la page Production est refusée (aucun droit d'import ni de saisie)", r.status() === 307 && (r.headers()["location"] ?? "").includes("acces_refuse_compta"), `statut ${r.status()}`);
+}
 const ctxDirection = await contexte(DIRECTION);
 const depot = await ctxDirection.request.post(`${B}/api/compta/import/upload`, { multipart: { file: { name: "x.csv", mimeType: "text/csv", buffer: CSV } } });
 verifier("5. Direction : la route de dépôt répond 403", depot.status() === 403, `statut ${depot.status()}`);
@@ -152,10 +152,10 @@ verifier("7. l'autre anomalie est intacte (à traiter)", (await compter(`SELECT 
 verifier("7. une ligne d'audit « traitement » a été écrite", (await compter(`SELECT count(*)::int AS n FROM "CptAudit" WHERE entite = 'CptAnomalie' AND action = 'traitement'`)) === 1);
 verifier("7. le compteur d'anomalies de la page passe à 1", /Anomalies à traiter\s*1\b/.test(await texte(p)), (await texte(p)).slice(0, 200));
 await p.close();
-p = await ouvrir(DIRECTION);
-verifier("7. Direction : aucune case ni bouton de traitement", (await p.locator("[data-anomalie-case]").count()) === 0 && (await p.locator("[data-anomalies-traiter]").count()) === 0);
-verifier("7. Direction : l'anomalie restante est lisible", (await p.locator('[data-anomalie-type="PRODUIT_INCONNU"]').count()) === 1);
-await p.close();
+{
+  const r = await (await contexte(DIRECTION)).request.get(`${B}/compta/production`, { maxRedirects: 0 });
+  verifier("7. Direction : la page Production est refusée", r.status() === 307 && (r.headers()["location"] ?? "").includes("acces_refuse_compta"), `statut ${r.status()}`);
+}
 
 // ---------- 6. Mobile ----------
 const ctxMobile = await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: { "x-forwarded-for": "10.9.9.9" } });
@@ -165,8 +165,7 @@ await connexion.fill('input[name="email"]', PRODUCTION);
 await connexion.fill('input[name="password"]', "password123");
 await Promise.all([connexion.waitForURL((u) => !u.pathname.startsWith("/login")), connexion.click('button[type="submit"]')]);
 await connexion.goto(`${B}/compta/production`);
-await connexion.waitForSelector("h1");
-await connexion.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+await attendreElement(connexion);
 const debord = await connexion.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 verifier("6. mobile 390 px : aucun défilement horizontal de la page", debord <= 1, `débordement ${debord} px`);
 await ctxMobile.close();

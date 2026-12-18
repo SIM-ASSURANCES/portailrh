@@ -63,50 +63,47 @@ export const DESCRIPTIONS: Readonly<Record<string, string>> = {
   "pointage.gerer_horaires": "Régler les horaires de référence, la tolérance et la géolocalisation du bureau.",
   "pointage.voir_dashboard_rh": "Voir le tableau de bord RH (présences, retards, absences).",
   "pointage.voir_reporting": "Voir et exporter le reporting RH du pointage.",
+  "pointage.gerer_jours_feries": "Ajouter ou supprimer des jours fériés (ils ne comptent ni comme absences ni comme retards).",
   "pointage.reinitialiser": "Purger les données du Pointage avant sa mise en service, puis le mettre en service. Jamais délégable.",
+  // Responsable de service (aucun droit RH ; sans désignation dans Admin > Services, ces droits n'ouvrent rien)
+  "pointage.consulter_equipe": "Consulter « Mon équipe » : la présence des membres des services dont on est le responsable désigné.",
+  "pointage.decider_equipe":
+    "Décider les justifications de pointage et les congés de l'équipe dont on est le responsable désigné. Sans elle, la RH décide à sa place. Non délégable, lue sur le rôle.",
   // Congés
-  "conges.soumettre": "Demander un congé et consulter les siens.",
-  "conges.valider_rh": "Valider un congé à l'étape RH et enregistrer un congé pour un salarié. Non délégable, lue sur le rôle.",
-  "conges.annuler": "Annuler un congé, même déjà commencé (demandeur : seulement avant le début, sans cette permission).",
-  "conges.consulter_tous": "Consulter les congés de tous les employés et les exporter.",
-  // Encaissements
-  "enc.consulter": "Encaissements : consulter les polices, le registre, les signalements et exporter.",
-  "enc.importer_production": "Encaissements : déposer le fichier de production et la reprise ; télécharger les fichiers importés.",
-  "enc.annuler_contrat": "Encaissements : annuler un contrat. Sert aussi à reconnaître un import de l'Équipe technique.",
-  "enc.saisir_encaissement": "Encaissements : saisir un versement depuis la fiche d'une police.",
-  "enc.confirmer_paiement": "Encaissements : confirmer ou marquer « non reçu » les paiements, ligne par ligne ou par lot ; importer un relevé.",
-  "enc.corriger_encaissement":
-    "Encaissements : corriger ou contre-passer un encaissement. Aucun écran ne l'utilise encore (prévu au lot 4 du module).",
-  "enc.gerer_non_identifie":
-    "Encaissements : gérer l'argent non identifié (affecter, classer hors prime). Aucun écran ne l'utilise encore.",
-  "enc.marquer_paye":
-    "Encaissements : marquer payés taxes, commissions, honoraires et accessoires. Aucun écran ne l'utilise encore (prévu au lot 4).",
-  "enc.parametrer": "Encaissements : paramétrer branches, honoraires, partage des accessoires et taux de contrôle.",
-  "enc.mettre_en_service":
-    "Encaissements : mettre le module en service (remise à zéro à usage unique). Aucun écran ne l'utilise encore. DG seul.",
+  "pointage.demander_conge": "Demander un congé et consulter les siens.",
+  "pointage.valider_conge": "Valider un congé à l'étape RH et enregistrer un congé pour un salarié. Non délégable, lue sur le rôle.",
+  "pointage.annuler_conge": "Annuler un congé, même déjà commencé (demandeur : seulement avant le début, sans cette permission).",
+  "pointage.consulter_conges": "Consulter les congés de tous les employés et les exporter.",
   // Gestion Compta (module indépendant ; aucune de ces permissions n'est délégable : le module n'est pas dans MODULES_DELEGABLES)
-  "cpt.consulter": "Gestion Compta : consulter les référentiels, contrats, encaissements et rattachements, et exporter.",
+  "cpt.consulter": "Gestion Compta : consulter les référentiels (sauf les conventions), contrats, encaissements et rattachements, et exporter.",
+  "cpt.consulter_remuneration":
+    "Gestion Compta : voir la rémunération des partenaires (rubrique « Partenaires », relevés et leurs exports, onglet Conventions). Aucune permission d'écriture ne l'implique.",
   "cpt.importer_production": "Gestion Compta : déposer le bordereau de production et traiter ses anomalies.",
   "cpt.saisir_contrat": "Gestion Compta : saisir et corriger un contrat, traiter les anomalies de production.",
   "cpt.importer_releves": "Gestion Compta : importer les relevés (Wave, banque, microfinance…), lancer le rapprochement, traiter les anomalies de relevé.",
   "cpt.identifier_encaissement": "Gestion Compta : lancer le rapprochement et identifier à la main un encaissement sans proposition (avec `cpt.confirmer_rattachement`).",
   "cpt.confirmer_rattachement": "Gestion Compta : confirmer un rattachement proposé avec la référence du reçu (étape 1). Ne valide jamais.",
   "cpt.valider_rattachement": "Gestion Compta : valider ou rejeter un rattachement (étape 2), seule action qui rend une prime payée. Jamais le compte qui a confirmé.",
+  "cpt.annuler_rattachement": "Gestion Compta : annuler un rattachement validé (motif écrit), jamais celui qu'on a validé ou confirmé.",
+  "cpt.traiter_anomalie": "Gestion Compta : marquer traitée (motif écrit) une anomalie détectée ; les anomalies d'import gardent leurs droits.",
   "cpt.classer_pas_une_prime": "Gestion Compta : classer tout ou partie d'un encaissement « pas une prime » avec un motif écrit.",
-  "cpt.declarer_tca": "Gestion Compta : déclarer la taxe sur les contrats d'assurance du mois (écran pas encore livré).",
-  "cpt.payer_tca": "Gestion Compta : enregistrer le paiement de la taxe et sa quittance (écran pas encore livré).",
-  "cpt.regler_partenaire": "Gestion Compta : régler un partenaire (écran pas encore livré).",
-  "cpt.compenser": "Gestion Compta : compenser entre natures de rémunération, opération explicite (écran pas encore livré).",
-  "cpt.gerer_conventions": "Gestion Compta : gérer les conventions des partenaires (fin de validité).",
+  "cpt.declarer_tca": "Gestion Compta : déclarer la taxe sur les contrats d'assurance du mois.",
+  "cpt.payer_tca": "Gestion Compta : enregistrer le paiement de la taxe et sa quittance.",
+  "cpt.regler_partenaire": "Gestion Compta : régler un partenaire et décider « en une fois / au prorata » (avec `cpt.consulter_remuneration`).",
+  "cpt.compenser": "Gestion Compta : compenser entre natures de rémunération, opération explicite (avec `cpt.consulter_remuneration`).",
+  "cpt.gerer_conventions": "Gestion Compta : gérer les conventions des partenaires (fin de validité), avec `cpt.consulter_remuneration`.",
   "cpt.parametrer": "Gestion Compta : référentiels, taux de taxe, formats d'import, correspondances Odoo, paramètres et seuils.",
   "cpt.preparer_ecritures": "Gestion Compta : préparer les exports Odoo (écran pas encore livré).",
-  "cpt.relancer": "Gestion Compta : relancer les clients et suivre les promesses de paiement (écran pas encore livré).",
+  "cpt.relancer": "Gestion Compta : relancer les clients et suivre les promesses de paiement.",
   "cpt.cloturer_periode": "Gestion Compta : clôturer un mois (écran pas encore livré).",
   "cpt.trancher_litige": "Gestion Compta : trancher un litige, rôle de supervision de la direction (écran pas encore livré).",
   "cpt.mettre_en_service":
     "Gestion Compta : mettre le module en service (remise à zéro à usage unique). Aucun écran ne l'utilise encore. DG seul.",
   // Autres
-  "feedback.moderer": "Modérer les messages de FeedbackApp (masquer, rétablir) et exporter.",
+  "feedback.moderer":
+    "Modérer les messages de FeedbackApp (masquer, rétablir, avec un motif tracé) et exporter. Les avis sur les conditions de travail demandent en plus `feedback.voir_details`.",
+  "feedback.voir_details":
+    "FeedbackApp : voir les vrais noms des destinataires et lire les avis sur les conditions de travail (écran de modération et export, avec `feedback.moderer`). RH et DG seuls, jamais le rôle Admin. L'auteur d'un avis reste anonyme.",
   "systeme.reinitialiser":
     "Remise à zéro globale de mise en production (écran « Réinitialisation »), usage unique. DG seul, jamais déléguée, jamais cochable dans /admin/roles.",
 };
@@ -117,7 +114,6 @@ export const PERMISSIONS_DG_SEUL: readonly { cle: string; raison: string }[] = [
   { cle: "treso.approuver_validation_complete", raison: "verrou de clôture : si la Finance la porte, elle approuve ce qu'elle clôture" },
   { cle: "treso.decider_dg", raison: "étape DG du circuit de validation" },
   { cle: "systeme.reinitialiser", raison: "remise à zéro globale à usage unique" },
-  { cle: "enc.mettre_en_service", raison: "mise en service du module Encaissements (usage unique)" },
   { cle: "cpt.mettre_en_service", raison: "mise en service du module Gestion Compta (usage unique)" },
 ];
 
@@ -128,7 +124,7 @@ export const COUPLES_INTERDITS: readonly { roles: string; cle: string; raison: s
   { roles: "Finance", cle: "treso.decider_dg", raison: "la Finance décide à l'étape Finance, le DG à l'étape DG" },
   { roles: "Finance", cle: "treso.valider_budget", raison: "la Finance paramètre les budgets, le DG les valide" },
   { roles: "DG", cle: "treso.valider_demande", raison: "retirée du DG depuis le 2026-10-08 (le DG décide par `treso.decider_dg`)" },
-  { roles: "DG", cle: "conges.valider_rh", raison: "l'étape RH des congés est celle de la RH ; le DG n'y décide qu'en repli, par `treso.decider_dg`" },
+  { roles: "DG", cle: "pointage.valider_conge", raison: "l'étape RH des congés est celle de la RH ; le DG n'y décide qu'en repli, par `treso.decider_dg`" },
   { roles: "Assistant Finance", cle: "treso.decider_finance", raison: "l'Assistant exécute (règlement, retours), il ne décide pas : séparation des tâches" },
   { roles: "Assistant Finance", cle: "treso.valider_demande", raison: "même raison : valider et régler ne doivent pas être la même personne" },
   { roles: "Admin", cle: "systeme.reinitialiser", raison: "la remise à zéro globale est réservée au DG" },
@@ -136,6 +132,11 @@ export const COUPLES_INTERDITS: readonly { roles: string; cle: string; raison: s
 
 /** Où chaque permission récente est créée : une permission absente de /admin/roles = migration non appliquée. */
 export const PERMISSIONS_RECENTES: readonly { lot: string; migration: string; cles: readonly string[] }[] = [
+  {
+    lot: "FeedbackApp privé (2026-11-27)",
+    migration: "20261127090000_feedback_prive_quota_voir_details",
+    cles: ["feedback.voir_details"],
+  },
   {
     lot: "Circuit de validation (2026-10-06 à 2026-10-08)",
     migration: "20261006100000_tresorerie_permissions_explicites, 20261006120000_circuit_validation_demandes",
@@ -157,9 +158,19 @@ export const PERMISSIONS_RECENTES: readonly { lot: string; migration: string; cl
   { lot: "Lot K — réorientation et reprise", migration: "20261026090000_circuit_reorientation_reprise", cles: ["treso.reorienter_demande"] },
   { lot: "Pointage — purge du Pointage seul", migration: "20261014120000_pointage_reinitialisation", cles: ["pointage.reinitialiser"] },
   {
-    lot: "Module Congés",
-    migration: "20261030090000_conges_permissions_absence",
-    cles: ["conges.soumettre", "conges.valider_rh", "conges.annuler", "conges.consulter_tous"],
+    lot: "Pointage — calendrier des jours fériés",
+    migration: "20261217100000_pointage_gerer_jours_feries",
+    cles: ["pointage.gerer_jours_feries"],
+  },
+  {
+    lot: "Pointage — responsable de service",
+    migration: "20261218090000_pointage_permissions_responsable",
+    cles: ["pointage.consulter_equipe", "pointage.decider_equipe"],
+  },
+  {
+    lot: "Module Congés (fusionné dans Pointage)",
+    migration: "20261217090000_fusion_conges_dans_pointage",
+    cles: ["pointage.demander_conge", "pointage.valider_conge", "pointage.annuler_conge", "pointage.consulter_conges"],
   },
   {
     lot: "Module Gestion Compta",
@@ -186,6 +197,21 @@ export const PERMISSIONS_RECENTES: readonly { lot: string; migration: string; cl
       "cpt.mettre_en_service",
     ],
   },
+  {
+    lot: "Gestion Compta : lecture de la rémunération (Q10)",
+    migration: "20261129090000_compta_consulter_remuneration",
+    cles: ["cpt.consulter_remuneration"],
+  },
+  {
+    lot: "Gestion Compta : annulation d'un rattachement validé (C-83)",
+    migration: "20261213100000_compta_annulation_rattachement",
+    cles: ["cpt.annuler_rattachement"],
+  },
+  {
+    lot: "Gestion Compta : traiter les anomalies détectées (GC-10)",
+    migration: "20261215090000_compta_anomalies",
+    cles: ["cpt.traiter_anomalie"],
+  },
 ];
 
 export interface PointAValider {
@@ -198,7 +224,7 @@ export interface PointAValider {
 export const POINTS_A_VALIDER: readonly PointAValider[] = [
   {
     id: "V1",
-    titre: "Pointage des équipes Finance, Assistant Finance, DG et Encaissements",
+    titre: "Pointage des équipes Finance, Assistant Finance et DG",
     texte:
       "Ces rôles ne portent ni `pointage.pointer` ni `pointage.consulter_historique`. Si leurs membres doivent pointer, créer un rôle combiné ou cocher ces deux permissions sur le rôle. Le code ne décide pas qui pointe ; c'est une décision d'organisation.",
   },
@@ -207,12 +233,6 @@ export const POINTS_A_VALIDER: readonly PointAValider[] = [
     titre: "Compte Admin : `feedback.moderer` et `pointage.reinitialiser`",
     texte:
       "Le rôle Admin porte ces deux permissions par décision datée (17/09/2026 et 14/10/2026), contrairement à la règle « Admin sans permission métier ». Conséquence : tout compte du rôle Admin peut modérer FeedbackApp et purger le Pointage tant qu'il n'est pas en service. À confirmer, ou à décocher dans /admin/roles.",
-  },
-  {
-    id: "V3",
-    titre: "Permissions Encaissements sans écran",
-    texte:
-      "`enc.corriger_encaissement`, `enc.gerer_non_identifie`, `enc.marquer_paye` et `enc.mettre_en_service` ne sont lues par aucun écran à ce jour (lots 3 et 4 du module non livrés). Elles sont cochées sur Encaissements – Finance (les trois premières) et sur le DG (la dernière) d'après le cahier des charges ; rien ne dépend d'elles tant que les écrans n'existent pas.",
   },
   {
     id: "V4",
@@ -224,31 +244,25 @@ export const POINTS_A_VALIDER: readonly PointAValider[] = [
     id: "V5",
     titre: "Congés des rôles estAdmin",
     texte:
-      "Un rôle « Administrateur » (`estAdmin`) ne reçoit que `conges.soumettre`. `conges.valider_rh`, `conges.annuler` et `conges.consulter_tous` se cochent à la main ; ils ne doivent pas l'être pour un compte technique. Vérifier quels comptes de la production portent un rôle `estAdmin` : ils pourront demander un congé.",
+      "Un rôle « Administrateur » (`estAdmin`) ne reçoit que `pointage.demander_conge`. `pointage.valider_conge`, `pointage.annuler_conge` et `pointage.consulter_conges` se cochent à la main ; ils ne doivent pas l'être pour un compte technique. Vérifier quels comptes de la production portent un rôle `estAdmin` : ils pourront demander un congé.",
   },
   {
     id: "V6",
     titre: "Un seul rôle par compte et rôles combinés",
     texte:
-      "Un compte n'a qu'un rôle. Une personne qui cumule des fonctions (ex. Finance et RH, Encaissements et Collaborateur) exige un rôle combiné créé dans /admin/roles. Éviter les combinaisons qui contournent la séparation des tâches : `treso.decider_finance` avec `treso.decider_dg`, ou `treso.decider_finance` avec `treso.effectuer_reglement`. Le code applique la règle « deux personnes » par compte, mais un rôle combiné rend la séparation fragile.",
+      "Un compte n'a qu'un rôle. Une personne qui cumule des fonctions (ex. Finance et RH) exige un rôle combiné créé dans /admin/roles. Éviter les combinaisons qui contournent la séparation des tâches : `treso.decider_finance` avec `treso.decider_dg`, ou `treso.decider_finance` avec `treso.effectuer_reglement`. Le code applique la règle « deux personnes » par compte, mais un rôle combiné rend la séparation fragile.",
   },
   {
     id: "V7",
     titre: "Responsable de service",
     texte:
-      "« Responsable de service » n'est pas un rôle : il est désigné dans Admin > Services (`Service.responsableId`) et n'a besoin d'aucune permission pour valider l'étape Service, décider les justifications de pointage de son équipe et les congés de son service. Les comptes responsables du seed portent le rôle Collaborateur. À confirmer qu'aucun rôle dédié n'est voulu.",
+      "« Responsable de service » n'est pas un rôle : il est désigné dans Admin > Services (`Service.responsableId`). Il n'a besoin d'aucune permission pour valider l'étape Service (demandes d'achat) ; pour le pointage et les congés, son rôle doit porter `pointage.consulter_equipe` et `pointage.decider_equipe`, cochées par défaut sur tous les rôles. Les comptes responsables du seed portent le rôle Collaborateur. À confirmer qu'aucun rôle dédié n'est voulu.",
   },
   {
     id: "V8",
     titre: "Rôle RH et DG sur les congés",
     texte:
-      "La RH décide l'étape RH des congés (`conges.valider_rh`, `conges.annuler`). Le DG n'y décide qu'en repli, quand aucun autre compte RH n'existe (point ouvert O1 du module Congés, provisoire). À confirmer.",
-  },
-  {
-    id: "V9",
-    titre: "Rôles Encaissements",
-    texte:
-      "Trois rôles de départ (Équipe technique : consulter, importer la production, annuler un contrat ; Finance : tout le reste sauf l'annulation de contrat ; Consultation : consulter seulement). Le DG n'a aucune permission `enc.*` hormis `enc.mettre_en_service` : il ne consulte pas le module Encaissements avec son rôle actuel. Si le DG ou une autre personne doit y accéder, créer un rôle combiné. À confirmer.",
+      "La RH décide l'étape RH des congés (`pointage.valider_conge`, `pointage.annuler_conge`). Le DG n'y décide qu'en repli, quand aucun autre compte RH n'existe (point ouvert O1 du module Congés, provisoire). À confirmer.",
   },
   {
     id: "V10",
@@ -258,13 +272,11 @@ export const POINTS_A_VALIDER: readonly PointAValider[] = [
   },
 ];
 
-const ORDRE_MODULES: CleModule[] = ["tresorerie", "pointage", "conges", "encaissements", "compta", "feedback", "systeme"];
+const ORDRE_MODULES: CleModule[] = ["tresorerie", "pointage", "compta", "feedback", "systeme"];
 
 const TITRE_MODULE: Record<string, string> = {
   tresorerie: "Trésorerie",
-  pointage: "Pointage",
-  conges: "Congés",
-  encaissements: "Encaissements",
+  pointage: "Pointage (congés compris)",
   compta: "Gestion Compta",
   feedback: "Feedback",
   systeme: "Système",
@@ -366,7 +378,7 @@ export function genererDocRoles(): string {
   o.push("2. Dans `/admin/roles`, ouvrir chaque rôle et cocher ou décocher pour que la section du rôle ci-dessous soit respectée exactement. Chaque case s'applique tout de suite (pas de bouton « Enregistrer »).");
   o.push("3. Lire les encadrés « Permissions réservées » et « Vérifier avant de cocher » avant de commencer.");
   o.push("");
-  o.push("Les permissions du module « Système » (`systeme.reinitialiser`, `enc.mettre_en_service`, `cpt.mettre_en_service`) n'apparaissent **pas** dans `/admin/roles` : elles sont posées par le seed ou la migration et ne se cochent pas à la main.");
+  o.push("Les permissions du module « Système » (`systeme.reinitialiser`, `cpt.mettre_en_service`) n'apparaissent **pas** dans `/admin/roles` : elles sont posées par le seed ou la migration et ne se cochent pas à la main.");
   o.push("");
   o.push(`Total : **${PERMISSIONS_CATALOGUE.length} permissions** réparties ainsi : ${ORDRE_MODULES.filter((c) => comptes[c]).map((c) => `${titreModule(c)} ${comptes[c]}`).join(", ")}.`);
   o.push("");
@@ -384,7 +396,7 @@ export function genererDocRoles(): string {
   o.push(">");
   o.push("> **Sur la production déjà en service, vérifier en priorité** : d'anciennes bases ont vu **Finance et Admin porter `treso.approuver_validation_complete`** et le DG porter `treso.valider_demande`. Aucune migration ne retire la première ; la migration `20261008090000_valider_demande_retiree_du_dg` retire la seconde. Décocher à la main si besoin.");
   o.push("");
-  o.push("Ne sont **jamais délégables** (même cochées, l'octroi est impossible) : `treso.decider_finance`, `treso.soumettre_dg`, `treso.decider_dg`, `treso.approuver_validation_complete`, `conges.valider_rh`, `pointage.reinitialiser`.");
+  o.push("Ne sont **jamais délégables** (même cochées, l'octroi est impossible) : `treso.decider_finance`, `treso.soumettre_dg`, `treso.decider_dg`, `treso.approuver_validation_complete`, `pointage.valider_conge`, `pointage.reinitialiser`.");
   o.push("");
 
   // Encadré à vérifier avant de cocher
@@ -402,13 +414,13 @@ export function genererDocRoles(): string {
   // Rôles
   o.push("## Rôles");
   o.push("");
-  o.push("Tous les rôles du seed (6 rôles du portail puis les 3 rôles Encaissements). « Responsable de service » n'est pas un rôle (voir point V7).");
+  o.push("Tous les rôles du seed (6 rôles du portail puis les rôles de départ de Gestion Compta). « Responsable de service » n'est pas un rôle (voir point V7).");
   o.push("");
   for (const role of ROLES_CIBLES) o.push(sectionRole(role));
 
   o.push("### Responsable de service (pas un rôle)");
   o.push("");
-  o.push("Un responsable de service est désigné dans **Admin > Services** (champ responsable). Il n'a besoin d'**aucune permission** pour valider l'étape Service des demandes de son équipe, décider les justifications de pointage de son équipe, décider les congés de son service et consulter « Mon équipe ». Son compte porte un rôle ordinaire (Collaborateur dans le seed). **Rien à cocher.**");
+  o.push("Un responsable de service est désigné dans **Admin > Services** (champ responsable). La désignation dit **quelle équipe**. Pour le pointage et les congés, son rôle doit en plus porter `pointage.consulter_equipe` (« Mon équipe ») et `pointage.decider_equipe` (justifications et congés), cochées par défaut sur tous les rôles : **ne les décocher que pour retirer ces fonctions**. Aucune ne donne un droit RH. L'étape Service des demandes d'achat ne demande toujours aucune permission. Son compte porte un rôle ordinaire (Collaborateur dans le seed).");
   o.push("");
 
   // Synthèse par rôle
@@ -440,11 +452,11 @@ export function genererDocRoles(): string {
   o.push("Vérifié le 2026-10-22 sur deux bases jetables : (1) toutes les migrations seules ; (2) une simulation de production (seed du 2026-09-17, puis toutes les migrations). Résultat :");
   o.push("");
   o.push("- Les **76 attributions rôle ↔ permission** de la simulation de production sont **identiques** à celles d'une base neuve seedée (donc à ce document), sauf ce qui suit.");
-  o.push("- **Rôles créés par le seed seulement** : Collaborateur, Finance, DG, Admin, RH. Aucune migration ne les crée : sur une base vide migrée sans seed, ils n'existent pas. Les rôles **Assistant Finance** et **Encaissements** (3) sont créés par des migrations (et par le seed).");
+  o.push("- **Rôles créés par le seed seulement** : Collaborateur, Finance, DG, Admin, RH. Aucune migration ne les crée : sur une base vide migrée sans seed, ils n'existent pas. Le rôle **Assistant Finance** est créé par des migrations (et par le seed).");
   o.push("- **Permissions créées par le seed seulement** : les 8 permissions `pointage.*` d'origine (le module Pointage est posé par le seed). `pointage.reinitialiser` est créée par migration à condition que le module `pointage` existe ; les 43 autres permissions sont créées par des migrations.");
   o.push("- **Libellés** : identiques entre le seed et les migrations pour les 43 permissions créées par les deux.");
   o.push("- **Non modifié par les migrations** : `treso.approuver_validation_complete` n'est jamais retirée à Finance ou Admin si une ancienne base la leur avait donnée (voir « Permissions réservées »).");
-  o.push("- **Libellé de module** : le module Congés s'appelle « Congés » ; le module Trésorerie « Gestion des demandes et trésorerie » ; Encaissements « Encaissements, taxes et commissions ».");
+  o.push("- **Libellé de module** : le module Pointage s'appelle « Pointage RH » et porte aussi les congés (fusion du 2026-12-17, plus de module « Congés ») ; le module Trésorerie « Gestion des demandes et trésorerie » .");
   o.push("");
 
   // Tableau

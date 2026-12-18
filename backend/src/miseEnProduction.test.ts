@@ -13,6 +13,8 @@ import {
   verifierMigrations,
   verifierMinimumComptes,
   verifierPermissionsConges,
+  verifierPermissionJoursFeries,
+  verifierPermissionsResponsables,
   verifierResponsablesServices,
   verifierRoleDG,
   verifierRoleFinance,
@@ -221,14 +223,14 @@ describe("rapport et code de sortie", () => {
 });
 
 describe("permissions du module Congés (lot Q)", () => {
-  const CATALOGUE = ["conges.soumettre", "conges.valider_rh", "conges.annuler", "conges.consulter_tous"];
+  const CATALOGUE = ["pointage.demander_conge", "pointage.valider_conge", "pointage.annuler_conge", "pointage.consulter_conges"];
   const RH: RoleConfig = {
     name: "RH",
-    permissions: ["pointage.pointer", "pointage.corriger_pointage", "pointage.consulter_tous", "conges.soumettre", "conges.valider_rh", "conges.annuler", "conges.consulter_tous"],
+    permissions: ["pointage.pointer", "pointage.corriger_pointage", "pointage.consulter_tous", "pointage.demander_conge", "pointage.valider_conge", "pointage.annuler_conge", "pointage.consulter_conges"],
   };
-  const DG: RoleConfig = { name: "DG", permissions: ["treso.decider_dg", "conges.soumettre", "conges.consulter_tous"] };
-  const COLLAB: RoleConfig = { name: "Collaborateur", permissions: ["pointage.pointer", "treso.creer_demande", "conges.soumettre"] };
-  const ADMIN: RoleConfig = { name: "Admin", estAdmin: true, permissions: ["pointage.pointer", "pointage.corriger_pointage", "conges.soumettre"] };
+  const DG: RoleConfig = { name: "DG", permissions: ["treso.decider_dg", "pointage.demander_conge", "pointage.consulter_conges"] };
+  const COLLAB: RoleConfig = { name: "Collaborateur", permissions: ["pointage.pointer", "treso.creer_demande", "pointage.demander_conge"] };
+  const ADMIN: RoleConfig = { name: "Admin", estAdmin: true, permissions: ["pointage.pointer", "pointage.corriger_pointage", "pointage.demander_conge"] };
   const rh = (n: number) => ({ nom: `RH ${n}`, email: `rh${n}@x`, rolePermissions: RH.permissions, responsableDeServices: 0 });
   const verdicts = (ps: { id: string; verdict: string }[]) => Object.fromEntries(ps.map((p) => [p.id, p.verdict]));
 
@@ -238,31 +240,31 @@ describe("permissions du module Congés (lot Q)", () => {
   });
 
   it("migration non appliquée : un seul À CORRIGER qui les nomme toutes", () => {
-    const p = verifierPermissionsConges({ catalogue: ["conges.soumettre"], roles: [RH], comptes: [rh(1), rh(2)] });
+    const p = verifierPermissionsConges({ catalogue: ["pointage.demander_conge"], roles: [RH], comptes: [rh(1), rh(2)] });
     expect(p).toHaveLength(1);
     expect(p[0].verdict).toBe("A_CORRIGER");
-    expect(p[0].elements).toEqual(["absente : conges.valider_rh", "absente : conges.annuler", "absente : conges.consulter_tous"]);
+    expect(p[0].elements).toEqual(["absente : pointage.valider_conge", "absente : pointage.annuler_conge", "absente : pointage.consulter_conges"]);
   });
 
   it("RH : une permission sœur non attribuée est signalée avec son rôle", () => {
-    const rhSansAnnuler = { ...RH, permissions: RH.permissions.filter((k) => k !== "conges.annuler") };
+    const rhSansAnnuler = { ...RH, permissions: RH.permissions.filter((k) => k !== "pointage.annuler_conge") };
     const roles = verifierPermissionsConges({ catalogue: CATALOGUE, roles: [rhSansAnnuler, DG], comptes: [rh(1), rh(2)] }).find((x) => x.id === "conges-roles")!;
     expect(roles.verdict).toBe("A_CORRIGER");
-    expect(roles.elements).toEqual(["rôle « RH » : n'a pas conges.annuler (à cocher dans /admin/roles)"]);
+    expect(roles.elements).toEqual(["rôle « RH » : n'a pas pointage.annuler_conge (à cocher dans /admin/roles)"]);
   });
 
   it("DG : demande et consulte, mais valider l'étape RH ou annuler est un écart", () => {
-    const dgTropPuissant = { ...DG, permissions: [...DG.permissions, "conges.valider_rh", "conges.annuler"] };
+    const dgTropPuissant = { ...DG, permissions: [...DG.permissions, "pointage.valider_conge", "pointage.annuler_conge"] };
     const roles = verifierPermissionsConges({ catalogue: CATALOGUE, roles: [RH, dgTropPuissant], comptes: [rh(1), rh(2)] }).find((x) => x.id === "conges-roles")!;
     expect(roles.verdict).toBe("A_CORRIGER");
     expect(roles.elements).toEqual([
-      "rôle « DG » : porte conges.valider_rh (le DG consulte seulement ; à décocher)",
-      "rôle « DG » : porte conges.annuler (le DG consulte seulement ; à décocher)",
+      "rôle « DG » : porte pointage.valider_conge (le DG consulte seulement ; à décocher)",
+      "rôle « DG » : porte pointage.annuler_conge (le DG consulte seulement ; à décocher)",
     ]);
     // Et un DG à qui il manque la demande ou la consultation de tous :
     const dgIncomplet = { ...DG, permissions: ["treso.decider_dg"] };
     const manque = verifierPermissionsConges({ catalogue: CATALOGUE, roles: [RH, dgIncomplet], comptes: [rh(1), rh(2)] }).find((x) => x.id === "conges-roles")!;
-    expect(manque.elements).toEqual(["rôle « DG » : n'a pas conges.soumettre (à cocher dans /admin/roles)", "rôle « DG » : n'a pas conges.consulter_tous (à cocher dans /admin/roles)"]);
+    expect(manque.elements).toEqual(["rôle « DG » : n'a pas pointage.demander_conge (à cocher dans /admin/roles)", "rôle « DG » : n'a pas pointage.consulter_conges (à cocher dans /admin/roles)"]);
   });
 
   it("rôle d'administration : seul le droit de demande est attendu (pas décider ni consulter tout)", () => {
@@ -270,7 +272,7 @@ describe("permissions du module Congés (lot Q)", () => {
     const ok = verifierPermissionsConges({ catalogue: CATALOGUE, roles: [RH, ADMIN], comptes: [rh(1), rh(2)] }).find((x) => x.id === "conges-roles")!;
     expect(ok.verdict).toBe("OK");
     const ko = verifierPermissionsConges({ catalogue: CATALOGUE, roles: [RH, adminSansDemande], comptes: [rh(1), rh(2)] }).find((x) => x.id === "conges-roles")!;
-    expect(ko.elements).toEqual(["rôle « Admin » : n'a pas conges.soumettre (à cocher dans /admin/roles)"]);
+    expect(ko.elements).toEqual(["rôle « Admin » : n'a pas pointage.demander_conge (à cocher dans /admin/roles)"]);
   });
 
   it("aucun rôle ne peut valider l'étape RH : À CORRIGER", () => {
@@ -284,12 +286,47 @@ describe("permissions du module Congés (lot Q)", () => {
     expect(verifierPermissionsConges({ catalogue: CATALOGUE, roles: [RH], comptes: [rh(1), rh(2), { nom: "C", email: "c@x", rolePermissions: COLLAB.permissions, responsableDeServices: 0 }] }).find((x) => x.id === "conges-rh")!.verdict).toBe("OK");
   });
 
-  it("responsable de service sans conges.soumettre : avertissement (il décide mais ne peut pas demander son congé)", () => {
+  it("responsable de service sans pointage.demander_conge : avertissement (il décide mais ne peut pas demander son congé)", () => {
     const resp = { nom: "Resp", email: "resp@x", rolePermissions: ["treso.creer_demande"], responsableDeServices: 1 };
     const p = verifierPermissionsConges({ catalogue: CATALOGUE, roles: [RH], comptes: [rh(1), rh(2), resp] }).find((x) => x.id === "conges-responsables")!;
     expect(p.verdict).toBe("AVERTISSEMENT");
     expect(p.elements).toEqual(["Resp <resp@x>"]);
     const respOk = { ...resp, rolePermissions: COLLAB.permissions };
     expect(verifierPermissionsConges({ catalogue: CATALOGUE, roles: [RH], comptes: [rh(1), rh(2), respOk] }).find((x) => x.id === "conges-responsables")!.verdict).toBe("OK");
+  });
+});
+
+describe("permission des jours fériés (fusion, lot 2)", () => {
+  const roleRH: RoleConfig = { name: "RH", permissions: ["pointage.gerer_jours_feries"] };
+  it("absente du catalogue : À CORRIGER, la migration n'est pas appliquée", () => {
+    const p = verifierPermissionJoursFeries({ catalogue: ["pointage.pointer"], roles: [roleRH] });
+    expect(p.verdict).toBe("A_CORRIGER");
+    expect(p.detail).toContain("20261217100000_pointage_gerer_jours_feries");
+  });
+  it("au catalogue et portée par un rôle : OK, avec le nom des rôles", () => {
+    const p = verifierPermissionJoursFeries({ catalogue: ["pointage.gerer_jours_feries"], roles: [roleRH, { name: "Collaborateur", permissions: [] }] });
+    expect(p.verdict).toBe("OK");
+    expect(p.detail).toContain("RH");
+    expect(p.detail).not.toContain("Collaborateur");
+  });
+  it("au catalogue mais portée par personne : AVERTISSEMENT (ne bloque pas)", () => {
+    const p = verifierPermissionJoursFeries({ catalogue: ["pointage.gerer_jours_feries"], roles: [{ name: "RH", permissions: [] }] });
+    expect(p.verdict).toBe("AVERTISSEMENT");
+  });
+});
+
+describe("droits des responsables de service", () => {
+  const catalogue = ["pointage.consulter_equipe", "pointage.decider_equipe"];
+  const compte = (rolePermissions: string[], responsableDeServices = 1) => ({ nom: "Resp", email: "r@x.test", rolePermissions, responsableDeServices });
+  it("OK quand chaque responsable porte les deux permissions ; les non-responsables sont ignorés", () => {
+    expect(verifierPermissionsResponsables({ catalogue, comptes: [compte(catalogue), compte([], 0)] }).verdict).toBe("OK");
+  });
+  it("signale le responsable à qui il manque un droit", () => {
+    const p = verifierPermissionsResponsables({ catalogue, comptes: [compte(["pointage.consulter_equipe"])] });
+    expect(p.verdict).toBe("AVERTISSEMENT");
+    expect(p.elements?.[0]).toContain("pointage.decider_equipe");
+  });
+  it("migration non appliquée : à corriger", () => {
+    expect(verifierPermissionsResponsables({ catalogue: [], comptes: [] }).verdict).toBe("A_CORRIGER");
   });
 });

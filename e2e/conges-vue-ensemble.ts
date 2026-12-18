@@ -1,4 +1,4 @@
-// Congés — vérification de la VUE D'ENSEMBLE et de l'EXPORT (backend/src/congesVueEnsemble.ts, congesVueEnsembleDb.ts)
+// Congés — vérification de la VUE D'ENSEMBLE et de l'EXPORT (backend/src/pointageCongeVueEnsemble.ts, pointageCongeVueEnsembleDb.ts)
 // sur une base PostgreSQL jetable, sans navigateur.
 //
 //   DATABASE_URL=postgresql://postgres:pw@localhost:55498/conges_jetable npx tsx e2e/conges-vue-ensemble.ts
@@ -84,7 +84,7 @@ async function agir(acteur: Compte, demandeId: string, action: ActionDecisionCon
       demandeId,
       acteur,
       action,
-      peutAnnulerApresDebut: acteur.rolePermissions.includes("conges.annuler"),
+      peutAnnulerApresDebut: acteur.rolePermissions.includes("pointage.annuler_conge"),
       maintenant: new Date(),
     })
   );
@@ -125,7 +125,7 @@ async function main() {
     saisirCongeRH(tx, {
       acteurId: rh.id,
       userId: collab.id,
-      entree: entree(l2, plus(l2, 1), "PERMISSION_EXCEPTIONNELLE", "Événement familial"),
+      entree: entree(l2, l2, "PERMISSION_EXCEPTIONNELLE", "Événement familial"),
       maintenant: new Date(),
     })
   );
@@ -144,7 +144,7 @@ async function main() {
 
   // 5. Demande rejetée par la RH
   const l5 = lundi(5);
-  const s5 = await soumettre(tech.id, entree(l5, plus(l5, 1), "PERMISSION_EXCEPTIONNELLE", "Demande refusée"));
+  const s5 = await soumettre(tech.id, entree(l5, l5, "PERMISSION_EXCEPTIONNELLE", "Demande refusée"));
   if (!s5.ok) throw new Error(s5.erreur);
   await agir(rh, s5.valeur.id, { type: "REJETER", motif: "Effectif insuffisant", observationRH: "Reporter" });
 

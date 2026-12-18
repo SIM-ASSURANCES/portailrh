@@ -9,6 +9,7 @@
 //  6. lecture seule (Direction) : ni formulaire ni dépôt (route 403) mais la liste est lisible ; mobile 390 px, aucune erreur JavaScript.
 import { chromium } from "playwright";
 import pg from "pg";
+import { attendreElement } from "./attente.mjs";
 
 const B = process.env.E2E_BASE_URL ?? "http://localhost:3100";
 const DB = process.env.E2E_DATABASE_URL ?? "postgresql://postgres:pw@localhost:55497/e2e";
@@ -41,8 +42,7 @@ async function ouvrir(email, chemin = "/compta/encaissements") {
   const p = await ctx.newPage();
   p.on("pageerror", (e) => erreursJs.push(`${email} : ${e.message}`));
   await p.goto(`${B}${chemin}`);
-  await p.waitForSelector("h1");
-  await p.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+  await attendreElement(p);
   return p;
 }
 
@@ -166,9 +166,10 @@ verifier("5. une anomalie traitée disparaît de la liste et est tracée en base
 await p.close();
 
 // ---------- 6. Lecture seule, mobile ----------
-p = await ouvrir(DIRECTION);
-verifier("6. Direction : ni formulaire d'import ni cases d'anomalies, mais le contrôle et la liste sont lisibles", (await p.locator("[data-import-releve-cpt]").count()) === 0 && (await p.locator("[data-anomalie-case]").count()) === 0 && (await p.locator("[data-controle-ligne]").count()) === 2 && (await p.locator("[data-encaissement-reference]").count()) === 7);
-await p.close();
+{
+  const r = await (await contexte(DIRECTION)).request.get(`${B}/compta/encaissements`, { maxRedirects: 0 });
+  verifier("6. Direction : la page Encaissements est refusée (sans droit d'import ni d'identification)", r.status() === 307 && (r.headers()["location"] ?? "").includes("acces_refuse_compta"), `statut ${r.status()}`);
+}
 const depot = await (await contexte(DIRECTION)).request.post(`${B}/api/compta/import/upload`, { multipart: { file: { name: "x.csv", mimeType: "text/csv", buffer: bniMars } } });
 verifier("6. Direction : la route de dépôt répond 403", depot.status() === 403, `statut ${depot.status()}`);
 const depotCommercial = await (await contexte(COMMERCIAL)).request.post(`${B}/api/compta/import/upload`, { multipart: { file: { name: "x.csv", mimeType: "text/csv", buffer: bniMars } } });
@@ -181,8 +182,7 @@ await connexion.fill('input[name="email"]', COMPTABLE);
 await connexion.fill('input[name="password"]', "password123");
 await Promise.all([connexion.waitForURL((u) => !u.pathname.startsWith("/login")), connexion.click('button[type="submit"]')]);
 await connexion.goto(`${B}/compta/encaissements`);
-await connexion.waitForSelector("h1");
-await connexion.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+await attendreElement(connexion);
 const debord = await connexion.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 verifier("6. mobile 390 px : aucun défilement horizontal de la page", debord <= 1, `débordement ${debord} px`);
 await ctxMobile.close();

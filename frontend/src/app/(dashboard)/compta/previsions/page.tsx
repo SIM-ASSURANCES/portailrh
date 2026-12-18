@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { LiensExportCpt } from "@/components/compta/LiensExportCpt";
+import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { formaterDateCpt, formaterMontantCpt } from "@/components/compta/libellesProduction";
 import { Badge, PageHeader } from "@/components/ui";
+import { peutAccederRubriqueCompta } from "@/components/layout/navCompta";
 import { getSession, hasPermission } from "@/lib/auth";
 import { chargerPrevisionCpt, jourTexteCpt, prisma, type GranulariteCpt } from "backend";
 
@@ -15,7 +18,7 @@ const TH = "px-3 py-2";
  */
 export default async function PrevisionsPage({ searchParams }: { searchParams: Promise<{ vue?: string }> }) {
   const session = await getSession();
-  if (!session || !hasPermission(session, "cpt.consulter")) redirect("/?error=acces_refuse_compta");
+  if (!session || !peutAccederRubriqueCompta("previsions", (p) => hasPermission(session, p))) redirect("/?error=acces_refuse_compta");
   const { vue } = await searchParams;
   const granularite: GranulariteCpt = vue === "mois" ? "MOIS" : "SEMAINE";
   const aujourdhui = jourTexteCpt(new Date());
@@ -29,6 +32,7 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-10">
       <PageHeader title="Prévision d'encaissements" description="Ce qui est attendu par période (échéances) comparé à ce qui est réellement encaissé et prouvé (rattachements validés)." />
+      <LiensExportCpt liste="previsions" libelle="Exporter la prévision" filtres={{ vue: granularite === "MOIS" ? "mois" : "" }} />
       <nav className="flex gap-2" data-vues-prevision>
         <Link href="/compta/previsions" className={onglet(granularite === "SEMAINE")} data-vue="semaine">
           Par semaine
@@ -42,7 +46,7 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
         paiements prouvés dont la date de valeur tombe dans la période, y compris le paiement d&apos;un retard. <strong>Promesses</strong> : montants promis en cours (déjà compris dans le
         prévu, jamais ajoutés).
       </p>
-      <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated" data-prevision={granularite}>
+      <div data-prevision={granularite}><TableCartesCpt className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
         <table className="w-full min-w-[860px] text-left text-sm">
           <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
@@ -105,7 +109,7 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
             </tr>
           </tfoot>
         </table>
-      </div>
+      </TableCartesCpt></div>
     </div>
   );
 }

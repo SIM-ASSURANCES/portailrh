@@ -32,7 +32,7 @@ export const CLASSIFICATION_TABLES: Record<string, ClassementTable> = {
   FcmToken: C("jetons push des appareils"),
   HistoriqueEntry: PP(
     "supprimées : entités Demande, LigneDemande, JournalCaisse, RetourExterne, Pointage, PointageQR, PointageGeo, JustificationPointage, DemandeConge ; " +
-      "conservées : audit Admin/Auth/User/Service/Role/Module/Categorie/Objet/PermissionDelegation, budgets (BudgetParametrage, ParametreTresorerie), signatures enrôlées, verrous"
+      "conservées : audit Admin/Auth/User/Service/Role/Module/Categorie/Objet/PermissionDelegation, budgets (BudgetParametrage, ParametreTresorerie), signatures enrôlées, verrous, modération FeedbackApp"
   ),
   Notification: PP("supprimées : catégories TRESORERIE, RH, POINTAGE ; conservées : ADMIN, SYSTEME"),
   // ---- Trésorerie : configuration
@@ -72,6 +72,7 @@ export const CLASSIFICATION_TABLES: Record<string, ClassementTable> = {
       "Les paramètres de congés ne sont pas dans cette table : le module n'a ni solde ni nombre de jours par an ; les jours fériés (JourFerie) sont conservés"
   ),
   Feedback: P("avis FeedbackApp"),
+  FeedbackQuota: C("traces chiffrées de la limite d'un avis par jour : ni purgées ni sauvegardées ici, la purge quotidienne les vide chaque nuit"),
   // ---- Techniques
   ExecutionTache: P("historique d'exécution du planificateur (hors empreinte : réécrit en continu)"),
   JournalTechnique: P("incidents techniques (hors empreinte : réécrit en continu)"),
@@ -79,21 +80,6 @@ export const CLASSIFICATION_TABLES: Record<string, ClassementTable> = {
   ReinitialisationSysteme: C("verrou et audit de la réinitialisation globale"),
   ReinitialisationPointage: C("audit des purges du Pointage seul"),
   PointageMiseEnService: C("verrou de mise en service du Pointage"),
-  // ---- Encaissements
-  EncMiseEnService: C("verrou de mise en service du module : s'il existe, TOUT le module est conservé (triggers d'immuabilité)"),
-  EncParametre: C("paramètres du module"),
-  EncBranche: C("branches"),
-  EncBeneficiaireHonoraires: C("bénéficiaire des honoraires daté"),
-  EncPartenaire: C("partenaires et parts d'accessoires (configuration ; ceux créés par un import de test sont à contrôler à la main)"),
-  EncTauxControle: C("taux de contrôle"),
-  EncSequence: P("compteurs PAI : remis à zéro (recréés à la demande) — seulement avant la mise en service d'Encaissements"),
-  EncAudit: P("audit du module — supprimable seulement avant la mise en service d'Encaissements"),
-  EncPieceJointe: P("fichiers déposés (imports de test) — seulement avant la mise en service d'Encaissements"),
-  EncImport: P("imports de test — seulement avant la mise en service d'Encaissements"),
-  EncContrat: P("contrats importés pour test — seulement avant la mise en service d'Encaissements"),
-  EncContratMot: P("index de recherche des contrats (supprimé avec eux)"),
-  EncEncaissement: P("encaissements de test — seulement avant la mise en service d'Encaissements"),
-  EncSignalement: P("signalements d'import de test — seulement avant la mise en service d'Encaissements"),
   // ---- Gestion Compta (docs/compta-conception.md §8.3) : TOUTES conservées par la purge globale. Le module est indépendant
   // et a sa propre remise à zéro avant sa mise en service (lot GC-11, même précédent que la purge du Pointage seul) ;
   // la purge globale n'est donc jamais modifiée pour lui.
@@ -102,19 +88,22 @@ export const CLASSIFICATION_TABLES: Record<string, ClassementTable> = {
   CptParametre: C("paramètres de Gestion Compta"),
   CptAudit: C("audit de Gestion Compta : remise à zéro propre au module avant sa mise en service (lot GC-11)"),
   CptPieceJointe: C("pièces jointes de Gestion Compta : remise à zéro propre au module (lot GC-11)"),
-  CptPeriode: C("périodes comptables de Gestion Compta : une période clôturée est définitive (trigger)"),
+  CptPeriode: C("périodes comptables de Gestion Compta : une période clôturée est définitive (trigger) ; vidées par la remise à zéro du module avant sa mise en service (GC-11)"),
+  CptTacheCloture: C("tâches d'une clôture de Gestion Compta (historique, ajout seul) : suivent leur période, remise à zéro propre au module (lot GC-11)"),
+  CptPrimeAcquise: C("photo prime acquise / non acquise d'une clôture (information, ajout seul) : suit sa période, remise à zéro propre au module (lot GC-11)"),
   CptFormatImport: C("formats d'import de Gestion Compta : paramétrage, jamais des données de test"),
-  // GC-2 : référentiels. Conservés par la purge globale ; le module a sa propre remise à zéro (lot GC-11).
-  CptPartenaire: C("partenaires de Gestion Compta : référentiel, remise à zéro propre au module (lot GC-11)"),
-  CptClient: C("clients de Gestion Compta : référentiel, remise à zéro propre au module (lot GC-11)"),
-  CptProduit: C("produits de Gestion Compta : référentiel, remise à zéro propre au module (lot GC-11)"),
-  CptTauxTca: C("taux de TCA datés : jamais modifiés (trigger), remise à zéro propre au module (lot GC-11)"),
-  CptCompte: C("comptes d'encaissement de Gestion Compta : référentiel, remise à zéro propre au module (lot GC-11)"),
-  CptConvention: C("conventions de rémunération : seule la date de fin change (trigger), remise à zéro propre au module (lot GC-11)"),
-  CptMot: C("index de recherche des référentiels de Gestion Compta (dérivé des fiches), remise à zéro propre au module (lot GC-11)"),
+  // GC-2 : référentiels. Jamais vidés, ni par la purge globale ni par la remise à zéro du module (cptMiseEnService.ts).
+  CptPartenaire: C("partenaires de Gestion Compta : référentiel, jamais vidé (ni par la purge globale ni par la remise à zéro du module, GC-11)"),
+  CptClient: C("clients de Gestion Compta : référentiel, jamais vidé (ni par la purge globale ni par la remise à zéro du module, GC-11)"),
+  CptProduit: C("produits de Gestion Compta : référentiel, jamais vidé (ni par la purge globale ni par la remise à zéro du module, GC-11)"),
+  CptTauxTca: C("taux de TCA datés : jamais modifiés (trigger), référentiel jamais vidé (GC-11)"),
+  CptCompte: C("comptes d'encaissement de Gestion Compta : référentiel, jamais vidé (GC-11)"),
+  CptConvention: C("conventions de rémunération : seule la date de fin change (trigger), référentiel jamais vidé (GC-11)"),
+  CptMot: C("index de recherche de Gestion Compta : la remise à zéro du module retire les mots des contrats, ceux des référentiels restent (GC-11)"),
   // GC-3 : production. Conservée par la purge globale ; le module a sa propre remise à zéro (lot GC-11).
   CptContrat: C("contrats de Gestion Compta : remise à zéro propre au module (lot GC-11), jamais supprimés après la mise en service (trigger)"),
   CptActe: C("actes sur les contrats : ajout seul (trigger), remise à zéro propre au module (lot GC-11)"),
+  CptActeAttente: C("actes à effet futur en attente (GC-3d) : remise à zéro propre au module (lot GC-11)"),
   CptEcheance: C("échéances des contrats : remise à zéro propre au module (lot GC-11), jamais supprimées après la mise en service (trigger)"),
   CptImport: C("imports de fichiers de Gestion Compta (empreinte anti-doublon) : remise à zéro propre au module (lot GC-11)"),
   CptAnomalie: C("anomalies d'import et de saisie de Gestion Compta : remise à zéro propre au module (lot GC-11)"),
@@ -123,6 +112,9 @@ export const CLASSIFICATION_TABLES: Record<string, ClassementTable> = {
   CptReleve: C("relevés importés de Gestion Compta : jamais modifiés (trigger), remise à zéro propre au module (lot GC-11)"),
   CptTransfertInterne: C("virements internes entre comptes de Gestion Compta : jamais modifiés (trigger), remise à zéro propre au module (lot GC-11)"),
   CptCheque: C("chèques reçus de Gestion Compta : remise à zéro propre au module (lot GC-11), jamais supprimés après la mise en service (trigger)"),
+  // GC-4f : remises de chèques et dépôts d'espèces en banque.
+  CptRemise: C("remises de chèques et dépôts d'espèces en banque de Gestion Compta : jamais modifiées (trigger), remise à zéro propre au module (lot GC-11)"),
+  CptRemiseLigne: C("lignes des bordereaux de remise de Gestion Compta : jamais modifiées (trigger), remise à zéro propre au module (lot GC-11)"),
   // GC-5 : rattachements (proposition du moteur, confirmation du commercial, validation du RFCRH).
   CptRattachement: C("rattachements encaissement ↔ échéance de Gestion Compta : statut définitif une fois validé ou rejeté (trigger), remise à zéro propre au module (lot GC-11)"),
   CptAlerteControle: C("paliers de relance du contrôle hebdomadaire de Gestion Compta (une ligne par palier réservé) : remise à zéro propre au module (lot GC-11)"),
@@ -133,6 +125,20 @@ export const CLASSIFICATION_TABLES: Record<string, ClassementTable> = {
   CptLigneTaxe: C("lignes de taxe (TCA) de Gestion Compta : ajout seul, verrouillées une fois déclarées (trigger), remise à zéro propre au module (lot GC-11), jamais supprimées après la mise en service (trigger)"),
   CptDeclarationTca: C("déclarations mensuelles de TCA de Gestion Compta : montants figés, seul le paiement s'ajoute (trigger), remise à zéro propre au module (lot GC-11)"),
   CptCreditTaxe: C("crédits de taxe (trop-payé reporté) de Gestion Compta : remise à zéro propre au module (lot GC-11)"),
+  // GC-9 : rémunération des partenaires.
+  CptLigneRemuneration: C("lignes de rémunération des partenaires de Gestion Compta : jamais modifiées (trigger), remise à zéro propre au module (lot GC-11), jamais supprimées après la mise en service (trigger)"),
+  CptDecisionModeRemuneration: C("décisions « en une fois / au prorata » du RFCRH : ajout seul (trigger), remise à zéro propre au module (lot GC-11), jamais supprimées après la mise en service (trigger)"),
+  CptReglementPartenaire: C("règlements versés aux partenaires : jamais modifiés (trigger), remise à zéro propre au module (lot GC-11), jamais supprimés après la mise en service (trigger)"),
+  CptAffectationReglement: C("affectations des règlements de partenaires aux lignes de rémunération : jamais modifiées (trigger), remise à zéro propre au module (lot GC-11)"),
+  CptCompensation: C("compensations explicites entre natures de rémunération : jamais modifiées (trigger), remise à zéro propre au module (lot GC-11), jamais supprimées après la mise en service (trigger)"),
+  CptAffectationCompensation: C("effet des compensations sur les lignes de rémunération : jamais modifié (trigger), remise à zéro propre au module (lot GC-11)"),
+  CptTropVerse: C("créances « trop-versé » sur les partenaires (C-42) : jamais modifiées ni supprimées ligne par ligne (triggers), remise à zéro propre au module par TRUNCATE (lot GC-11)"),
+  CptRecuperationTropVerse: C("récupérations des créances « trop-versé » : mêmes gardes, même remise à zéro"),
+  CptAffectationReimputation: C("affectations des réimputations de trop-versé aux lignes de rémunération : mêmes gardes, même remise à zéro"),
+  CptPaireDoublon: C("paires candidates de doubles comptages (GC-10), inscrites par la base à la création d'un encaissement : suivent les encaissements"),
+  CptTraitementAnomalie: C("anomalies détectées marquées traitées (GC-10) : ajout seul (trigger), remise à zéro propre au module (lot GC-11)"),
+  CptAnnulationRattachement: C("annulations tracées de rattachements validés (C-83) : jamais modifiées ni supprimées (trigger), remise à zéro propre au module (lot GC-11)"),
+  CptAnnulationRemuneration: C("annulations tracées de règlements et de compensations : jamais modifiées ni supprimées (trigger), remise à zéro propre au module (lot GC-11)"),
 };
 
 /** Entités de `HistoriqueEntry` supprimées (Trésorerie puis Pointage). */
@@ -150,6 +156,9 @@ export const ENTITES_HISTORIQUE_PURGEES: string[] = [...ENTITES_HISTORIQUE_TRESO
  * dans le code (`entity: "X"` et constantes `ENTITE_*`) figure dans l'une des deux listes.
  */
 export const ENTITES_HISTORIQUE_CONSERVEES: string[] = [
+  // Modération FeedbackApp (masquage, rétablissement) : audit des modérateurs.
+  "Feedback",
+  "FeedbackConditionsTravail",
   "User",
   "Service",
   "Auth",

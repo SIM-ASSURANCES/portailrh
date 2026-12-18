@@ -27,7 +27,6 @@ interface Simulation {
   totalSupprime: number;
   fichiers: number;
   caisse: { lignes: number; solde: number };
-  encEnService: boolean;
   verrouActif: boolean;
 }
 
@@ -213,7 +212,6 @@ export function AssistantReinitialisation({ etatInitial }: { etatInitial: EtatEt
             <p className="text-sm">
               <strong data-total-supprime>{nombre.format(simulation.totalSupprime)}</strong> ligne(s) seront supprimées,{" "}
               {nombre.format(simulation.fichiers)} fichier(s) de <code>uploads/</code>.
-              {simulation.encEnService ? " Le module Encaissements est en service : il est conservé en entier." : null}
             </p>
             <TableauDecompte titre="Supprimé" lignes={simulation.supprime} vide="Rien à supprimer." />
             <TableauDecompte titre="Conservé" lignes={simulation.conserve} vide="Rien n'est conservé." />

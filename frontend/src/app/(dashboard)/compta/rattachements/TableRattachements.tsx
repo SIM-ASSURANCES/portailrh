@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
 import { Button, Input } from "@/components/ui";
 
 import { confirmerRattachementsCptAction, rejeterRattachementsCptAction, validerRattachementsCptAction } from "./actions";
@@ -24,6 +25,8 @@ export interface LigneRattachementCpt {
   /** Reçu et auteur de la confirmation (étape 2 seulement). */
   recu: string | null;
   confirmePar: string | null;
+  /** Raison qui interdit de confirmer (étape 1) ou de valider (étape 2) ; le rejet reste possible. */
+  blocage: string | null;
 }
 
 /**
@@ -76,9 +79,11 @@ export function TableRattachements({ mode, rows, peutAgir }: { mode: "confirmer"
   }
 
   const ids = [...selection];
+  // Un groupe se traite d'un bloc : un membre bloqué bloque la sélection qui touche son groupe.
+  const bloquee = rows.find((r) => r.blocage && (selection.has(r.id) || (r.groupe !== null && rows.some((x) => x.groupe === r.groupe && selection.has(x.id)))));
   return (
     <div className="space-y-3" data-rattachements-table={mode}>
-      <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
+      <TableCartesCpt className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
         <table className="w-full min-w-[960px] text-left text-sm">
           <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
@@ -123,7 +128,15 @@ export function TableRattachements({ mode, rows, peutAgir }: { mode: "confirmer"
                     {r.groupe ? " · groupe" : ""}
                   </div>
                 </td>
-                <td className="px-3 py-2 text-muted-foreground">{r.justification}</td>
+                <td className="px-3 py-2 text-muted-foreground">
+                  {r.justification}
+                  {r.blocage && (
+                    <p data-rattachement-blocage className="mt-1 max-w-sm font-semibold text-foreground">
+                      {mode === "confirmer" ? "Confirmation impossible : " : "Validation impossible : "}
+                      {r.blocage}
+                    </p>
+                  )}
+                </td>
                 {mode === "valider" && (
                   <td className="px-3 py-2 text-xs">
                     {r.confirmePar ? (
@@ -140,7 +153,7 @@ export function TableRattachements({ mode, rows, peutAgir }: { mode: "confirmer"
             ))}
           </tbody>
         </table>
-      </div>
+      </TableCartesCpt>
 
       {peutAgir && mode === "confirmer" && (
         <div className="flex flex-wrap items-end gap-3" data-rattachements-confirmer>
@@ -153,7 +166,7 @@ export function TableRattachements({ mode, rows, peutAgir }: { mode: "confirmer"
           <Button
             type="button"
             loading={enCours}
-            disabled={ids.length === 0 || recu.trim() === "" || enCours}
+            disabled={ids.length === 0 || recu.trim() === "" || enCours || !!bloquee}
             data-rattachements-bouton-confirmer
             onClick={() =>
               executer(
@@ -172,7 +185,7 @@ export function TableRattachements({ mode, rows, peutAgir }: { mode: "confirmer"
 
       {peutAgir && mode === "valider" && (
         <div className="flex flex-wrap items-end gap-3" data-rattachements-valider>
-          <Button type="button" loading={enCours} disabled={ids.length === 0 || enCours} data-rattachements-bouton-valider onClick={() => executer(() => validerRattachementsCptAction(ids))}>
+          <Button type="button" loading={enCours} disabled={ids.length === 0 || enCours || !!bloquee} data-rattachements-bouton-valider onClick={() => executer(() => validerRattachementsCptAction(ids))}>
             {ids.length === 0 ? "Valider" : `Valider (${ids.length})`}
           </Button>
           <div className="min-w-56 flex-1">
@@ -189,6 +202,11 @@ export function TableRattachements({ mode, rows, peutAgir }: { mode: "confirmer"
             {ids.length === 0 ? "Rejeter" : `Rejeter (${ids.length})`}
           </Button>
         </div>
+      )}
+      {peutAgir && bloquee && (
+        <p data-rattachements-raison className="text-sm font-semibold text-foreground">
+          {bloquee.encaissement} → {bloquee.police} : {bloquee.blocage}
+        </p>
       )}
       {erreur && (
         <p role="alert" data-rattachements-erreur className="text-sm text-danger">

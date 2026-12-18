@@ -1,3 +1,4 @@
+import { ROUTE_A_DECIDER, ROUTES_CONGES } from "backend/client";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { format } from "date-fns";
@@ -6,7 +7,7 @@ import { Badge, Card, EmptyState, PageHeader, StatCard } from "@/components/ui";
 import type { BadgeVariant } from "@/components/ui";
 import { VARIANTE_STATUT_JUSTIFICATION } from "@/components/pointage/justificationStatut";
 import { getSession } from "@/lib/auth";
-import { chargerNavConges } from "@/lib/conges/navigation";
+import { chargerNavConges } from "@/lib/pointage/conges/navigation";
 import { chargerEquipeResponsable } from "@/lib/equipe";
 import { compteurMenuJustificationsSession } from "@/lib/justificationsPointage";
 import { chargerPresenceJour } from "@/lib/presenceJour";
@@ -34,7 +35,7 @@ export default async function MonEquipePage({ searchParams }: { searchParams: Pr
   if (!session) redirect("/login");
 
   // Accès : responsable ACTUEL d'au moins un service — revérifié ici, jamais seulement par le menu.
-  const equipe = await chargerEquipeResponsable(session.user.id);
+  const equipe = await chargerEquipeResponsable(session);
   if (equipe.services.length === 0) notFound();
 
   const sp = await searchParams;
@@ -92,13 +93,13 @@ export default async function MonEquipePage({ searchParams }: { searchParams: Pr
           tone="info"
           label="Justifications à décider"
           value={aDecider ?? 0}
-          href="/pointage/justifications"
+          href={ROUTE_A_DECIDER}
         />
       </div>
 
       {congesADecider !== null ? (
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4" data-section="conges-a-decider">
-          <StatCard icon="calendar" tone="info" label="Congés à décider" value={congesADecider} href="/conges/a-decider" />
+          <StatCard icon="calendar" tone="info" label="Congés à décider" value={congesADecider} href={ROUTES_CONGES.aDecider} />
         </div>
       ) : null}
 

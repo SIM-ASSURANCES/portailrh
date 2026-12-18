@@ -1,3 +1,4 @@
+import { ROUTES_CONGES } from "backend/client";
 import Link from "next/link";
 
 import { Icon } from "@/components/icons";
@@ -7,6 +8,7 @@ import { getAccessibleModules, getSession, hasPermission, isAdmin } from "@/lib/
 import { DEMANDES_A_TRAITER_FINANCE_WHERE, getServicesSansResponsable, prisma, getMesRetoursADeclarer } from "backend";
 import { explicationServicesSansResponsable } from "@/components/admin/ServicesSansResponsableBanniere";
 import { getTopbarAlert } from "@/lib/topbarAlerts";
+import { estResponsableDecideur } from "@/lib/pointage/responsable";
 import { DashboardNotificationsSection, type DashboardAlertItem } from "@/components/dashboard/DashboardNotificationsSection";
 
 /**
@@ -89,33 +91,26 @@ function getModuleCardState(moduleKey: string, session: { permissions: string[] 
     if (hasPermission(session, "pointage.consulter_historique")) {
       return { href: "/pointage/historique", reason: "no_access" };
     }
+    // Congés (fusionnés dans ce module) : « Aucun accès » (jamais « Bientôt disponible ») sans permission, y compris pour l'Admin.
+    if (hasPermission(session, "pointage.demander_conge")) return { href: ROUTES_CONGES.mesConges, reason: "no_access" };
+    if (hasPermission(session, "pointage.valider_conge")) return { href: ROUTES_CONGES.aDecider, reason: "no_access" };
+    if (hasPermission(session, "pointage.consulter_conges")) return { href: ROUTES_CONGES.toutes, reason: "no_access" };
+    if (estResponsableDeService) return { href: ROUTES_CONGES.aDecider, reason: "no_access" };
     return { href: null, reason: "no_access" };
   }
   if (moduleKey === "feedback") {
     return { href: "/feedback/nouveau", reason: "no_access" };
   }
-  // Module Encaissements : accueil réservé à `enc.consulter` (sinon « Aucun accès », jamais « Bientôt disponible »).
-  if (moduleKey === "encaissements") {
-    return { href: hasPermission(session, "enc.consulter") ? "/encaissements" : null, reason: "no_access" };
-  }
   // Gestion Compta : accueil réservé à `cpt.consulter` (sinon « Aucun accès », jamais « Bientôt disponible »).
   if (moduleKey === "compta") {
     return { href: hasPermission(session, "cpt.consulter") ? "/compta" : null, reason: "no_access" };
-  }
-  // Congés : « Aucun accès » (jamais « Bientôt disponible ») sans permission, y compris pour l'Admin.
-  if (moduleKey === "conges") {
-    if (hasPermission(session, "conges.soumettre")) return { href: "/conges", reason: "no_access" };
-    if (hasPermission(session, "conges.valider_rh")) return { href: "/conges/a-decider", reason: "no_access" };
-    if (hasPermission(session, "conges.consulter_tous")) return { href: "/conges/toutes", reason: "no_access" };
-    if (estResponsableDeService) return { href: "/conges/a-decider", reason: "no_access" };
-    return { href: null, reason: "no_access" };
   }
   return { href: null, reason: "coming_soon" };
 }
 
 /**
  * Filigrane logo des cartes "Vos accès" — même technique que
- * `FeedbackHero()` (`app/feedback/page.tsx` : SVG `BRAND_ICON_PATHS`,
+ * `FeedbackHero()` (`(dashboard)/feedback/page.tsx` : SVG `BRAND_ICON_PATHS`,
  * `fill="currentColor"`, très pâle, débordant en haut à droite d'un
  * conteneur `relative overflow-hidden`), mais volontairement réduit
  * (`size-24 sm:size-32` contre `size-56 sm:size-72` sur le hero) : ces
@@ -146,7 +141,7 @@ export default async function DashboardHomePage({
   const session = await getSession();
   const modules = await getAccessibleModules(session);
   // Responsable d'au moins un service : « À décider » des congés et permissions sans permission de module.
-  const estResponsableDeService = session ? (await prisma.service.count({ where: { responsableId: session.user.id } })) > 0 : false;
+  const estResponsableDeService = session ? await estResponsableDecideur(session) : false;
   const moduleCards = modules.map((module_) => ({
     ...module_,
     ...getModuleCardState(module_.key, session, estResponsableDeService),
@@ -345,9 +340,6 @@ export default async function DashboardHomePage({
           variant="error"
           message="Vous n'avez pas la permission de modérer les feedbacks."
         />
-      ) : null}
-      {error === "acces_refuse_encaissements" ? (
-        <ToastOnMount variant="error" message="Vous n'avez pas accès au module Encaissements." />
       ) : null}
       {error === "acces_refuse_compta" ? (
         <ToastOnMount variant="error" message="Vous n'avez pas accès au module Gestion Compta." />

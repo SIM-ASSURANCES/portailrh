@@ -30,6 +30,7 @@ export function formaterDateHeureCpt(date: Date | null | undefined): string {
 
 /** Type d'anomalie (`CptAnomalie.type`) → phrase courte. Un type inconnu s'affiche tel quel. */
 export const LIBELLE_ANOMALIE_PRODUCTION: Record<string, string> = {
+  CONTRAT_A_CREER: "Contrat à créer (signalé par le commercial)",
   NUM_POLICE_MANQUANT: "Numéro de police manquant",
   PRODUIT_MANQUANT: "Produit manquant",
   PRODUIT_INCONNU: "Produit inconnu",
@@ -54,6 +55,14 @@ export const LIBELLE_ANOMALIE_PRODUCTION: Record<string, string> = {
   SAISIE_APRES_CLOTURE: "Ligne dans un mois clôturé",
   CONTRAT_DIFFERENT_DU_FICHIER: "Contrat différent du fichier",
   ACTE_A_TRAITER: "Acte à traiter",
+  ACTE_INCOHERENT: "Acte incohérent, non appliqué",
+  ACTE_DIFFERENT_DU_FICHIER: "Acte différent du fichier",
+  ACTE_ECHEANCIER_A_VERIFIER: "Échéancier à vérifier après un acte",
+  ACTE_PERIODE_CLOTUREE: "Acte à effet dans un mois clôturé, appliqué à l'ouverture",
+  ACTE_MONTANT_ANNULATION: "Montant d'annulation différent",
+  RISTOURNE_A_RENDRE: "Ristourne à rendre au client",
+  ACTE_EN_ATTENTE: "Acte en attente de sa date d'effet",
+  PAIEMENT_DECLARE_SUR_ACTE: "Paiement déclaré sur un acte, à prouver",
   ACTE_SANS_CONTRAT: "Acte sur une police inconnue",
   ECHEANCIER_NON_GENERE: "Échéancier non généré",
   MONTANTS_NON_ENREGISTRABLES: "Montants non enregistrables",

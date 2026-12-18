@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { PERMISSIONS_CATALOGUE, ROLES_CIBLES } from "./rolesCibles";
+import { PERMISSIONS_CONGES, PERMISSIONS_CONGES_DEMANDE } from "./pointagePermissions";
 import {
   COUPLES_INTERDITS,
   DESCRIPTIONS,
@@ -25,10 +26,10 @@ describe("rolesCibles : cohérence", () => {
     }
   });
 
-  it("le catalogue compte 71 permissions et 14 rôles", () => {
-    expect(PERMISSIONS_CATALOGUE).toHaveLength(71);
-    expect(ROLES_CIBLES).toHaveLength(14);
-    expect(ROLES_CIBLES.reduce((n, r) => n + r.permissions.length, 0)).toBe(106);
+  it("le catalogue compte 68 permissions et 11 rôles", () => {
+    expect(PERMISSIONS_CATALOGUE).toHaveLength(68);
+    expect(ROLES_CIBLES).toHaveLength(11);
+    expect(ROLES_CIBLES.reduce((n, r) => n + r.permissions.length, 0)).toBe(125);
   });
 
   it("aucun couple interdit n'est porté", () => {
@@ -46,7 +47,7 @@ describe("rolesCibles : cohérence", () => {
 
   it("un rôle Administrateur ne reçoit des Congés que le droit de demande", () => {
     const admin = ROLES_CIBLES.find((r) => r.estAdmin)!;
-    expect(admin.permissions.filter((k) => k.startsWith("conges."))).toEqual([]);
+    expect(admin.permissions.filter((k) => PERMISSIONS_CONGES.some((p) => p.key === k && !PERMISSIONS_CONGES_DEMANDE.includes(k)))).toEqual([]);
   });
 });
 
@@ -82,7 +83,7 @@ describe("docs/roles-et-permissions.md", () => {
 
   it("le décompte par module est cohérent", () => {
     const total = Object.values(decompteCatalogueParModule()).reduce((a, b) => a + b, 0);
-    expect(total).toBe(71);
+    expect(total).toBe(68);
     const dg = ROLES_CIBLES.find((r) => r.name === "DG")!;
     expect(Object.values(decompteParModule(dg)).reduce((a, b) => a + b, 0)).toBe(dg.permissions.length);
   });

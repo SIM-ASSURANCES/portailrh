@@ -19,8 +19,10 @@
 /** Préfixes des routes internes où l'on peut revenir après connexion (pages du portail). */
 export const PREFIXES_RETOUR_INTERNES: readonly string[] = [
   "/pointage",
+  // Anciennes adresses des congés (fusion, lot 4) : un lien d'e-mail ou une notification d'avant la fusion, ouvert sans session, doit revenir sur
+  // la page demandée après la connexion ; la redirection permanente la conduit ensuite sous /pointage/conges.
+  "/conges",
   "/treso",
-  "/encaissements",
   "/admin",
   "/delegations",
   "/feedback",

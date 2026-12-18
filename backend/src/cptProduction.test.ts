@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  indexerReferencesUtiliseesCpt,
   CHAMPS_PRODUCTION_CPT,
   centimesSignes,
   comparerAvecImportPrecedent,
@@ -241,5 +242,27 @@ describe("comparaison avec l'import précédent", () => {
   it("une police répétée dans le fichier n'est comparée qu'une fois", () => {
     const r = comparerAvecImportPrecedent([ligne({ numPolice: "POL-9" }, 2), ligne({ numPolice: "POL-9" }, 3)], new Map());
     expect(r.nouvelles).toHaveLength(1);
+  });
+});
+
+describe("C-82 — une référence déclarée sur la ligne d'un acte compte comme celle d'une affaire nouvelle", () => {
+  const reference = "T_ABCDEFGHIJKL";
+  const l = ligne({ referencePaiement: reference, numPolice: "POL-2" });
+  const alerte = (declarations: { numPolice: string; reference: string | null }[], enSaisie = false) =>
+    controlerLigneProduction(l, contexte({ referencesUtilisees: indexerReferencesUtiliseesCpt(declarations), enSaisie })).find((x) => x.code === "REFERENCE_DEJA_UTILISEE");
+
+  it("même alerte, même gravité, que la référence vienne d'un contrat ou d'un acte d'une autre police", () => {
+    // L'index ne garde pas l'origine : la ligne d'acte de POL-1 donne exactement l'entrée d'un contrat POL-1.
+    const parContrat = alerte([{ numPolice: "POL-1", reference }]);
+    const parContratEtActe = alerte([{ numPolice: "POL-1", reference: null }, { numPolice: "POL-1", reference }]);
+    expect(parContrat?.gravite).toBe("ALERTE");
+    expect(parContratEtActe).toEqual(parContrat);
+    expect(alerte([{ numPolice: "POL-1", reference }], true)?.gravite).toBe("BLOQUANT");
+  });
+
+  it("une police ne compte qu'une fois ; la référence de la police elle-même n'alerte pas ; sans référence, rien", () => {
+    expect(indexerReferencesUtiliseesCpt([{ numPolice: "POL-1", reference }, { numPolice: "POL-1", reference }]).get(reference)).toEqual(["POL-1"]);
+    expect(alerte([{ numPolice: "POL-2", reference }])).toBeUndefined();
+    expect(alerte([{ numPolice: "POL-1", reference: null }])).toBeUndefined();
   });
 });

@@ -840,21 +840,6 @@ export async function supprimerUtilisateurAction(
     signalementsRetourEmis,
     signalementsRetourResolus,
     reinitialisationsEffectuees,
-    encAudits,
-    encMisesEnService,
-    encParametresModifies,
-    encPiecesDeposees,
-    encBranchesCreees,
-    encBeneficiairesHonorairesCrees,
-    encPartenairesCrees,
-    encPartenairesMajs,
-    encTauxControleMajs,
-    encImportsFaits,
-    encImportsValides,
-    encEncaissementsSaisis,
-    encEncaissementsConfirmes,
-    encEncaissementsNonRecus,
-    encSignalementsTraites,
     cptAudits,
     cptMisesEnService,
     cptParametresModifies,
@@ -869,11 +854,22 @@ export async function supprimerUtilisateurAction(
     cptEncaissementsCrees,
     cptTransfertsCrees,
     cptChequesCrees,
+    cptRemisesFaites,
     cptRattachementsFaits,
     cptRelancesFaites,
     cptPromessesCreees,
     cptLignesTaxeCreees,
     cptDeclarationsTcaFaites,
+    cptLignesRemunerationCreees,
+    cptDecisionsRemunerationPrises,
+    cptReglementsPartenaireSaisis,
+    cptCompensationsFaites,
+    cptAnnulationsRemunerationFaites,
+    cptAnnulationsRattachementFaites,
+    cptTraitementsAnomalieFaits,
+    cptCreancesTropVerseCreees,
+    cptRecuperationsTropVerseFaites,
+    cptAlertesEcartTraitees,
     justificationsDecidees,
     lignesSoumisesAuDG,
     lignesDecideesParDG,
@@ -920,25 +916,6 @@ export async function supprimerUtilisateurAction(
     prisma.signalementRetour.count({ where: { resoluParId: userId } }),
     // Journal de la réinitialisation à usage unique (jamais purgé) : le compte du DG qui l'a déclenchée n'est plus supprimable.
     prisma.reinitialisationSysteme.count({ where: { effectueeParId: userId } }),
-    // Module Encaissements : 4 relations vers User, toutes en RESTRICT (docs/encaissements-conception.md §5.1).
-    prisma.encAudit.count({ where: { userId } }),
-    prisma.encMiseEnService.count({ where: { activeeParId: userId } }),
-    prisma.encParametre.count({ where: { majParId: userId } }),
-    prisma.encPieceJointe.count({ where: { deposeeParId: userId } }),
-    // Module Encaissements (paramètres V2) : 5 relations vers User supplémentaires — `creeParId` d'EncBeneficiaireHonoraires
-    // est nullable (nul uniquement pour la ligne NOVELIA posée par la migration, jamais par un compte réel).
-    prisma.encBranche.count({ where: { creeParId: userId } }),
-    prisma.encBeneficiaireHonoraires.count({ where: { creeParId: userId } }),
-    prisma.encPartenaire.count({ where: { creeParId: userId } }),
-    prisma.encPartenaire.count({ where: { majParId: userId } }),
-    prisma.encTauxControle.count({ where: { majParId: userId } }),
-    // Import F1 (commit 4c) : 6 relations vers User supplémentaires.
-    prisma.encImport.count({ where: { importeParId: userId } }),
-    prisma.encImport.count({ where: { valideParId: userId } }),
-    prisma.encEncaissement.count({ where: { saisiParId: userId } }),
-    prisma.encEncaissement.count({ where: { confirmeParId: userId } }),
-    prisma.encEncaissement.count({ where: { nonRecuParId: userId } }),
-    prisma.encSignalement.count({ where: { traiteParId: userId } }),
     // Module Gestion Compta (GC-1e, W8) : 5 relations vers User, toutes en RESTRICT (docs/compta-conception.md §3).
     prisma.cptAudit.count({ where: { userId } }),
     prisma.cptMiseEnService.count({ where: { activeeParId: userId } }),
@@ -950,12 +927,15 @@ export async function supprimerUtilisateurAction(
     // GC-3 : production (4 relations vers User, toutes en RESTRICT).
     prisma.cptContrat.count({ where: { creeParId: userId } }),
     prisma.cptActe.count({ where: { creeParId: userId } }),
+    prisma.cptActeAttente.count({ where: { creeParId: userId } }),
     prisma.cptImport.count({ where: { creeParId: userId } }),
     prisma.cptAnomalie.count({ where: { traiteeParId: userId } }),
     // GC-4 : encaissements, virements internes et chèques (3 relations vers User, toutes en RESTRICT).
     prisma.cptEncaissement.count({ where: { creeParId: userId } }),
     prisma.cptTransfertInterne.count({ where: { creeParId: userId } }),
-    prisma.cptCheque.count({ where: { creeParId: userId } }),
+    prisma.cptCheque.count({ where: { OR: [{ creeParId: userId }, { impayeParId: userId }] } }),
+    // GC-4f : remises en banque (RESTRICT).
+    prisma.cptRemise.count({ where: { creeParId: userId } }),
     prisma.cptRattachement.count({
       where: { OR: [{ proposeParId: userId }, { confirmeParId: userId }, { valideParId: userId }, { rejeteParId: userId }] },
     }),
@@ -965,6 +945,17 @@ export async function supprimerUtilisateurAction(
     // Gestion Compta GC-8 : lignes de taxe créées, déclarations et paiements de TCA (RESTRICT).
     prisma.cptLigneTaxe.count({ where: { creeParId: userId } }),
     prisma.cptDeclarationTca.count({ where: { OR: [{ declareParId: userId }, { payeParId: userId }] } }),
+    // Gestion Compta GC-9 : lignes de rémunération, décisions de mode de règlement, règlements et compensations (RESTRICT).
+    prisma.cptLigneRemuneration.count({ where: { creeParId: userId } }),
+    prisma.cptDecisionModeRemuneration.count({ where: { creeParId: userId } }),
+    prisma.cptReglementPartenaire.count({ where: { creeParId: userId } }),
+    prisma.cptCompensation.count({ where: { valideeParId: userId } }),
+    prisma.cptAnnulationRemuneration.count({ where: { creeParId: userId } }),
+    prisma.cptAnnulationRattachement.count({ where: { creeParId: userId } }),
+    prisma.cptTraitementAnomalie.count({ where: { traiteeParId: userId } }),
+    prisma.cptTropVerse.count({ where: { creeParId: userId } }),
+    prisma.cptRecuperationTropVerse.count({ where: { creeParId: userId } }),
+    prisma.cptAlerteControle.count({ where: { traiteeParId: userId } }),
     // Pointage V2 : justifications de retard / départ anticipé décidées par ce compte (RESTRICT).
     prisma.justificationPointage.count({ where: { decideurId: userId } }),
     // Soumission au DG ligne par ligne (2026-10-10) : 2 relations vers User supplémentaires (SET NULL en base).
@@ -1023,22 +1014,6 @@ export async function supprimerUtilisateurAction(
   if (signalementsRetourResolus > 0)
     blocages.push(`résolu ${signalementsRetourResolus} signalement(s) d'erreur sur un retour de caisse`);
   if (reinitialisationsEffectuees > 0) blocages.push("déclenché la réinitialisation avant mise en production (journal d'audit permanent)");
-  if (encAudits > 0) blocages.push(`${encAudits} entrée(s) dans le journal d'audit des encaissements`);
-  if (encMisesEnService > 0) blocages.push("mis le module Encaissements en service");
-  if (encParametresModifies > 0) blocages.push(`modifié ${encParametresModifies} paramètre(s) des encaissements`);
-  if (encPiecesDeposees > 0) blocages.push(`déposé ${encPiecesDeposees} pièce(s) jointe(s) des encaissements`);
-  if (encBranchesCreees > 0) blocages.push(`créé ${encBranchesCreees} branche(s) des encaissements`);
-  if (encBeneficiairesHonorairesCrees > 0)
-    blocages.push(`créé ${encBeneficiairesHonorairesCrees} ligne(s) de bénéficiaire des honoraires (encaissements)`);
-  if (encPartenairesCrees > 0) blocages.push(`créé ${encPartenairesCrees} partenaire(s) des encaissements`);
-  if (encPartenairesMajs > 0) blocages.push(`modifié ${encPartenairesMajs} partenaire(s) des encaissements`);
-  if (encTauxControleMajs > 0) blocages.push(`modifié ${encTauxControleMajs} taux de contrôle des encaissements`);
-  if (encImportsFaits > 0) blocages.push(`importé ${encImportsFaits} fichier(s) (encaissements)`);
-  if (encImportsValides > 0) blocages.push(`validé ${encImportsValides} import(s) (encaissements)`);
-  if (encEncaissementsSaisis > 0) blocages.push(`saisi ${encEncaissementsSaisis} encaissement(s)`);
-  if (encEncaissementsConfirmes > 0) blocages.push(`confirmé ${encEncaissementsConfirmes} encaissement(s)`);
-  if (encEncaissementsNonRecus > 0) blocages.push(`déclaré ${encEncaissementsNonRecus} encaissement(s) non reçu(s)`);
-  if (encSignalementsTraites > 0) blocages.push(`traité ${encSignalementsTraites} signalement(s) (encaissements)`);
   if (cptAudits > 0) blocages.push(`${cptAudits} entrée(s) dans le journal d'audit de Gestion Compta`);
   if (cptMisesEnService > 0) blocages.push("mis le module Gestion Compta en service");
   if (cptParametresModifies > 0) blocages.push(`modifié ${cptParametresModifies} paramètre(s) de Gestion Compta`);
@@ -1052,12 +1027,23 @@ export async function supprimerUtilisateurAction(
   if (cptAnomaliesTraitees > 0) blocages.push(`traité ${cptAnomaliesTraitees} anomalie(s) de Gestion Compta`);
   if (cptEncaissementsCrees > 0) blocages.push(`saisi ou importé ${cptEncaissementsCrees} encaissement(s) de Gestion Compta`);
   if (cptTransfertsCrees > 0) blocages.push(`rapproché ${cptTransfertsCrees} virement(s) interne(s) de Gestion Compta`);
-  if (cptChequesCrees > 0) blocages.push(`enregistré ${cptChequesCrees} chèque(s) de Gestion Compta`);
+  if (cptChequesCrees > 0) blocages.push(`enregistré ou déclaré impayé ${cptChequesCrees} chèque(s) de Gestion Compta`);
+  if (cptRemisesFaites > 0) blocages.push(`enregistré ${cptRemisesFaites} remise(s) en banque de Gestion Compta`);
   if (cptRattachementsFaits > 0) blocages.push(`proposé, confirmé, validé ou rejeté ${cptRattachementsFaits} rattachement(s) de Gestion Compta`);
   if (cptRelancesFaites > 0) blocages.push(`enregistré ${cptRelancesFaites} relance(s) de Gestion Compta`);
   if (cptPromessesCreees > 0) blocages.push(`enregistré ${cptPromessesCreees} promesse(s) de paiement de Gestion Compta`);
   if (cptLignesTaxeCreees > 0) blocages.push(`créé ${cptLignesTaxeCreees} ligne(s) de taxe de Gestion Compta`);
   if (cptDeclarationsTcaFaites > 0) blocages.push(`déclaré ou payé ${cptDeclarationsTcaFaites} déclaration(s) de TCA de Gestion Compta`);
+  if (cptLignesRemunerationCreees > 0) blocages.push(`créé ${cptLignesRemunerationCreees} ligne(s) de rémunération de Gestion Compta`);
+  if (cptDecisionsRemunerationPrises > 0) blocages.push(`décidé ${cptDecisionsRemunerationPrises} mode(s) de règlement de rémunération dans Gestion Compta`);
+  if (cptReglementsPartenaireSaisis > 0) blocages.push(`enregistré ${cptReglementsPartenaireSaisis} règlement(s) de partenaire de Gestion Compta`);
+  if (cptCompensationsFaites > 0) blocages.push(`validé ${cptCompensationsFaites} compensation(s) de Gestion Compta`);
+  if (cptAnnulationsRemunerationFaites > 0) blocages.push(`annulé ${cptAnnulationsRemunerationFaites} règlement(s) ou compensation(s) de Gestion Compta`);
+  if (cptAnnulationsRattachementFaites > 0) blocages.push(`annulé ${cptAnnulationsRattachementFaites} rattachement(s) de Gestion Compta`);
+  if (cptTraitementsAnomalieFaits > 0) blocages.push(`traité ${cptTraitementsAnomalieFaits} anomalie(s) de Gestion Compta`);
+  if (cptCreancesTropVerseCreees > 0) blocages.push(`créé ${cptCreancesTropVerseCreees} créance(s) trop-versé de Gestion Compta`);
+  if (cptAlertesEcartTraitees > 0) blocages.push(`traité ${cptAlertesEcartTraitees} alerte(s) d'écart de Gestion Compta`);
+  if (cptRecuperationsTropVerseFaites > 0) blocages.push(`enregistré ${cptRecuperationsTropVerseFaites} récupération(s) de trop-versé de Gestion Compta`);
   if (justificationsDecidees > 0)
     blocages.push(`décidé ${justificationsDecidees} justification(s) de retard ou de départ anticipé`);
   if (lignesSoumisesAuDG > 0) blocages.push(`soumis ${lignesSoumisesAuDG} ligne(s) d'article au DG`);

@@ -147,11 +147,6 @@ async function main() {
   verifier("un relevé Wave ne s'importe pas dans le compte d'une banque", msgType.includes("ne peut pas recevoir un relevé de ce type"), msgType);
   verifier("ce refus n'a rien écrit", (await prisma.cptEncaissement.count()) === avant4.enc && (await prisma.cptImport.count()) === avant4.imp);
 
-  await prisma.cptPeriode.create({ data: { mois: new Date("2026-02-01T00:00:00.000Z"), statut: "CLOTUREE", clotureeParId: user.id, clotureeAt: new Date() } });
-  const rClos = await importer("RELEVE_WAVE_BUSINESS", wave.id, fichier(ENTETE_WAVE, ["2026-02-10 10:00:00,T_FEVR000001,merchant_payment,100,0,100,X,,,"]), user.id);
-  verifier("un mois clôturé : la ligne est rejetée, rien n'est créé", rClos.bilan.encaissementsCrees === 0 && rClos.bilan.lignesRejetees === 1);
-  verifier("anomalie « PERIODE_CLOTUREE » enregistrée", (await prisma.cptAnomalie.count({ where: { importId: rClos.importId, type: "PERIODE_CLOTUREE" } })) === 1);
-
   const concurrent = fichier(ENTETE_WAVE, ["2026-03-20 10:00:00,T_CONC000001,merchant_payment,777,0,777,X,,,"]);
   const [a, b] = await Promise.allSettled([importer("RELEVE_WAVE_BUSINESS", wave.id, concurrent, user.id), importer("RELEVE_WAVE_BUSINESS", wave.id, concurrent, user.id)]);
   const reussis = [a, b].filter((x) => x.status === "fulfilled").length;
@@ -164,6 +159,22 @@ async function main() {
   const hb = await prisma.cptEncaissement.findMany({ where: { compteId: horsBusiness.id }, orderBy: { dateValeur: "asc" } });
   verifier("le numéro suit l'année de la date de valeur (CPE-2025-000001, puis la suite de 2026)", hb[0].reference === "CPE-2025-000001" && /^CPE-2026-0000\d\d$/.test(hb[1].reference), hb.map((x) => x.reference).join(","));
   verifier("la ligne datée de janvier est signalée « hors période » mais importée", r5.bilan.encaissementsCrees === 2 && (await prisma.cptAnomalie.count({ where: { importId: r5.importId, type: "HORS_PERIODE" } })) === 1);
+
+  // ---------- 5 bis. Ligne d'un mois clôturé (GC-10 10b) : enregistrée à la date du jour, date d'origine gardée ; rien n'est perdu ----------
+  // Fait après la numérotation : clôturer février ferme aussi tous les mois antérieurs.
+  await prisma.cptPeriode.create({ data: { mois: new Date("2026-02-01T00:00:00.000Z"), statut: "CLOTUREE", clotureeParId: user.id, clotureeAt: new Date() } });
+  const rClos = await importer("RELEVE_WAVE_BUSINESS", wave.id, fichier(ENTETE_WAVE, ["2026-02-10 10:00:00,T_FEVR000001,merchant_payment,100,0,100,X,,,"]), user.id);
+  const tardive = await prisma.cptEncaissement.findFirst({ where: { compteId: wave.id, referenceReleve: "T_FEVR000001" } });
+  verifier("un mois clôturé : la ligne est créée, aucune n'est rejetée", rClos.bilan.encaissementsCrees === 1 && rClos.bilan.lignesRejetees === 0);
+  verifier("elle est datée hors du mois clôturé et garde sa date d'origine", tardive?.dateOrigine?.toISOString().slice(0, 10) === "2026-02-10" && tardive.dateValeur > new Date("2026-02-28"), `${tardive?.dateValeur.toISOString()} / ${tardive?.dateOrigine?.toISOString()}`);
+  verifier("anomalie « PERIODE_CLOTUREE » enregistrée sur l'encaissement", (await prisma.cptAnomalie.count({ where: { importId: rClos.importId, type: "PERIODE_CLOTUREE", objetEntite: "ENCAISSEMENT" } })) === 1);
+  let refusBase = "";
+  try {
+    await prisma.cptEncaissement.create({ data: { reference: "CPE-2026-999999", compteId: wave.id, referenceReleve: "DIRECT-CLOS", dateValeur: new Date("2026-02-15"), montant: 1, typeFlux: "ENCAISSEMENT", resteARattacher: 1, creeParId: user.id } });
+  } catch (e) {
+    refusBase = String(e);
+  }
+  verifier("la base refuse une écriture directe datée du mois clôturé", refusBase.includes("CPT_PERIODE_CLOTUREE"));
 
   // ---------- 6. Performance ----------
   if (process.env.COMPTA_PERF === "1") {

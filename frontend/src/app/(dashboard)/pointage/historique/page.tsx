@@ -3,6 +3,7 @@ import { getSession, hasPermission } from "@/lib/auth";
 import { LIBELLE_STATUT_JUSTIFICATION, peutSoumettreJustification, prisma } from "backend";
 import { PageHeader, StatCard } from "@/components/ui";
 import { HistoriqueFilters } from "./HistoriqueFilters";
+import { HistoriqueConges } from "./HistoriqueConges";
 
 import { Icon } from "@/components/icons";
 import { AbsencesTable, PointagesTable, type AbsenceRow, type PointageRow } from "./HistoriqueTables";
@@ -310,6 +311,9 @@ export default async function PointageHistoriquePage({ searchParams }: Historiqu
           <AbsencesTable absences={absences} />
         </div>
       ) : null}
+
+      {/* Jours de congé (lecture seule, fusion lot 5) : mêmes fonctions que « Présence du jour » et « Mon équipe ». */}
+      {showAbsences ? <HistoriqueConges userId={session.user.id} du={du} au={au} /> : null}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { dateReconnaissanceCpt } from "./cptCloture";
 import type { Prisma } from "./generated/prisma/client";
 import { ecrireAudit } from "./cptAudit";
 import { enCentimesEcheancier, texteDepuisCentimes } from "./cptEcheancier";
@@ -27,6 +28,7 @@ import {
   tauxApplicableCpt,
   type AvanceTaxeCpt,
 } from "./cptTaxe";
+import { RATTACHEMENT_VALIDE_CPT } from "./cptRattachementActif";
 
 // Aucun import d'`enc*` ou de `treso*` (règle d'indépendance du module).
 
@@ -67,6 +69,18 @@ export async function dernierMoisDeclareCpt(db: CptTaxeDb): Promise<string | nul
   return derniere ? jour(derniere.mois) : null;
 }
 
+/** Dernier mois clôturé (AAAA-MM-01), `null` s'il n'y en a pas. */
+export async function dernierMoisClotureCpt(db: CptTaxeDb): Promise<string | null> {
+  const derniere = await db.cptPeriode.findFirst({ where: { statut: "CLOTUREE" }, orderBy: { mois: "desc" }, select: { mois: true } });
+  return derniere ? jour(derniere.mois) : null;
+}
+
+/** Dernier mois qui ne reçoit plus de ligne de taxe : le plus récent des mois déclarés et clôturés (GC-10 10b). */
+export async function dernierMoisFermeTaxeCpt(db: CptTaxeDb): Promise<string | null> {
+  const [declare, cloture] = await Promise.all([dernierMoisDeclareCpt(db), dernierMoisClotureCpt(db)]);
+  return [declare, cloture].reduce<string | null>((max, m) => (m && (!max || m > max) ? m : max), null);
+}
+
 export async function chargerTauxTcaCpt(db: CptTaxeDb): Promise<TauxTcaLigne[]> {
   const lignes = await db.cptTauxTca.findMany({ select: { id: true, branche: true, produitCode: true, natureContrat: true, taux: true, dateEffet: true } });
   return lignes.map((l) => ({ id: l.id, branche: l.branche as BrancheCpt, produitCode: l.produitCode, natureContrat: l.natureContrat as NatureContratCpt | null, taux: l.taux.toFixed(6), dateEffet: jour(l.dateEffet) }));
@@ -89,17 +103,17 @@ export async function appliquerTaxeRattachementsCpt(db: CptTaxeDb, rattachementI
   const bilan: BilanTaxeRattachementCpt = { lignesCreees: 0, dejaTaxes: 0, sansTaux: [] };
   if (rattachementIds.length === 0) return bilan;
   await verrouillerTaxeCpt(db);
-  const [dernierMois, referentiel] = await Promise.all([dernierMoisDeclareCpt(db), chargerTauxTcaCpt(db)]);
+  const [dernierMois, referentiel] = await Promise.all([dernierMoisFermeTaxeCpt(db), chargerTauxTcaCpt(db)]);
 
   const rattachements = await db.cptRattachement.findMany({
-    where: { id: { in: [...new Set(rattachementIds)] }, statut: "VALIDE" },
+    where: { ...RATTACHEMENT_VALIDE_CPT, id: { in: [...new Set(rattachementIds)] } },
     orderBy: [{ valideAt: "asc" }, { id: "asc" }],
     select: {
       id: true,
       montant: true,
       encaissementId: true,
       echeanceId: true,
-      encaissement: { select: { dateValeur: true } },
+      encaissement: { select: { dateValeur: true, dateOrigine: true } },
       echeance: {
         select: {
           montantDu: true,
@@ -123,7 +137,8 @@ export async function appliquerTaxeRattachementsCpt(db: CptTaxeDb, rattachementI
       branche: contrat.produit.branche as BrancheCpt,
       produitCode: contrat.produit.code,
       natureContrat: contrat.natureContrat as NatureContratCpt,
-      date: dateValeur,
+      // GC-10 10b : le taux est celui du jour du paiement (date d'origine d'une ligne arrivée après clôture).
+      date: jour(dateReconnaissanceCpt(r.encaissement)),
       tauxContrat: contrat.tauxTcaContrat ? contrat.tauxTcaContrat.toFixed(6) : null,
     });
 
@@ -203,7 +218,7 @@ export async function appliquerTaxeRattachementsCpt(db: CptTaxeDb, rattachementI
 /** Rattachements VALIDÉS sans ligne de taxe (taux manquant à leur validation) : à rejouer une fois le taux saisi. */
 export async function rattraperTaxesManquantesCpt(db: CptTaxeDb, p: ParametresTaxeCpt, limite = 500): Promise<BilanTaxeRattachementCpt> {
   const ids = await db.cptRattachement.findMany({
-    where: { statut: "VALIDE", lignesTaxe: { none: { origine: "RATTACHEMENT" } } },
+    where: { ...RATTACHEMENT_VALIDE_CPT, lignesTaxe: { none: { origine: "RATTACHEMENT" } } },
     orderBy: [{ valideAt: "asc" }, { id: "asc" }],
     take: limite,
     select: { id: true },
@@ -227,13 +242,17 @@ export async function taxerEncaissementCpt(
   if (!e.contratId === !e.produitCode) return { ok: false, message: "Indiquez le contrat OU le produit de l'encaissement." };
   await verrouillerTaxeCpt(db);
   await db.$queryRaw`SELECT "id" FROM "CptEncaissement" WHERE "id" = ${e.encaissementId} FOR UPDATE`;
-  const enc = await db.cptEncaissement.findUnique({ where: { id: e.encaissementId }, select: { id: true, montant: true, montantPasUnePrime: true, dateValeur: true, typeFlux: true } });
+  const enc = await db.cptEncaissement.findUnique({ where: { id: e.encaissementId }, select: { id: true, montant: true, montantPasUnePrime: true, dateValeur: true, dateOrigine: true, typeFlux: true } });
   if (!enc) return { ok: false, message: "Encaissement introuvable." };
   if (enc.typeFlux !== "ENCAISSEMENT") return { ok: false, message: "Seul un encaissement (crédit) peut être taxé." };
   if (await db.cptLigneTaxe.findFirst({ where: { encaissementId: enc.id, origine: "AVANCE" }, select: { id: true } })) {
     return { ok: false, message: "La taxe de cet encaissement a déjà été calculée." };
   }
-  const valide = await db.cptRattachement.aggregate({ where: { encaissementId: enc.id, statut: "VALIDE" }, _sum: { montant: true } });
+  // C-83 : la taxe d'un rattachement annulé reste « à régulariser » sur cet argent : on ne la calcule pas une seconde fois par une avance.
+  if (await db.cptLigneTaxe.findFirst({ where: { encaissementId: enc.id, rattachement: { annulation: { isNot: null } } }, select: { id: true } })) {
+    return { ok: false, message: "La taxe d'un rattachement annulé de cet encaissement reste à régulariser : aucune avance n'est calculée." };
+  }
+  const valide = await db.cptRattachement.aggregate({ where: { ...RATTACHEMENT_VALIDE_CPT, encaissementId: enc.id }, _sum: { montant: true } });
   const base = baseAvanceCpt(centimes(enc.montant), centimes(enc.montantPasUnePrime)) - centimes(valide._sum.montant);
 
   let branche: BrancheCpt;
@@ -257,11 +276,11 @@ export async function taxerEncaissementCpt(
     natureContrat = e.natureContrat ?? null;
   }
   const dateValeur = jour(enc.dateValeur);
-  const taux = tauxApplicableCpt(await chargerTauxTcaCpt(db), { branche, produitCode, natureContrat, date: dateValeur, tauxContrat });
+  const taux = tauxApplicableCpt(await chargerTauxTcaCpt(db), { branche, produitCode, natureContrat, date: jour(dateReconnaissanceCpt(enc)), tauxContrat });
   const calcul = calculerAvanceCpt(base, taux?.taux ?? null);
   if (!calcul.ok) return { ok: false, message: calcul.motif === "TAUX_MANQUANT" ? MESSAGE_TAUX_MANQUANT_CPT : "Rien à taxer : tout le montant est déjà rattaché ou classé « pas une prime »." };
 
-  const mois = moisImputationLigneCpt(dateValeur, await dernierMoisDeclareCpt(db));
+  const mois = moisImputationLigneCpt(dateValeur, await dernierMoisFermeTaxeCpt(db));
   const creee = await db.cptLigneTaxe.create({
     data: {
       origine: "AVANCE",
@@ -300,7 +319,7 @@ const dateMois = (mois: string) => new Date(`${mois}T00:00:00.000Z`);
 /** Rattachements VALIDÉS dont la taxe manque faute de taux (aucune ligne RATTACHEMENT), valorisés au plus tard le mois indiqué. */
 export function rattachementsSansTauxWhere(moisMax?: string): Prisma.CptRattachementWhereInput {
   return {
-    statut: "VALIDE",
+    ...RATTACHEMENT_VALIDE_CPT,
     lignesTaxe: { none: { origine: "RATTACHEMENT" } },
     ...(moisMax ? { encaissement: { dateValeur: { lt: dateMois(moisSuivantCpt(moisMax)) } } } : {}),
   };
@@ -340,9 +359,12 @@ export async function chargerCalculMoisCpt(db: CptTaxeDb, mois: string, maintena
     anterieures: anterieures.map((d) => ({ mois: jour(d.mois), montantAPayer: centimes(d.montantAPayer), quittanceMontant: d.quittanceMontant ? centimes(d.quittanceMontant) : null })),
     creditsOuverts: credits.map((c) => ({ id: c.id, montant: centimes(c.montant) })),
   });
+  const cloture = declaration ? null : await db.cptPeriode.findFirst({ where: { mois: { gte: dateM }, statut: "CLOTUREE" }, select: { id: true } });
   const refus = declaration
     ? "Ce mois est déjà déclaré."
-    : refusDeclarationMoisCpt({
+    : cloture
+      ? "Ce mois est clôturé : aucune déclaration ne peut plus y être enregistrée."
+      : refusDeclarationMoisCpt({
         mois,
         moisCourant: `${maintenant.toISOString().slice(0, 7)}-01`,
         dernierMoisDeclare: dernier,
@@ -373,7 +395,7 @@ export async function listerTauxManquantsCpt(db: CptTaxeDb, limite = 100): Promi
       select: {
         id: true,
         montant: true,
-        encaissement: { select: { dateValeur: true, reference: true } },
+        encaissement: { select: { dateValeur: true, dateOrigine: true, reference: true } },
         echeance: { select: { contrat: { select: { numPolice: true, produit: { select: { code: true } } } } } },
       },
     }),
@@ -383,7 +405,7 @@ export async function listerTauxManquantsCpt(db: CptTaxeDb, limite = 100): Promi
     lignes: lignes.map((l) => ({
       rattachementId: l.id,
       montant: l.montant.toFixed(2),
-      dateValeur: jour(l.encaissement.dateValeur),
+      dateValeur: jour(dateReconnaissanceCpt(l.encaissement)),
       numPolice: l.echeance.contrat.numPolice,
       produit: l.echeance.contrat.produit.code,
       encaissementReference: l.encaissement.reference,
@@ -463,6 +485,10 @@ export async function enregistrerPaiementTcaCpt(db: CptTaxeDb, e: { declarationI
   if (!d) return { ok: false, message: "Déclaration introuvable." };
   if (d.statut !== "DECLAREE") return { ok: false, message: "Cette déclaration est déjà payée." };
   const v = valide.valeur;
+  if (await db.cptPeriode.findFirst({ where: { mois: { gte: new Date(`${v.datePaiement.slice(0, 7)}-01T00:00:00.000Z`) }, statut: "CLOTUREE" }, select: { id: true } })) {
+    const message = `Le mois ${v.datePaiement.slice(5, 7)}/${v.datePaiement.slice(0, 4)} est clôturé : aucun paiement ne peut y être daté.`;
+    return { ok: false, message, erreurs: { datePaiement: message } };
+  }
   const maj = await db.cptDeclarationTca.updateMany({
     where: { id: d.id, statut: "DECLAREE" },
     data: {
@@ -542,7 +568,7 @@ export interface LigneSuiviContratCpt extends LigneSuiviTaxeCpt {
  * Suivi par contrat pour un mois : taxe émise (échéances du mois), exigible (rattachements validés du mois), payée d'avance et imputée,
  * déclarée, payée. Trois requêtes groupées ; la recherche par numéro de police et la pagination se font sur les contrats concernés.
  */
-export async function chargerSuiviTaxeCpt(db: CptTaxeDb, p: { mois: string; q?: string; page?: number }): Promise<{ total: number; page: number; nbPages: number; lignes: LigneSuiviContratCpt[] }> {
+export async function chargerSuiviTaxeCpt(db: CptTaxeDb, p: { mois: string; q?: string; page?: number; toutes?: boolean }): Promise<{ total: number; page: number; nbPages: number; lignes: LigneSuiviContratCpt[] }> {
   const debut = dateMois(p.mois);
   const fin = dateMois(moisSuivantCpt(p.mois));
   const [emises, taxees] = await Promise.all([
@@ -571,7 +597,8 @@ export async function chargerSuiviTaxeCpt(db: CptTaxeDb, p: { mois: string; q?: 
   const total = contrats.length;
   const nbPages = Math.max(1, Math.ceil(total / TAILLE_PAGE_SUIVI_TAXE_CPT));
   const page = Math.min(Math.max(1, p.page ?? 1), nbPages);
-  const lignes = contrats.slice((page - 1) * TAILLE_PAGE_SUIVI_TAXE_CPT, page * TAILLE_PAGE_SUIVI_TAXE_CPT).map((c) => ({ ...ligneSuiviTaxeCpt(parContrat.get(c.id)!), numPolice: c.numPolice, clientNom: c.client.nom }));
+  // `toutes` : l'export, sur les mêmes lignes que l'écran.
+  const lignes = (p.toutes ? contrats : contrats.slice((page - 1) * TAILLE_PAGE_SUIVI_TAXE_CPT, page * TAILLE_PAGE_SUIVI_TAXE_CPT)).map((c) => ({ ...ligneSuiviTaxeCpt(parContrat.get(c.id)!), numPolice: c.numPolice, clientNom: c.client.nom }));
   return { total, page, nbPages, lignes };
 }
 

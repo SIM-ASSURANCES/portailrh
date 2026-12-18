@@ -20,12 +20,15 @@ export * from "./dashboardFinance";
 export * from "./pointageReporting";
 export * from "./pointage-utils";
 export * from "./justificationPointage";
+export * from "./pointageCircuit";
+export * from "./pointageRoutes";
+export * from "./pointageCircuitDb";
 export * from "./cheminRetour";
 export * from "./planificateur";
 export * from "./journalTechnique";
 export * from "./clotureInitiale";
 export * from "./reinitialisationPointage";
-export * from "./absencesDebut";
+export * from "./pointageAbsence";
 export * from "./reseauLocal";
 export * from "./urlPublique";
 export * from "./equipe";
@@ -54,6 +57,9 @@ export * from "./clotureDemandeDb";
 export * from "./chronoDemande";
 export * from "./retourExterneRattacheDb";
 export * from "./feedback";
+// Limite d'un avis par jour (node:crypto + secret) : serveur uniquement, jamais dans client-safe.
+export * from "./feedbackQuota";
+export * from "./feedbackErreur";
 export * from "./reinitialisation";
 export * from "./reinitialisationClassification";
 export * from "./reinitialisationFichiers";
@@ -61,35 +67,18 @@ export * from "./reinitialisationEtapes";
 export * from "./reinitialisationEtapesDb";
 export * from "./comptesDeTest";
 
-// Module Encaissements : socle technique (séquences, audit, paramètres, permissions). Le moteur de calcul
-// (encCalcul.ts) n'est pas réexporté ici : il est importé directement là où il sert.
-export * from "./encSequence";
-export * from "./encAudit";
-export * from "./encParametres";
-export * from "./encPermissions";
-export * from "./congesPermissions";
-export * from "./congesCalcul";
-export * from "./circuitConge";
-export * from "./congesNotifications";
-export * from "./congesPasse";
-export * from "./congesDb";
-export * from "./congesPointage";
-export * from "./congesVueEnsemble";
-export * from "./congesVueEnsembleDb";
-export * from "./congesRappels";
-export * from "./encReferentiels";
-// F1 (import mensuel du fichier de production) : lecture (4a), règles (4b), application en base (4c) — encCalcul.ts,
-// lui, reste non réexporté (importé directement là où il sert, commentaire ci-dessus).
-export * from "./encImportLecture";
-export * from "./encImportRegles";
-export * from "./encImportApplication";
-// F2 (recherche, fiche police) — commit 5a.
-export * from "./encRecherche";
-export * from "./encSituation";
+export * from "./pointagePermissions";
+export * from "./pointageCongeCalcul";
+export * from "./pointageConge";
+export * from "./pointageNotifications";
+export * from "./pointageCongePasse";
+export * from "./pointageCongeDb";
+export * from "./pointageCongeVueEnsemble";
+export * from "./pointageCongeVueEnsembleDb";
+export * from "./pointageCongeRappels";
 // Gestion Compta (GC-1f) : formats d'import, lecture de tableurs, exports CSV. Les noms sont tous suffixés ou préfixés
-// « Cpt » / « CPT_ » pour ne jamais entrer en collision avec ceux d'Encaissements. `cptAudit` et `cptParametres` ne sont
-// PAS réexportés en bloc : ils ont les mêmes noms qu'`encAudit` et `encParametres` (`ecrireAudit`, `assemblerParametres`…),
-// d'où des ré-exports nommés.
+// « Cpt » / « CPT_ » pour ne pas entrer en collision avec d'autres modules. `cptAudit` et `cptParametres` ne sont PAS réexportés en bloc
+// (`ecrireAudit`, `assemblerParametres`…) : ré-exports nommés.
 export * from "./cptFormatImport";
 export * from "./cptImportLecture";
 export * from "./cptExportCsv";
@@ -108,6 +97,9 @@ export * from "./cptRelancesClientDb";
 export * from "./cptPrevision";
 export * from "./cptPrevisionDb";
 export * from "./cptProduction";
+export * from "./cptActes";
+export * from "./cptActesDb";
+export * from "./cptHistoriqueActes";
 // Application en base d'un bordereau de production (GC-3c) : la fonction finit par « Cpt » (Encaissements exporte déjà `appliquerImportProduction`).
 export * from "./cptImportProduction";
 // Création d'un format d'import à partir d'un fichier d'exemple (GC-3i).
@@ -117,6 +109,9 @@ export * from "./cptReconnaissance";
 export * from "./cptImportReleve";
 export * from "./cptControleReleves";
 export * from "./cptControleRelevesDb";
+// Chèques et espèces (GC-4f) : règles pures et application en base.
+export * from "./cptCaisse";
+export * from "./cptCaisseDb";
 export * from "./cptRapprochement";
 export * from "./cptRattachement";
 export * from "./cptSuiviHebdo";
@@ -125,11 +120,37 @@ export * from "./cptTaxe";
 export * from "./cptTaxeDb";
 export * from "./cptRappelTca";
 export * from "./cptRappelTcaDb";
+// Rémunération des partenaires (GC-9) : moteur pur ; noms finissant par « Cpt ».
+export * from "./cptRemuneration";
+export * from "./cptHonoraires";
+export * from "./cptRemunerationDb";
+export * from "./cptReglementPartenaire";
+export * from "./cptReglementPartenaireDb";
+export * from "./cptCompensation";
+export * from "./cptCompensationDb";
+export * from "./cptAnnulationRemuneration";
+export * from "./cptAnnulationRemunerationDb";
+export * from "./cptTropVerse";
+export * from "./cptTropVerseDb";
+export * from "./cptAnnulationRattachement";
+export * from "./cptAnnulationRattachementDb";
+export * from "./cptDetection";
+export * from "./cptDetectionDb";
+export * from "./cptRattachementActif";
+export * from "./cptEcartRemuneration";
+export * from "./cptEcartRemunerationDb";
+export * from "./cptReleveRemuneration";
+export * from "./cptReleveRemunerationDb";
 export * from "./cptRelancesDb";
 // Traitement des anomalies de l'import (GC-3h) : noms finissant par « Cpt ».
 export * from "./cptAnomalies";
-export { CPT_PERMISSIONS_DEPOT_PIECE_JOINTE } from "./cptPermissions";
-export { CPT_PARAMETRES, chargerParametresCpt, type CptParametresValeurs } from "./cptParametres";
+export * from "./cptContratAbsent";
+// Remise à zéro et mise en service du module (GC-11 11e).
+export * from "./cptMiseEnService";
+export * from "./cptVerificationService";
+export { CPT_PERMISSIONS_DEPOT_PIECE_JOINTE, CPT_ROLES_DEPART, CPT_PERMISSIONS_DG } from "./cptPermissions";
+export { ROLES_CIBLES } from "./rolesCibles";
+export { CPT_PARAMETRES, chargerParametresCpt, modifierParametreCpt, type CptParametresValeurs } from "./cptParametres";
 export { ecrireAudit as ecrireAuditCpt, type CptAuditEntree } from "./cptAudit";
 // Services et responsables (circuit de validation des demandes, 2026-10-06).
 export * from "./services";
@@ -150,11 +171,6 @@ export * from "./circuitReprise";
 export * from "./circuitEvenementsDb";
 export * from "./circuitRepriseDb";
 export * from "./circuitNotifications";
-// Onglet « À vérifier » (traitement des signalements) — commit 5b.
-export * from "./encSignalements";
-export * from "./encConfirmation";
-export * from "./encConfirmationLot";
-export * from "./encSaisie";
 
 // Règles de permissions (extraites de `frontend/src/lib/auth.ts`, voir
 // `permissions.ts` pour le détail du raisonnement).
@@ -164,3 +180,8 @@ export * from "./signature";
 export * from "./signatureDb";
 export * from "./signatureTransaction";
 export * from "./signatureReprise";
+export * from "./cptCloture";
+export * from "./cptClotureDb";
+export * from "./cptListes";
+export * from "./cptPilotage";
+export * from "./cptPilotageDb";

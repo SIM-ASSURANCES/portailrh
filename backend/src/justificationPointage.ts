@@ -7,6 +7,15 @@
 
 import type { StatutJustificationPointage } from "./generated/prisma/enums";
 import { PERMISSION_RH_POINTAGE } from "./pointage-utils";
+import {
+  PERMISSION_DG_REPLI,
+  permissionDuNiveau,
+  refusActeurSurDecideur,
+  resoudreEtapeResponsableRh,
+  resoudreNiveauRH,
+  type RaisonEtapeResponsableNonRequise,
+  type ServiceCollaborateur,
+} from "./pointageCircuit";
 import type { ServiceDuDemandeur } from "./services";
 
 /** Longueurs du motif saisi par le collaborateur (après nettoyage) et du motif de refus. */
@@ -14,22 +23,18 @@ export const MOTIF_JUSTIFICATION_MIN = 3;
 export const MOTIF_JUSTIFICATION_MAX = 500;
 export const MOTIF_REFUS_JUSTIFICATION_MIN = 3;
 
-/** Service du collaborateur tel que lu au moment de l'action (`null` : aucun service). */
-export interface ServiceCollaborateur {
-  name: string;
-  responsableId: string | null;
-  responsableActif: boolean;
-}
+// Le service du collaborateur et la résolution du décideur sont dans le noyau commun (`pointageCircuit.ts`, fusion lot 2).
+export type { ServiceCollaborateur };
 
 /** Pourquoi la RH (ou, à défaut, le DG) décide à la place d'un responsable de service. */
-export type RaisonDecideurRH = "SANS_SERVICE" | "SANS_RESPONSABLE" | "RESPONSABLE_INACTIF" | "EST_RESPONSABLE";
+export type RaisonDecideurRH = RaisonEtapeResponsableNonRequise;
 
 /**
  * Permission qui désigne le DG, dernier recours de la décision (2026-10-12) : la même que l'étape DG du circuit des
  * demandes (`treso.decider_dg`), donnée au seul rôle DG (seed, migration `20261006120000` : rôles portant
  * `systeme.reinitialiser`) et jamais délégable (`PERMISSIONS_DECISION_NON_DELEGABLES`). Jamais un nom de rôle.
  */
-export const PERMISSION_DG_JUSTIFICATION = "treso.decider_dg";
+export const PERMISSION_DG_JUSTIFICATION = PERMISSION_DG_REPLI;
 
 export type DecideurJustification =
   | { type: "RESPONSABLE"; responsableId: string }
@@ -55,13 +60,11 @@ export function resoudreDecideurJustification(params: {
   comptesRH: readonly string[];
 }): DecideurJustification {
   const { collaborateurId, service, comptesRH } = params;
-  let raison: RaisonDecideurRH;
-  if (!service) raison = "SANS_SERVICE";
-  else if (!service.responsableId) raison = "SANS_RESPONSABLE";
-  else if (service.responsableId === collaborateurId) raison = "EST_RESPONSABLE";
-  else if (!service.responsableActif) raison = "RESPONSABLE_INACTIF";
-  else return { type: "RESPONSABLE", responsableId: service.responsableId };
-  return comptesRH.some((id) => id !== collaborateurId) ? { type: "RH", raison } : { type: "DG", raison };
+  const etape = resoudreEtapeResponsableRh(collaborateurId, service);
+  if (etape.requise) return { type: "RESPONSABLE", responsableId: etape.responsableId };
+  // Les justifications retombent sur le DG sans chercher ses comptes (`comptesDG` absent du noyau).
+  const niveau = resoudreNiveauRH({ demandeurId: collaborateurId, comptesRH });
+  return niveau === "RH" ? { type: "RH", raison: etape.raison } : { type: "DG", raison: etape.raison };
 }
 
 /**
@@ -89,15 +92,19 @@ export function refusDecideur(
   acteur: ActeurJustification,
   collaborateurId: string
 ): string | null {
-  // Le décideur n'est jamais le collaborateur, même s'il détient la permission RH.
-  if (acteur.id === collaborateurId) return MESSAGE_PROPRE_JUSTIFICATION;
-  if (decideur.type === "RESPONSABLE") {
-    return acteur.id === decideur.responsableId ? null : MESSAGE_RESERVE_RESPONSABLE;
-  }
-  if (decideur.type === "DG") {
-    return acteur.rolePermissions.includes(PERMISSION_DG_JUSTIFICATION) ? null : MESSAGE_RESERVE_DG;
-  }
-  return acteur.rolePermissions.includes(PERMISSION_RH_POINTAGE) ? null : MESSAGE_RESERVE_RH;
+  // Le décideur n'est jamais le collaborateur, même s'il détient la permission RH (noyau commun).
+  return refusActeurSurDecideur({
+    decideur: decideur.type === "RESPONSABLE" ? decideur : { type: decideur.type },
+    acteur,
+    demandeurId: collaborateurId,
+    permissionRH: PERMISSION_RH_POINTAGE,
+    messages: {
+      propre: MESSAGE_PROPRE_JUSTIFICATION,
+      reserveResponsable: MESSAGE_RESERVE_RESPONSABLE,
+      reserveRH: MESSAGE_RESERVE_RH,
+      reserveDG: MESSAGE_RESERVE_DG,
+    },
+  });
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -295,7 +302,7 @@ export function destinatairesDecideur(decideur: DecideurJustification, collabora
   if (decideur.type === "RESPONSABLE") return { type: "COMPTE", userId: decideur.responsableId };
   return {
     type: "PERMISSION",
-    permission: decideur.type === "DG" ? PERMISSION_DG_JUSTIFICATION : PERMISSION_RH_POINTAGE,
+    permission: permissionDuNiveau(decideur.type, PERMISSION_RH_POINTAGE),
     exclureUserId: collaborateurId,
   };
 }

@@ -31,6 +31,7 @@ node e2e/lot-o.mjs                # Rattrapage des données existantes (lot O) �
 node e2e/lot-r.mjs                # Remise à zéro de mise en production depuis l'application (lot R, adapté au lot S) — AUTONOME : base jetable `lot_r` (PostgreSQL de test, port 55497) et serveur sur le port 3102 ; écran à 3 étapes (simulation, sauvegarde, remise à zéro), ordre vérifié par le serveur (rejeu réel des Server Actions), purge table par table, verrou définitif levé seulement par UPDATE SQL (ligne d'audit conservée), désactivation des comptes de test, redémarrage et parcours neuf (nécessite `next build`)
 node e2e/lot-s.mjs                # Verrou définitif de la remise à zéro (lot S) — AUTONOME : base jetable `lot_s` et serveur sur le port 3103 ; purge, deuxième purge / simulation / sauvegarde refusées (écran, route, ligne de commande), verrou qui survit à un redémarrage, levée par UPDATE SQL seulement (nécessite `next build`)
 node e2e/perf-navigation.mjs      # Performance (lots N+O) — AUTONOME : base jetable `perf` remplie (e2e/perf-donnees.ts : 4 000 demandes, 30 000 pointages…), `next start` sur le port 3102, temps de navigation des pages principales (3 passages, médiane) ; E2E_REUTILISER_BASE=1 / E2E_GARDER_BASE=1 / E2E_SEUIL_LENT_MS=1500
+node e2e/feedback-prive.mjs         # FeedbackApp privé : module réservé aux comptes connectés, un avis par collègue et par jour, noms et conditions de travail pour RH/DG (charge utile Admin vérifiée), purge des traces, modération (Voir, filtres, tri), journaux ; base NEUVE, E2E_SERVER_LOG=<journal du serveur> facultatif
 node e2e/renommer-utilisateur.mjs   # Admin > Utilisateurs : renommer un compte (écran, refus 1 caractère, rejeu non-Admin refusé, file du responsable, export du reporting, CHANGE_NOM, session sans reconnexion, 390 px) ; variables E2E_BASE_URL / E2E_DATABASE_URL si la base et le serveur jetables ne sont pas sur les ports par défaut (exceljs requis)
 bash e2e/arreter.sh                  # arrête le serveur et le conteneur
 npm uninstall --no-save playwright
@@ -43,6 +44,68 @@ cela enrôle une signature de test pour tous les comptes et crée un déclencheu
 
 `next build` doit avoir été lancé avant `base-jetable.sh`. Le script écrit seulement dans la base jetable
 (`E2E_DATABASE_URL`, par défaut `postgresql://postgres:pw@localhost:55497/e2e`).
+
+## Attentes (jamais « networkidle », jamais de délai fixe)
+
+Le flux temps réel du portail garde une requête ouverte : le réseau n'est jamais au repos. `e2e/attente.mjs` est la seule façon d'attendre dans
+les scripts Gestion Compta, Congés et FeedbackApp : `allerA` / `recharger` / `attendreElement` (élément précis, hydraté par React), `declencherAction`
+(action serveur appliquée à l'écran) et `attendreQue` (condition précise, à l'écran ou en base). Tout nouveau script s'en sert.
+
+Gestion Compta : `COMPTA_PG_PORT` (script de schéma) et `E2E_PG_PORT` + `E2E_DATABASE_URL` (base jetable) changent les ports quand Windows réserve 55497 / 55498.
+
+`compta-gc4f.mjs` (GC-4f : chèques et espèces, remise reconnue sur le relevé, impayé, rejeux sans permission, 390 px) se lance sur une base neuve, serveur ordinaire ;
+`compta-gc4f-caisse.ts` (même lot, en base) est l'étape 23 de `compta-gc1a-schema.sh`.
+
+`compta-gc5g.mjs` (GC-5g : suggestions de rattachement sans référence, T13, garde des chèques C-67, rejeux réseau, choix simultanés, mesure sur 12 000 échéances, 390 px) se lance sur une base neuve, serveur ordinaire.
+
+`compta-gc10a.mjs` (GC-10a : anomalies, doubles comptages reproduits par `compta-gc10a-donnees.ts`, droits et rejeux, traitement, export, 390 px) se lance sur une base neuve ; `DATABASE_URL=… npx tsx e2e/compta-gc10a-mesure.ts` mesure la détection à 100 000 encaissements ; `E2E_ENCAISSEMENTS=1000000 E2E_CONTRATS=500000` pour le volume à 10 ans (**prévoir au moins 15 Go libres** : ce volume a rempli un disque et arrêté Docker). `compta-gc10a-identite.ts` (étape 25 de `compta-gc1a-schema.sh`) prouve que les détections accélérées donnent le calcul direct. L'étape 26 rejoue la migration de clôture (GC-10 10b) et compte les tables verrouillées ; `compta-gc4d-import.ts` (étape 12) vérifie qu'une ligne d'un mois clôturé est enregistrée avec sa date d'origine.
+
+`compta-gc1e.mjs` et `compta-gc6b.mjs` se lancent sur une base démarrée avec `PLANIFICATEUR_ACTIF=false`. `compta-gc1e.mjs` (rappel de taxe : aucun
+créneau avant le 10) et `conges-recette.mjs` (scénario 11 : congé du jour, ou du prochain jour ouvré) passent n'importe quel jour.
+
+**Rejouer un script à une autre date** (tests seulement, jamais dans l'application) : `date-simulee.cjs` décale l'horloge JavaScript du serveur ET du
+script d'un nombre entier de jours. Exporter les deux variables, relancer la base, puis le script :
+
+```bash
+export E2E_DATE_SIMULEE=2026-12-19 NODE_OPTIONS="--require $(pwd -W)/e2e/date-simulee.cjs"
+PLANIFICATEUR_ACTIF=false bash e2e/base-jetable.sh && node e2e/conges-recette.mjs && bash e2e/arreter.sh
+unset E2E_DATE_SIMULEE NODE_OPTIONS
+```
+
+Limites : l'horloge de PostgreSQL (`now()`) et celle du navigateur restent réelles ; choisir une date future proche (le cookie de session d'une date
+passée paraît expiré au navigateur). `compta-gc9.mjs` garde un jeu d'essai de 2026 : après 2026 son contrôle de trimestre vise le dernier trimestre de 2026.
+
+Autres scripts qui dépendent du jour (non modifiés) : `conges-pointage.ts` ne se lance que du lundi au jeudi ; `presence-rh.mjs` avertit qu'un week-end
+les compteurs de manquants sont nuls ; `reinitialisation-pointage.mjs` déclare son contrôle des absences « non applicable » si la veille est un week-end.
+
+## Pièges Windows (Git Bash), rencontrés à la régression complète du 2026-12-04
+
+- **`npx` introuvable depuis un script** (`spawnSync npx ENOENT`) : Node ne lance pas `npx.cmd` sans interpréteur
+  (`articles-decision-finance`, `reglement-par-article`, `lot-n`, `lot-o`, `lot-r`, `lot-s`).
+- **`pdftotext` de Git** (xpdf) : il sort en Latin-1 (« RE�U ») ; le lancer avec `-enc UTF-8`. Sur les reçus, `-layout` mélange en plus
+  les colonnes : remplacer par `-table` (`reglement-par-article`, `lot-g-ter`, `lot-i`).
+- Contournement des deux, sans toucher aux scripts : un fichier **hors du dépôt**, chargé par `NODE_OPTIONS="--require C:/chemin/windows-shim.cjs"`
+  (`PDF_MODE=-table` pour les reçus) :
+
+  ```js
+  const cp = require("node:child_process"), path = require("node:path");
+  const NPX = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npx-cli.js");
+  for (const nom of ["spawn", "spawnSync", "execFileSync"]) {
+    const origine = cp[nom];
+    cp[nom] = (f, args = [], ...r) => f === "npx" ? origine(process.execPath, [NPX, ...args], ...r)
+      : f === "pdftotext" ? origine(f, ["-enc", "UTF-8", ...args.map((a) => (a === "-layout" && process.env.PDF_MODE) || a)], ...r)
+      : origine(f, args, ...r);
+  }
+  require("node:module").syncBuiltinESMExports();
+  ```
+
+- **Ports réservés par Windows** (Hyper-V) : `netsh interface ipv4 show excludedportrange protocol=tcp`. Si 55497 / 55498 sont pris, utiliser
+  `E2E_PG_PORT` avec `E2E_DATABASE_URL` (base jetable) et `COMPTA_PG_PORT` (script de schéma). `lot-n`, `lot-o`, `lot-r`, `lot-s` (et leurs jeux de
+  données) et `perf-navigation` ont 55497 écrit en dur : le remplacer dans une copie jetable.
+- **Scripts qui dépendent du jour** (date simulée : voir ci-dessus, `date-simulee.cjs`) :
+  - `mon-equipe.mjs` : à partir du 6 du mois seulement (il crée une absence 5 jours plus tôt et lit le mois en cours) ; sinon `E2E_DATE_SIMULEE=2026-12-15`.
+  - `conges-pointage.ts` : du lundi au jeudi ; sinon `E2E_DATE_SIMULEE=2026-12-07` (un lundi).
+  - `presence-rh.mjs` : un contrôle a échoué un vendredi, lancé après `pointage-lot3bis` sur la même base ; réussi sur une base neuve (cause non vérifiée).
 
 ## Fiabilisation du pointage (2026-10-14)
 
@@ -97,3 +160,6 @@ DATABASE_URL="postgresql://postgres:pw@localhost:45497/e2e?schema=public" npx ts
 E2E_DATABASE_URL=postgresql://postgres:pw@localhost:45497/e2e node e2e/conges-observations.mjs   # C3 : observations de la RH et du DG, ajout seul, DG sans consulter_tous
 E2E_DATABASE_URL=postgresql://postgres:pw@localhost:45497/e2e node e2e/conges-exceptionnelle.mjs   # C4 : permission exceptionnelle, une seule décision, choix du destinataire, replis
 ```
+
+`compta-gc10c.mjs` (tableaux de bord) : base neuve requise.
+`compta-gc10d.mjs` (exports) : base neuve requise.

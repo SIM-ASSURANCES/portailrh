@@ -2,9 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma, jourCivilDepuisColonneDate } from "backend";
-import type { PlageCongeCalendrier } from "@/lib/conges/plagesCalendrier";
+import type { PlageCongeCalendrier } from "@/lib/pointage/conges/plagesCalendrier";
 import { getSession } from "@/lib/auth";
 import { hasPermission } from "@/lib/auth";
+import { POINTAGE_PERM } from "backend/client";
 
 export async function getJoursFeries() {
   const session = await getSession();
@@ -49,7 +50,7 @@ export async function getMesPlagesConges(): Promise<PlageCongeCalendrier[]> {
 
 export async function ajouterJoursFeriesBatch(jours: { date: Date, libelle: string }[]) {
   const session = await getSession();
-  if (!session || !hasPermission(session, "pointage.voir_dashboard_rh")) {
+  if (!session || !hasPermission(session, POINTAGE_PERM.gererJoursFeries)) {
     return { status: "error", message: "Non autorisé" };
   }
 
@@ -84,7 +85,7 @@ export async function ajouterJoursFeriesBatch(jours: { date: Date, libelle: stri
 
 export async function supprimerJourFerie(id: string) {
   const session = await getSession();
-  if (!session || !hasPermission(session, "pointage.voir_dashboard_rh")) {
+  if (!session || !hasPermission(session, POINTAGE_PERM.gererJoursFeries)) {
     return { status: "error", message: "Non autorisé" };
   }
 

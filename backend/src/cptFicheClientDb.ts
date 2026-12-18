@@ -1,6 +1,7 @@
 import type { PrismaClient } from "./generated/prisma/client";
 import { etatAfficheEcheance, texteDepuisCentimes, type EtatAfficheEcheance } from "./cptEcheancier";
-import { syntheseContratCreanceCpt, type SyntheseContratCreanceCpt } from "./cptCreances";
+import { declarationEcheanceCpt, syntheseContratCreanceCpt, type SyntheseContratCreanceCpt } from "./cptCreances";
+import { vueHistoriqueActesCpt, type HistoriqueActesCpt } from "./cptHistoriqueActes";
 import { RECHERCHE_LIMITE_MAX_CPT, rechercherCpt } from "./cptRecherche";
 
 /**
@@ -37,6 +38,8 @@ export interface ContratFicheCpt {
   declarePaye: boolean;
   synthese: SyntheseContratCreanceCpt;
   echeances: EcheanceFicheCpt[];
+  /** Périodes et actes du contrat (GC-3d). */
+  historique: HistoriqueActesCpt;
 }
 
 export interface PaiementFicheCpt {
@@ -66,6 +69,8 @@ export interface FicheClientCpt {
   paiements: PaiementFicheCpt[];
   /** Rattachements proposés ou confirmés, pas encore validés par le RFCRH : jamais comptés comme payés. */
   paiementsEnAttente: PaiementFicheCpt[];
+  /** Rattachements annulés (C-83), montrés à part avec leur motif : ils ne comptent nulle part. */
+  paiementsAnnules: (PaiementFicheCpt & { annuleLe: Date; motifAnnulation: string })[];
   /** Part « pas une prime » des encaissements dont une partie est rattachée à ce client (RG-03 : motif écrit). */
   sommesPasUnePrime: SommePasUnePrimeCpt[];
   totaux: { primeEmise: string; encaisseProuve: string; resteDu: string; resteEnRetard: string; declarePayeNonProuve: string; nbEcheancesEnRetard: number; tranche: SyntheseContratCreanceCpt["tranche"]; joursAnciennete: number | null; depuisLe: string | null };
@@ -84,7 +89,8 @@ export async function chargerFicheClientCpt(db: FicheClientDbCpt, clientId: stri
         include: {
           produit: { select: { libelle: true, branche: true } },
           partenaireApporteur: { select: { nom: true } },
-          echeances: { orderBy: { rang: "asc" } },
+          echeances: { orderBy: { rang: "asc" }, include: { acte: { select: { type: true, declarePaye: true } } } },
+          actes: { orderBy: [{ date: "asc" }, { creeAt: "asc" }] },
         },
       },
     },
@@ -110,7 +116,14 @@ export async function chargerFicheClientCpt(db: FicheClientDbCpt, clientId: stri
       {
         statut: c.statut,
         declarePaye: c.declarePaye,
-        echeances: c.echeances.map((e) => ({ rang: e.rang, etat: e.etat, datePrevue: jourTexte(e.datePrevue), montantDu: e.montantDu.toString(), montantRegle: e.montantRegle.toString() })),
+        echeances: c.echeances.map((e) => ({
+          rang: e.rang,
+          etat: e.etat,
+          datePrevue: jourTexte(e.datePrevue),
+          montantDu: e.montantDu.toString(),
+          montantRegle: e.montantRegle.toString(),
+          ...declarationEcheanceCpt(e),
+        })),
       },
       aujourdhui
     );
@@ -128,6 +141,7 @@ export async function chargerFicheClientCpt(db: FicheClientDbCpt, clientId: stri
       declarePaye: c.declarePaye,
       synthese,
       echeances,
+      historique: vueHistoriqueActesCpt(c, aujourdhui),
     };
   });
 
@@ -135,10 +149,12 @@ export async function chargerFicheClientCpt(db: FicheClientDbCpt, clientId: stri
   const rattachements = echeanceIds.length
     ? await db.cptRattachement.findMany({
         where: { echeanceId: { in: echeanceIds }, statut: { in: ["VALIDE", "PROPOSE", "CONFIRME"] } },
+        // Les rattachements annulés (C-83) sont lus pour être montrés à part : ils ne comptent nulle part.
         orderBy: [{ encaissement: { dateValeur: "desc" } }, { creeAt: "desc" }],
         include: {
           encaissement: { select: { reference: true, referenceReleve: true, dateValeur: true, montantPasUnePrime: true, motifPasUnePrime: true, compte: { select: { libelle: true, type: true } } } },
           echeance: { select: { rang: true, contrat: { select: { numPolice: true } } } },
+          annulation: { select: { date: true, motif: true } },
         },
       })
     : [];
@@ -154,7 +170,8 @@ export async function chargerFicheClientCpt(db: FicheClientDbCpt, clientId: stri
     rangEcheance: r.echeance.rang,
     statut: r.statut,
   });
-  const paiements = rattachements.filter((r) => r.statut === "VALIDE").map(versPaiement);
+  const paiements = rattachements.filter((r) => r.statut === "VALIDE" && !r.annulation).map(versPaiement);
+  const paiementsAnnules = rattachements.filter((r) => r.annulation).map((r) => ({ ...versPaiement(r), annuleLe: r.annulation!.date, motifAnnulation: r.annulation!.motif }));
   const paiementsEnAttente = rattachements.filter((r) => r.statut !== "VALIDE").map(versPaiement);
 
   // « Pas une prime » : une ligne par encaissement (jamais par rattachement), pour ceux dont une part est rattachée à ce client.
@@ -195,6 +212,7 @@ export async function chargerFicheClientCpt(db: FicheClientDbCpt, clientId: stri
     contrats,
     paiements,
     paiementsEnAttente,
+    paiementsAnnules,
     sommesPasUnePrime,
     totaux: {
       primeEmise: texteDepuisCentimes(primeEmise),

@@ -1,5 +1,6 @@
 "use client";
 
+import { routeConge } from "backend/client";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -18,7 +19,7 @@ import {
 import { fr } from "date-fns/locale";
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon } from "lucide-react";
 import { getJoursFeries, getMesPlagesConges } from "@/app/(dashboard)/pointage/rh/calendrier/actions";
-import { plageDuJour, type PlageCongeCalendrier } from "@/lib/conges/plagesCalendrier";
+import { plageDuJour, type PlageCongeCalendrier } from "@/lib/pointage/conges/plagesCalendrier";
 
 type JourFerieDb = {
   id: string;
@@ -154,7 +155,7 @@ export function TopbarCalendar({ isRH }: { isRH?: boolean }) {
                       router.push(`/pointage/rh/presence?date=${dateStr}`);
                     } else if (plage) {
                       setIsOpen(false);
-                      router.push(`/conges/${plage.id}`);
+                      router.push(routeConge(plage.id));
                     }
                   }}
                   className={`

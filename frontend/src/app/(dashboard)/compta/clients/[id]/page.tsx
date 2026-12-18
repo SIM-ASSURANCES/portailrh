@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { TableCartesCpt } from "@/components/compta/TableCartesCpt";
+import { HistoriqueActes } from "@/components/compta/HistoriqueActes";
 import { LIBELLE_TYPE_COMPTE_CPT } from "@/components/compta/libellesEncaissements";
 import { LIBELLE_FRACTIONNEMENT_CPT, LIBELLE_STATUT_RATTACHEMENT_CPT, VARIANTE_ETAT_ECHEANCE_CPT } from "@/components/compta/libellesCreances";
 import { formaterDateCpt, formaterMontantCpt, LIBELLE_STATUT_CONTRAT_CPT } from "@/components/compta/libellesProduction";
 import { Badge, PageHeader, StatCard } from "@/components/ui";
+import { peutAccederRubriqueCompta } from "@/components/layout/navCompta";
 import { getSession, hasPermission } from "@/lib/auth";
 import {
   chargerFicheClientCpt,
@@ -31,7 +34,7 @@ function TableauPaiements({ paiements, vide, attribut }: { paiements: PaiementFi
     );
   }
   return (
-    <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated" {...{ [attribut]: true }}>
+    <div {...{ [attribut]: true }}><TableCartesCpt className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
       <table className="w-full min-w-[760px] text-left text-sm">
         <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
           <tr>
@@ -64,7 +67,7 @@ function TableauPaiements({ paiements, vide, attribut }: { paiements: PaiementFi
           ))}
         </tbody>
       </table>
-    </div>
+    </TableCartesCpt></div>
   );
 }
 
@@ -75,7 +78,7 @@ function TableauPaiements({ paiements, vide, attribut }: { paiements: PaiementFi
  */
 export default async function FicheClientPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await getSession();
-  if (!session || !hasPermission(session, "cpt.consulter")) redirect("/?error=acces_refuse_compta");
+  if (!session || !peutAccederRubriqueCompta("clients", (p) => hasPermission(session, p))) redirect("/?error=acces_refuse_compta");
   const { id } = await params;
   const aujourdhui = jourTexteCpt(new Date());
   const fiche = await chargerFicheClientCpt(prisma, id, aujourdhui);
@@ -144,7 +147,7 @@ export default async function FicheClientPage({ params }: { params: Promise<{ id
               Du {formaterDateCpt(c.dateEffet)} au {formaterDateCpt(c.dateEcheance)} · apporteur : {c.partenaireNom ?? "—"} · prime {formaterMontantCpt(c.primeTtc)} FCFA · encaissé{" "}
               {formaterMontantCpt(Number(c.synthese.encaisseProuve) / 100)} · reste dû {formaterMontantCpt(Number(c.synthese.resteDu) / 100)}
             </p>
-            <div className="overflow-x-auto">
+            <TableCartesCpt className="overflow-x-auto">
               <table className="w-full min-w-[620px] text-left text-sm">
                 <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>
@@ -171,7 +174,9 @@ export default async function FicheClientPage({ params }: { params: Promise<{ id
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableCartesCpt>
+            <h4 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Actes et périodes</h4>
+            <HistoriqueActes historique={c.historique} />
           </div>
         ))}
       </section>
@@ -187,6 +192,25 @@ export default async function FicheClientPage({ params }: { params: Promise<{ id
           <h2 className="text-base font-bold text-foreground">En attente de validation</h2>
           <p className="text-sm text-muted-foreground">Rattachements proposés ou confirmés mais pas encore validés : ils ne comptent pas comme payés.</p>
           <TableauPaiements paiements={fiche.paiementsEnAttente} vide="" attribut="data-paiements-en-attente" />
+        </section>
+      )}
+
+      {fiche.paiementsAnnules.length > 0 && (
+        <section className="space-y-3" data-paiements-annules>
+          <h2 className="text-base font-bold text-foreground">Rattachements annulés</h2>
+          <p className="text-sm text-muted-foreground">Validations annulées avec leur motif : elles ne comptent pas comme payées.</p>
+          <ul className="space-y-1 text-sm">
+            {fiche.paiementsAnnules.map((x) => (
+              <li key={x.rattachementId} className="break-words" data-paiement-annule={x.numPolice}>
+                <span className="tabular-nums">
+                  {x.numPolice} · échéance {x.rangEcheance} · <strong>{formaterMontantCpt(x.montant)} FCFA</strong> · {x.encaissementReference}
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  Annulé le {formaterDateCpt(x.annuleLe)} — {x.motifAnnulation}
+                </span>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
@@ -206,7 +230,7 @@ export default async function FicheClientPage({ params }: { params: Promise<{ id
         {suivi.promesses.length === 0 ? (
           <p className="text-sm text-muted-foreground">Aucune promesse de paiement.</p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
+          <TableCartesCpt className="overflow-x-auto rounded-xl border border-border bg-card shadow-elevated">
             <table className="w-full min-w-[620px] text-left text-sm">
               <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
@@ -234,7 +258,7 @@ export default async function FicheClientPage({ params }: { params: Promise<{ id
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableCartesCpt>
         )}
         <h3 className="text-sm font-bold text-foreground">Relances consignées</h3>
         {suivi.relances.length === 0 ? (

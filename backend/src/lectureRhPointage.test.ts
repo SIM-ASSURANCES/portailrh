@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { justificationAffichee } from "./justificationPointage";
-import { utilisateursCouvertsParAbsence } from "./pointage-utils";
+import { utilisateursCouvertsParAbsence } from "./pointageAbsence";
 
 // Pointage V2, lot 7 : ce que lisent la présence du jour, le reporting et l'export.
 describe("justificationAffichee", () => {

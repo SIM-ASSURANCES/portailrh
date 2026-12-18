@@ -104,7 +104,6 @@ export interface SimulationDetaillee {
   fichiers: number;
   /** Avertissement caisse : lignes du journal de caisse supprimées et solde actuel (rouge à l'écran). */
   caisse: { lignes: number; solde: number };
-  encEnService: boolean;
   verrouActif: boolean;
   empreinte: string;
 }
@@ -113,7 +112,7 @@ const enMinuscule = (modele: string) => modele.charAt(0).toLowerCase() + modele.
 const enMajuscule = (cle: string) => cle.charAt(0).toUpperCase() + cle.slice(1);
 
 /** Nombre de lignes conservées d'une table (les tables « partielles » sont comptées par leur critère de conservation). */
-async function compterConserve(modele: string, encEnService: boolean): Promise<number | null> {
+async function compterConserve(modele: string): Promise<number | null> {
   const delegue = (prisma as unknown as Record<string, { count: (a?: unknown) => Promise<number> } | undefined>)[enMinuscule(modele)];
   if (!delegue || typeof delegue.count !== "function") return null;
   switch (modele) {
@@ -128,8 +127,6 @@ async function compterConserve(modele: string, encEnService: boolean): Promise<n
   }
   const statut = CLASSIFICATION_TABLES[modele]?.statut;
   if (statut === "CONSERVEE") return delegue.count();
-  // Table d'Encaissements « purgée » seulement avant la mise en service : conservée en entier ensuite.
-  if (encEnService && modele.startsWith("Enc")) return delegue.count();
   return null;
 }
 
@@ -138,7 +135,6 @@ export async function simulerReinitialisationDetaillee(): Promise<SimulationDeta
   await exigerVerrouLibre(); // verrou définitif (lot S) : refusée côté serveur tant qu'il existe
   const jeux = await chargerJeuxReinitialisation(prisma);
   const decompte = decompterJeux(jeux);
-  const encEnService = (await prisma.encMiseEnService.count()) > 0;
   const supprime: LigneDecompte[] = Object.entries(decompte).map(([table, nombre]) => ({
     table,
     nombre,
@@ -147,8 +143,8 @@ export async function simulerReinitialisationDetaillee(): Promise<SimulationDeta
 
   const conserve: LigneDecompte[] = [];
   for (const [modele, classement] of Object.entries(CLASSIFICATION_TABLES)) {
-    if (classement.statut === "PURGEE" && !(encEnService && modele.startsWith("Enc"))) continue;
-    const n = await compterConserve(modele, encEnService);
+    if (classement.statut === "PURGEE") continue;
+    const n = await compterConserve(modele);
     if (n !== null) conserve.push({ table: modele, nombre: n, note: classement.note });
   }
 
@@ -158,7 +154,6 @@ export async function simulerReinitialisationDetaillee(): Promise<SimulationDeta
     totalSupprime: supprime.reduce((a, l) => a + l.nombre, 0),
     fichiers: urlsFichiersAPurger(jeux).length,
     caisse: { lignes: jeux.journalCaisse.length, solde: await getSoldeCaisse() },
-    encEnService,
     verrouActif: false, // le verrou actif a été refusé plus haut
     empreinte: calculerEmpreinte(jeux),
   };

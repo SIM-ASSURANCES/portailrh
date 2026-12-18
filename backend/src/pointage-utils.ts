@@ -1,5 +1,7 @@
 // src/lib/pointage-utils.ts
 
+import { estJourNonOuvre } from "./pointageJoursOuvres";
+
 /**
  * Permission qui désigne la RH pour les alertes du pointage et la décision des justifications sans responsable.
  * Détenue par le seul rôle RH (seed) : jamais un nom de rôle en dur (voir CLAUDE.md "Aide-mémoire — permissions").
@@ -184,17 +186,8 @@ export function formatHeureLocale(d: Date): string {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
-/**
- * Jour non ouvré : samedi, dimanche, ou jour férié enregistré par la RH (table `JourFerie`). Même règle que la
- * détection des absences (`/api/cron/absences`) : jour de semaine local et date locale du jour férié.
- */
-export function estJourNonOuvre(date: Date, joursFeries: readonly Date[] = []): boolean {
-  const jour = date.getDay();
-  if (jour === 0 || jour === 6) return true;
-  return joursFeries.some(
-    (f) => f.getFullYear() === date.getFullYear() && f.getMonth() === date.getMonth() && f.getDate() === date.getDate()
-  );
-}
+// La règle du jour non ouvré est dans `pointageJoursOuvres.ts` (fusion, lot 2.2) ; réexportée ici, d'où tout le code l'importe.
+export { estJourNonOuvre };
 
 export interface ReglesPointage {
   estRetard: boolean;
@@ -279,7 +272,7 @@ export interface PlageHoraire {
 }
 
 /** Fusionne des plages qui se chevauchent ou se touchent, en minutes depuis minuit, triées. */
-function fusionnerPlages(plages: readonly PlageHoraire[]): Array<[number, number]> {
+export function fusionnerPlages(plages: readonly PlageHoraire[]): Array<[number, number]> {
   const intervalles = plages
     .map((p) => [parseTimeStringToMinutes(p.heureDebut), parseTimeStringToMinutes(p.heureFin)] as [number, number])
     .filter(([debut, fin]) => fin > debut)
@@ -291,19 +284,6 @@ function fusionnerPlages(plages: readonly PlageHoraire[]): Array<[number, number
     else fusion.push([debut, fin]);
   }
   return fusion;
-}
-
-/**
- * `true` si les plages d'absence autorisée couvrent toute la journée de travail (de `heureDebutMatin` à
- * `heureFinApresMidi`) : un collaborateur en congé ce jour-là n'est jamais marqué absent.
- */
-export function journeeCouverteParAbsence(
-  plages: readonly PlageHoraire[],
-  horaires: { heureDebutMatin: string; heureFinApresMidi: string }
-): boolean {
-  const debut = parseTimeStringToMinutes(horaires.heureDebutMatin);
-  const fin = parseTimeStringToMinutes(horaires.heureFinApresMidi);
-  return fusionnerPlages(plages).some(([d, f]) => d <= debut && f >= fin);
 }
 
 /**
@@ -330,16 +310,4 @@ export function getMessageDepart(): string {
     return "Pointage validé. Bon week-end et à lundi !";
   }
   return "Pointage validé. Bonne fin de journée et à demain !";
-}
-/**
- * Collaborateurs dont la journée est entièrement couverte par une absence autorisée (Pointage V2, lot 7, présence du
- * jour) : même règle que le cron des absences et l'écran de pointage (`journeeCouverteParAbsence`), jamais recalculée.
- */
-export function utilisateursCouvertsParAbsence(
-  plages: readonly ({ userId: string } & PlageHoraire)[],
-  horaires: { heureDebutMatin: string; heureFinApresMidi: string }
-): Set<string> {
-  const parUtilisateur = new Map<string, PlageHoraire[]>();
-  for (const p of plages) parUtilisateur.set(p.userId, [...(parUtilisateur.get(p.userId) ?? []), p]);
-  return new Set([...parUtilisateur].filter(([, ps]) => journeeCouverteParAbsence(ps, horaires)).map(([id]) => id));
 }

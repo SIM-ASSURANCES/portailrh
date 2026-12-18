@@ -1,6 +1,8 @@
-# Guide RH — Module Congés du Portail
+# Guide RH — Congés dans le module Pointage du Portail
 
-Ce guide pratique est destiné aux équipes des Ressources Humaines. Il présente le fonctionnement du module Congés du portail et les opérations courantes de gestion.
+Ce guide pratique est destiné aux équipes des Ressources Humaines. Il présente le fonctionnement des congés du portail et les opérations courantes de gestion.
+
+> **Où trouver les congés ?** Les congés ne sont plus un module à part : ils sont dans le menu **Pointage de Présence**, avec le pointage. Entrées : *Mes congés*, *Nouvelle demande de congé*, **À décider** (file unique : justifications de retard et demandes de congé), *Toutes les demandes de congé*, *Saisir un congé*. Les adresses sont `/pointage/conges/…` ; les anciennes adresses `/conges/…` (liens d'e-mails, favoris) redirigent automatiquement. Dans ce guide, « l'onglet À décider » désigne la section *Congés* de l'écran **À décider**.
 
 ---
 
@@ -21,6 +23,7 @@ Le portail ne gère ni les compteurs de congés, ni les soldes acquis ou restant
 Chaque demande suit un circuit simple :
 
 1. **Dépôt par le salarié** : le salarié choisit la nature (« Congé » ou « Permission exceptionnelle »), saisit un motif obligatoire et sélectionne sa période (du premier au dernier jour inclus, sur une période maximale de 366 jours, sans pouvoir choisir de date passée).
+   - *Permission exceptionnelle :* **une seule journée** (le formulaire ne demande qu'une date). Pour plusieurs jours, il faut choisir « Congé ».
 2. **Avis du responsable de service** : le responsable direct du salarié reçoit une notification et retrouve la demande dans son onglet « À décider ».
    - *Cas particulier :* si le salarié n'a pas de service rattaché, si le responsable n'est pas encore désigné (ou son compte désactivé), ou si le demandeur est lui-même le responsable du service, cette première étape est automatiquement sautée. La demande arrive directement à la RH.
 3. **Validation finale RH** : un membre de l'équipe RH valide définitivement la demande.
@@ -28,7 +31,8 @@ Chaque demande suit un circuit simple :
 
 **Ce que voit chacun :**
 - Le salarié suit l'avancement de son dossier dans **« Mes congés »** grâce à une frise chronologique détaillée.
-- Les décideurs (responsable, RH) voient dans **« À décider »** uniquement les demandes nécessitant leur action immédiate.
+- Pour voir « Mon équipe » et décider pour son équipe, le responsable doit être désigné dans **Admin > Services** ET avoir sur son rôle les droits **« Responsable de service »** (cochés par défaut, dans **Admin > Rôles**). Sans le droit de décider, les demandes de son équipe vont directement à la RH.
+- Les décideurs (responsable, RH) voient dans **« À décider »** (menu Pointage de Présence, section **Responsable** ; la RH l'a aussi dans la Boîte à Outils) uniquement les demandes nécessitant leur action immédiate.
 - Un **rappel automatique** est envoyé chaque matin ouvré à 08h30 pour les demandes en attente depuis au moins 24 heures (avec une priorité haute pour les départs prévus sous 48 heures).
 
 ---
@@ -61,7 +65,7 @@ Si une demande n'a pas pu être traitée avant le premier jour de congé et que 
 
 ## 5. Saisir un congé pour un salarié
 
-En cas d'indisponibilité ou d'empêchement d'un collaborateur, la RH peut saisir directement une demande à sa place via la page **« Saisie RH »** :
+En cas d'indisponibilité ou d'empêchement d'un collaborateur, la RH peut saisir directement une demande à sa place : **Boîte à Outils RH** > **« Saisir un congé »**.
 - Vous sélectionnez le collaborateur concerné dans la liste des salariés actifs.
 - Vous indiquez la nature, le motif et les dates (comme pour toute demande, la date de début ne peut pas être antérieure à aujourd'hui).
 - **Conséquence directe :** la demande est **validée d'emblée** dès l'enregistrement (sans passer par l'étape du responsable). Les journées sont immédiatement protégées dans le pointage et le salarié reçoit une notification l'informant de la saisie effectuée pour son compte.
@@ -70,7 +74,7 @@ En cas d'indisponibilité ou d'empêchement d'un collaborateur, la RH peut saisi
 
 ## 6. « Toutes les demandes » et l'export Excel
 
-Depuis l'écran **« Toutes les demandes »**, l'équipe RH a accès à une vue complète de l'ensemble des dossiers :
+Depuis l'écran **« Toutes les demandes »** (**Boîte à Outils RH** > « Toutes les demandes de congé »), l'équipe RH a accès à une vue complète de l'ensemble des dossiers :
 
 - **Trois onglets rapides** :
   - *En congé aujourd'hui* : liste des personnes actuellement absentes pour congé ou permission.

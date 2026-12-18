@@ -14,16 +14,20 @@ import { revalidatePath } from "next/cache";
 import {
   apercuTableurCpt,
   construireDefinitionProduction,
+  construireDefinitionReleve,
   CptImportLectureError,
   ecrireAuditCpt,
   estTypeReleveCpt,
   formatReleveProposeCpt,
   getTrustedClientIp,
   LIBELLE_TYPE_IMPORT_CPT,
+  modifierParametreCpt,
   prisma,
   proposerFormatProduction,
+  proposerFormatReleve,
   validerDefinitionFormat,
   type ChoixColonneProduction,
+  type DefinitionFormatCpt,
   type PropositionFormatProduction,
 } from "backend";
 
@@ -56,6 +60,19 @@ async function verrouillerType(tx: Pick<typeof prisma, "$executeRaw">, type: str
  * bordereau de production. Rien n'est écrit : l'utilisateur confirme ou corrige chaque association avant l'enregistrement.
  */
 export async function apercuFormatProductionAction(pieceJointeId: string, ligneEntete: number): Promise<ResultatApercuFormat> {
+  return apercuFormat(pieceJointeId, ligneEntete, proposerFormatProduction);
+}
+
+/** Même lecture pour un relevé : propose l'association des colonnes aux champs d'un relevé (référence, date, montant, frais…). */
+export async function apercuFormatReleveAction(pieceJointeId: string, ligneEntete: number): Promise<ResultatApercuFormat> {
+  return apercuFormat(pieceJointeId, ligneEntete, proposerFormatReleve);
+}
+
+async function apercuFormat(
+  pieceJointeId: string,
+  ligneEntete: number,
+  proposer: typeof proposerFormatProduction
+): Promise<ResultatApercuFormat> {
   if (!(await sessionParametrage())) return { status: "error", message: MESSAGE_REFUS };
   if (typeof pieceJointeId !== "string" || typeof ligneEntete !== "number") return { status: "error", message: "Demande invalide." };
 
@@ -70,7 +87,7 @@ export async function apercuFormatProductionAction(pieceJointeId: string, ligneE
   }
   try {
     const apercu = apercuTableurCpt(contenu, ligneEntete);
-    return { status: "success", enTetes: apercu.enTetes, proposition: proposerFormatProduction(apercu.enTetes, apercu.echantillon) };
+    return { status: "success", enTetes: apercu.enTetes, proposition: proposer(apercu.enTetes, apercu.echantillon) };
   } catch (erreur) {
     if (erreur instanceof CptImportLectureError) return { status: "error", message: erreur.message };
     throw erreur;
@@ -108,28 +125,43 @@ export async function creerFormatProductionAction(entree: EntreeNouveauFormat): 
   if (!entree || typeof entree.nom !== "string" || typeof entree.ligneEntete !== "number" || !choixValides(entree.choix)) {
     return { status: "error", message: "Demande invalide." };
   }
+  const definition = construireDefinitionProduction(entree.ligneEntete, entree.choix);
+  if (!definition.ok) return { status: "error", message: definition.erreurs.join(" ") };
+  return enregistrerFormat(session.user.id, "PRODUCTION", entree, definition.definition);
+}
 
+/** Enregistre un format de RELEVÉ construit à l'écran à partir d'un fichier d'exemple (le type de relevé est choisi par l'utilisateur). */
+export async function creerFormatReleveAction(type: string, entree: EntreeNouveauFormat): Promise<ResultatSimpleFormat> {
+  const session = await sessionParametrage();
+  if (!session) return { status: "error", message: MESSAGE_REFUS };
+  if (typeof type !== "string" || !estTypeReleveCpt(type)) return { status: "error", message: "Type de relevé inconnu." };
+  if (!entree || typeof entree.nom !== "string" || typeof entree.ligneEntete !== "number" || !choixValides(entree.choix)) {
+    return { status: "error", message: "Demande invalide." };
+  }
+  const definition = construireDefinitionReleve(entree.ligneEntete, entree.choix);
+  if (!definition.ok) return { status: "error", message: definition.erreurs.join(" ") };
+  return enregistrerFormat(session.user.id, type, entree, definition.definition);
+}
+
+async function enregistrerFormat(userId: string, type: string, entree: EntreeNouveauFormat, definition: DefinitionFormatCpt): Promise<ResultatSimpleFormat> {
   const nom = entree.nom.replace(/\s+/g, " ").trim();
   if (nom.length < NOM_MIN || nom.length > NOM_MAX) return { status: "error", message: `Le nom doit comporter de ${NOM_MIN} à ${NOM_MAX} caractères.` };
 
-  const definition = construireDefinitionProduction(entree.ligneEntete, entree.choix);
-  if (!definition.ok) return { status: "error", message: definition.erreurs.join(" ") };
-
   const ip = getTrustedClientIp(await headers());
   const resultat = await prisma.$transaction(async (tx): Promise<ResultatSimpleFormat> => {
-    await verrouillerType(tx, "PRODUCTION");
-    if (await tx.cptFormatImport.findUnique({ where: { type_nom: { type: "PRODUCTION", nom } }, select: { id: true } })) {
+    await verrouillerType(tx, type);
+    if (await tx.cptFormatImport.findUnique({ where: { type_nom: { type: type as never, nom } }, select: { id: true } })) {
       return { status: "error", message: `Un format « ${nom} » existe déjà pour ce type de fichier.` };
     }
-    const aDejaUnDefaut = (await tx.cptFormatImport.count({ where: { type: "PRODUCTION", parDefaut: true, actif: true } })) > 0;
+    const aDejaUnDefaut = (await tx.cptFormatImport.count({ where: { type: type as never, parDefaut: true, actif: true } })) > 0;
     const parDefaut = entree.parDefaut || !aDejaUnDefaut;
-    if (parDefaut) await tx.cptFormatImport.updateMany({ where: { type: "PRODUCTION", parDefaut: true }, data: { parDefaut: false } });
+    if (parDefaut) await tx.cptFormatImport.updateMany({ where: { type: type as never, parDefaut: true }, data: { parDefaut: false } });
     const cree = await tx.cptFormatImport.create({
       data: {
-        type: "PRODUCTION",
+        type: type as never,
         nom,
-        ligneEntete: definition.definition.ligneEntete,
-        colonnes: definition.definition.colonnes as unknown as object[],
+        ligneEntete: definition.ligneEntete,
+        colonnes: definition.colonnes as unknown as object[],
         parDefaut,
         actif: true,
       },
@@ -138,8 +170,8 @@ export async function creerFormatProductionAction(entree: EntreeNouveauFormat): 
       entite: "CptFormatImport",
       entiteId: cree.id,
       action: "creation_format",
-      apres: { type: cree.type, nom, ligneEntete: cree.ligneEntete, nbColonnes: definition.definition.colonnes.length, parDefaut },
-      userId: session.user.id,
+      apres: { type: cree.type, nom, ligneEntete: cree.ligneEntete, nbColonnes: definition.colonnes.length, parDefaut },
+      userId,
       ip,
     });
     return { status: "success", message: `Format « ${nom} » enregistré${parDefaut ? " et défini par défaut" : ""}.` };
@@ -192,6 +224,32 @@ export async function creerFormatReleveProposeAction(type: string): Promise<Resu
     publishDataChanged();
   }
   return resultat;
+}
+
+/** Tolérance de l'écart entre le bordereau de production et les conventions (C-39, C-44), en FCFA. */
+export async function modifierToleranceEcartAction(saisie: string): Promise<ResultatSimpleFormat> {
+  const session = await sessionParametrage();
+  if (!session) return { status: "error", message: MESSAGE_REFUS };
+  if (typeof saisie !== "string" || saisie.length > 20) return { status: "error", message: "Demande invalide." };
+  const ip = getTrustedClientIp(await headers());
+  const r = await prisma.$transaction((tx) => modifierParametreCpt(tx, { cle: "remuneration.tolerance_ecart_fcfa", saisie, userId: session.user.id, ip }));
+  if (!r.ok) return { status: "error", message: r.message };
+  revalidatePath("/compta", "layout");
+  publishDataChanged();
+  return { status: "success", message: r.change ? "Tolérance enregistrée." : "La tolérance est inchangée." };
+}
+
+/** Délai au-delà duquel une remise en banque sans ligne de relevé est signalée (GC-4f, C-65), en jours. */
+export async function modifierDelaiRemiseAction(saisie: string): Promise<ResultatSimpleFormat> {
+  const session = await sessionParametrage();
+  if (!session) return { status: "error", message: MESSAGE_REFUS };
+  if (typeof saisie !== "string" || saisie.length > 20) return { status: "error", message: "Demande invalide." };
+  const ip = getTrustedClientIp(await headers());
+  const r = await prisma.$transaction((tx) => modifierParametreCpt(tx, { cle: "remise.delai_alerte_jours", saisie, userId: session.user.id, ip }));
+  if (!r.ok) return { status: "error", message: r.message };
+  revalidatePath("/compta", "layout");
+  publishDataChanged();
+  return { status: "success", message: r.change ? "Délai enregistré." : "Le délai est inchangé." };
 }
 
 /** Désigne le format par défaut de son type (l'ancien cesse de l'être). Un format inactif ne peut pas l'être. */

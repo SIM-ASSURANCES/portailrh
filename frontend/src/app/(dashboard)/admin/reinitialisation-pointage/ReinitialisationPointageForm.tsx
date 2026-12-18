@@ -87,7 +87,7 @@ export function ReinitialisationPointageForm() {
         <p>
           Supprimés : pointages, justifications, corrections, absences, plages d&apos;absence autorisées, notifications du Pointage et
           de la RH, historique du Pointage, exécutions des tâches planifiées et journal technique. Conservés : comptes, rôles,
-          permissions, services et responsables, horaires, jours fériés, jetons de notification, Trésorerie, Encaissements et
+          permissions, services et responsables, horaires, jours fériés, jetons de notification, Trésorerie et
           FeedbackApp.
         </p>
         <p>

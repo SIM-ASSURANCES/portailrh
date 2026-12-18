@@ -81,7 +81,7 @@ SELECT pg_temp.doit_echouer('séquence : baisse interdite après la mise en serv
 SELECT pg_temp.doit_echouer('séquence : renommage interdit', $q$UPDATE "CptSequence" SET "cle" = 'CPE-2027' WHERE "cle" = 'CPE-2026'$q$, 'baisse ou renommage');
 SELECT pg_temp.doit_echouer('séquence : DELETE interdit', $q$DELETE FROM "CptSequence" WHERE "cle" = 'CPE-2026'$q$, 'suppression de la séquence');
 SELECT pg_temp.doit_echouer('séquence : TRUNCATE interdit', $q$TRUNCATE "CptSequence"$q$, 'après la mise en service');
-SELECT pg_temp.doit_echouer('période : TRUNCATE interdit après la mise en service', $q$TRUNCATE "CptPeriode"$q$, 'après la mise en service');
+SELECT pg_temp.doit_echouer('période : TRUNCATE interdit après la mise en service', $q$TRUNCATE "CptPeriode" CASCADE$q$, 'après la mise en service');
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 6. Indépendance vis-à-vis d'Encaissements (décision V1) : aucun croisement entre fonctions enc_* et cpt_*

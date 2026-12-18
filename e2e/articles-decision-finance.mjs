@@ -290,7 +290,7 @@ await q(`UPDATE "LigneDemande" SET "statutValidation" = 'REJETEE', "motifRejet" 
 await q(`UPDATE "Demande" SET "montantValide" = 20000 WHERE id = $1`, [S]);
 const env = { ...process.env, DATABASE_URL: `${DB.split("?")[0]}?schema=public` };
 const lancerReprise = (...args) =>
-  execFileSync("npx", ["tsx", "prisma/recalculer-statuts-articles.ts", ...args], { cwd: path.join(RACINE, "backend"), env, encoding: "utf8" });
+  execFileSync("npx", ["tsx", "prisma/recalculer-statuts-articles.ts", ...args], { shell: process.platform === "win32", cwd: path.join(RACINE, "backend"), env, encoding: "utf8" });
 const sim = lancerReprise();
 verifier("6. reprise en simulation : liste le changement sans écrire", sim.includes("DEM-LOTB-S") && (await lecture(S)).statut === "PARTIELLEMENT_VALIDEE", sim.split("\n").find((x) => x.includes("DEM-LOTB-S")) ?? "");
 const app = lancerReprise("--appliquer");

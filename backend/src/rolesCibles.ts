@@ -9,8 +9,7 @@
  *
  * Aucune règle métier ici : ces listes sont celles du seed, déplacées telles quelles (même ordre, mêmes clés).
  */
-import { ENC_MODULE_KEY, ENC_PERMISSIONS, ENC_PERMISSION_MISE_EN_SERVICE, ENC_ROLES_DEPART } from "./encPermissions";
-import { MODULE_CONGES_KEY, MODULE_CONGES_LABEL, PERMISSIONS_CONGES, permissionsCongePourCles } from "./congesPermissions";
+import { MODULE_POINTAGE_KEY, MODULE_POINTAGE_LABEL, PERMISSIONS_CONGES, PERMISSION_JOURS_FERIES, PERMISSIONS_RESPONSABLE, permissionsCongePourCles, permissionsJoursFeriesPourCles } from "./pointagePermissions";
 import {
   CPT_MODULE_KEY,
   CPT_MODULE_LABEL,
@@ -25,8 +24,6 @@ export type CleModule =
   | "pointage"
   | "feedback"
   | "systeme"
-  | typeof ENC_MODULE_KEY
-  | typeof MODULE_CONGES_KEY
   | typeof CPT_MODULE_KEY;
 
 export interface ModuleCatalogue {
@@ -34,14 +31,13 @@ export interface ModuleCatalogue {
   label: string;
 }
 
-/** Les 6 modules, avec le libellé que le seed leur donne (affiché dans /admin/roles, sauf « Système » qui y est masqué). */
+/** Les modules, avec le libellé que le seed leur donne (affiché dans /admin/roles, sauf « Système » qui y est masqué). */
 export const MODULES_CATALOGUE: readonly ModuleCatalogue[] = [
   { key: "tresorerie", label: "Gestion des demandes et trésorerie" },
-  { key: "pointage", label: "Pointage RH" },
+  // Le module absorbe les Congés (fusion) : une seule section « Pointage RH » dans /admin/roles, 13 permissions.
+  { key: MODULE_POINTAGE_KEY, label: MODULE_POINTAGE_LABEL },
   { key: "feedback", label: "FeedbackApp" },
   { key: "systeme", label: "Système" },
-  { key: ENC_MODULE_KEY, label: "Encaissements, taxes et commissions" },
-  { key: MODULE_CONGES_KEY, label: MODULE_CONGES_LABEL },
   { key: CPT_MODULE_KEY, label: CPT_MODULE_LABEL },
 ];
 
@@ -95,13 +91,19 @@ export const PERMISSIONS_CATALOGUE: readonly PermissionCatalogue[] = [
   p("pointage.reinitialiser", "Réinitialiser les données du Pointage avant sa mise en service"),
   { key: "feedback.moderer", label: "Modérer les messages FeedbackApp", moduleKey: "feedback" },
   {
+    key: "feedback.voir_details",
+    label: "Voir les destinataires et les avis sur les conditions de travail (FeedbackApp)",
+    moduleKey: "feedback",
+  },
+  {
     key: "systeme.reinitialiser",
     label: "Réinitialiser les données de test avant mise en production (usage unique)",
     moduleKey: "systeme",
   },
-  ...ENC_PERMISSIONS.map((e): PermissionCatalogue => ({ key: e.key, label: e.label, moduleKey: ENC_MODULE_KEY })),
-  { ...ENC_PERMISSION_MISE_EN_SERVICE, moduleKey: "systeme" },
-  ...PERMISSIONS_CONGES.map((c): PermissionCatalogue => ({ key: c.key, label: c.label, moduleKey: MODULE_CONGES_KEY })),
+  // Congés (source unique : pointagePermissions.ts), rangés sous le module « pointage ».
+  ...PERMISSIONS_CONGES.map((c): PermissionCatalogue => ({ key: c.key, label: c.label, moduleKey: MODULE_POINTAGE_KEY })),
+  { key: PERMISSION_JOURS_FERIES.key, label: PERMISSION_JOURS_FERIES.label, moduleKey: MODULE_POINTAGE_KEY },
+  ...PERMISSIONS_RESPONSABLE.map((p): PermissionCatalogue => ({ key: p.key, label: p.label, moduleKey: MODULE_POINTAGE_KEY })),
   // Gestion Compta (source unique : cptPermissions.ts). La mise en service va au module technique « systeme ».
   ...CPT_PERMISSIONS.map((c): PermissionCatalogue => ({ key: c.key, label: c.label, moduleKey: CPT_MODULE_KEY })),
   { ...CPT_PERMISSION_MISE_EN_SERVICE, moduleKey: "systeme" },
@@ -185,10 +187,10 @@ const ROLES_BASE: RoleBase[] = [
       "pointage.voir_dashboard_rh",
       "pointage.voir_reporting",
       "feedback.moderer",
+      // FeedbackApp : noms réels des destinataires et avis sur les conditions de travail. RH et DG seuls, jamais Admin.
+      "feedback.voir_details",
       // Réinitialisation à usage unique : DG SEUL (jamais Admin, jamais héritée d'estAdmin).
       "systeme.reinitialiser",
-      // Mise en service du module Encaissements : même modèle, DG seul.
-      ENC_PERMISSION_MISE_EN_SERVICE.key,
       // Gestion Compta : le DG est un SUPERVISEUR (consulte, tranche les litiges, met en service), il ne saisit rien.
       ...CPT_PERMISSIONS_DG,
     ],
@@ -220,6 +222,7 @@ const ROLES_BASE: RoleBase[] = [
       "pointage.voir_dashboard_rh",
       "pointage.voir_reporting",
       "feedback.moderer",
+      "feedback.voir_details",
     ],
   },
   {
@@ -237,16 +240,6 @@ const ROLES_BASE: RoleBase[] = [
       "treso.declarer_retour",
     ],
   },
-  ...ENC_ROLES_DEPART.map(
-    (r): RoleBase => ({
-      name: r.name,
-      description: r.description,
-      estAdmin: false,
-      peutEtreBeneficiaireDelegation: false,
-      peutRecevoirFeedback: true,
-      permissionsBase: [...r.permissions],
-    })
-  ),
   // Gestion Compta : un rôle par profil du cahier SIM-XX-XX (§2), provisoires et modifiables dans /admin/roles.
   ...CPT_ROLES_DEPART.map(
     (r): RoleBase => ({
@@ -260,11 +253,17 @@ const ROLES_BASE: RoleBase[] = [
   ),
 ];
 
-/** Rôles cibles (6 rôles du portail puis les 3 rôles Encaissements), Congés compris. */
+/** Rôles cibles (6 rôles du portail puis les rôles de départ de Gestion Compta), Congés compris. */
 export const ROLES_CIBLES: readonly RoleCible[] = ROLES_BASE.map(({ permissionsBase, ...role }) => ({
   ...role,
   // Congés : même règle que la migration (permission sœur), jamais un nom de rôle ; un rôle estAdmin ne reçoit que le droit de demande.
-  permissions: [...permissionsBase, ...permissionsCongePourCles(permissionsBase, role.estAdmin)],
+  permissions: [
+    ...permissionsBase,
+    ...permissionsCongePourCles(permissionsBase, role.estAdmin),
+    ...permissionsJoursFeriesPourCles(permissionsBase, role.estAdmin),
+    // Responsable de service : tous les rôles (n'importe quel compte peut être désigné ; sans désignation, elles ne donnent rien).
+    ...PERMISSIONS_RESPONSABLE.map((p) => p.key),
+  ],
 }));
 
 export const NOMS_ROLES_PORTAIL = ["Admin", "DG", "Finance", "Assistant Finance", "RH", "Collaborateur"] as const;

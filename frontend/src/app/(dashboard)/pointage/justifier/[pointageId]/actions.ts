@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import {
   ACTION_HISTORIQUE_JUSTIFICATION,
-  destinatairesDecideur,
+  ROUTE_A_DECIDER,
   messageSoumissionJustification,
   prisma,
   transitionJustification,
@@ -11,8 +11,7 @@ import {
 } from "backend";
 import { getSession, hasPermission } from "@/lib/auth";
 import { publishDataChanged } from "@/lib/eventBus";
-import { notify, notifyByPermission } from "@/lib/notifications";
-import { SELECT_COLLABORATEUR_JUSTIFICATION, chargerComptesRH, decideurDuCollaborateur } from "@/lib/justificationsPointage";
+import { SELECT_COLLABORATEUR_JUSTIFICATION, chargerComptesRH, decideurDuCollaborateur, notifierDecideurJustification } from "@/lib/justificationsPointage";
 
 /**
  * Le collaborateur envoie le motif de son retard ou de son départ anticipé (Pointage V2, lot 4). Réservé au
@@ -72,26 +71,12 @@ export async function soumettreJustificationAction(pointageId: string, motif: st
     pointage: justification.pointage,
     motif: resultat.motif ?? "",
   });
-  const lien = "/pointage/justifications";
-  // Responsable, sinon RH, sinon DG (repli) ; jamais le collaborateur lui-même (`destinatairesDecideur`).
-  const dest = destinatairesDecideur(decideur, collaborateur.id);
-  if (dest.type === "COMPTE") {
-    await notify({ userId: dest.userId, titre, message, lien, priority: "IMPORTANT", category: "POINTAGE" });
-  } else {
-    await notifyByPermission(dest.permission, {
-      titre,
-      message,
-      lien,
-      priority: "IMPORTANT",
-      category: "POINTAGE",
-      excludeUserId: dest.exclureUserId,
-      inclureDelegues: false, // la décision se lit sur le rôle : un délégué ne décide pas la justification
-    });
-  }
+  // Responsable, sinon RH, sinon DG (repli) ; jamais le collaborateur lui-même : routage commun (`notifierDecideurJustification`).
+  await notifierDecideurJustification(decideur, collaborateur.id, { titre, message });
 
   revalidatePath(`/pointage/justifier/${pointageId}`);
   revalidatePath("/pointage/historique");
-  revalidatePath("/pointage/justifications");
+  revalidatePath(ROUTE_A_DECIDER);
   publishDataChanged();
   return { status: "success", message: "Justification envoyée." };
 }

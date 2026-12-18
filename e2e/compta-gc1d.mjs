@@ -38,24 +38,25 @@ async function ouvrir(email) {
   return p;
 }
 
-// « Référentiels » (GC-2c) est la première rubrique de tout compte qui consulte le module, et la seule déjà disponible.
+// « Tableaux de bord » (GC-10c) puis « Référentiels » ouvrent la barre de tout compte qui consulte le module.
 const RUBRIQUES = {
-  production: ["Référentiels", "Production", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance"],
-  commercial: ["Référentiels", "Encaissements", "Rattachements", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance"],
+  production: ["Tableaux de bord", "Référentiels", "Production", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Anomalies"],
+  commercial: ["Tableaux de bord", "Référentiels", "Encaissements", "Rattachements", "Contrôle hebdomadaire", "Clients", "Créances et relances"],
   rfcrh: [
+    "Tableaux de bord",
     "Référentiels",
     "Encaissements",
     "Rattachements",
     "Contrôle hebdomadaire", "Clients",
     "Créances et relances", "Prévision d'encaissements",
     "Taxe sur les contrats d'assurance",
-    "Partenaires",
+    "Partenaires", "Anomalies",
     "Comptabilité (Odoo)",
     "Clôture du mois",
     "Paramètres",
   ],
-  comptable: ["Référentiels", "Production", "Encaissements", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Comptabilité (Odoo)"],
-  direction: ["Référentiels", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Litiges"],
+  comptable: ["Tableaux de bord", "Référentiels", "Production", "Encaissements", "Comptabilité (Odoo)"],
+  direction: ["Tableaux de bord", "Référentiels", "Rattachements", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Partenaires", "Anomalies", "Litiges"],
 };
 const AUTORISES = [
   ["Compta – Production", "compta-production@simassurances.test", RUBRIQUES.production],
@@ -63,18 +64,18 @@ const AUTORISES = [
   ["Compta – RFCRH", "compta-rfcrh@simassurances.test", RUBRIQUES.rfcrh],
   ["Compta – Comptable", "compta-comptable@simassurances.test", RUBRIQUES.comptable],
   ["Compta – Direction", "compta-direction@simassurances.test", RUBRIQUES.direction],
-  ["DG (superviseur)", "dg@simassurances.test", ["Référentiels", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Litiges"]],
+  ["DG (superviseur)", "dg@simassurances.test", ["Tableaux de bord", "Référentiels", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Partenaires", "Anomalies", "Litiges", "Mise en service"]],
 ];
-const encaissements = (await db.query(`SELECT email FROM "User" WHERE email LIKE 'enc-%' ORDER BY email LIMIT 1`)).rows[0]?.email;
 const REFUSES = [
   ["Collaborateur", "collaborateur@simassurances.test"],
   ["Finance", "finance@simassurances.test"],
   ["RH", "rh@simassurances.test"],
   ["Assistant Finance", "assistant-finance@simassurances.test"],
   ["Admin", "admin@simassurances.test"],
-  ...(encaissements ? [["Encaissements", encaissements]] : []),
 ];
-verifier("0. un compte Encaissements existe pour tester l'indépendance des modules", !!encaissements);
+
+// Le menu latéral : l'invitation aux notifications push est aussi un <aside>, affiché 1,5 s après le chargement.
+const MENU = 'aside:not([aria-label*="notifications push"])';
 
 // Le menu est un accordéon : les liens d'une branche ne sont dans le DOM qu'une fois la branche dépliée.
 async function ouvrirBrancheCompta(p) {
@@ -107,7 +108,7 @@ for (const [nom, email, attendues] of AUTORISES) {
   const menu = await liensMenu(p);
   verifier(`2. ${nom} : le menu contient « Gestion Compta » → /compta/referentiels`, menu.includes("/compta/referentiels"));
   verifier(`2. ${nom} : plus d'entrée « Accueil » (/compta) dans le menu`, !menu.includes("/compta"));
-  const branche = await p.locator("aside").innerText();
+  const branche = await p.locator(MENU).innerText();
   verifier(`2. ${nom} : la branche s'appelle « Gestion Compta »`, /Gestion Compta/.test(branche));
   const carte = await p.locator('main a[href="/compta"]').count();
   verifier(`3. ${nom} : carte d'accueil du portail avec lien /compta`, carte >= 1, `liens trouvés : ${carte}`);
@@ -127,7 +128,7 @@ for (const [nom, email, attendues] of AUTORISES) {
   if (param) verifier(`4. ${nom} : « Paramètres » est un lien vers /compta/parametres`, param.lien === "/compta/parametres" && !param.bientot);
   const enc = rubriques.find((r) => r.libelle === "Encaissements");
   if (enc) verifier(`4. ${nom} : « Encaissements » est un lien vers /compta/encaissements`, enc.lien === "/compta/encaissements" && !enc.bientot);
-  const DISPONIBLES = ["Référentiels", "Production", "Encaissements", "Rattachements", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Paramètres"];
+  const DISPONIBLES = ["Tableaux de bord", "Référentiels", "Production", "Encaissements", "Rattachements", "Contrôle hebdomadaire", "Clients", "Créances et relances", "Prévision d'encaissements", "Taxe sur les contrats d'assurance", "Partenaires", "Anomalies", "Clôture du mois", "Paramètres", "Comptabilité (Odoo)", "Mise en service"];
   verifier(`4. ${nom} : les autres rubriques sont « Bientôt »`, rubriques.filter((r) => !DISPONIBLES.includes(r.libelle)).every((r) => r.bientot && r.lien === null));
 
   // /compta reste une adresse valide : elle mène à la première rubrique construite, et n'affiche plus de page d'accueil.
@@ -145,7 +146,7 @@ for (const [nom, email] of REFUSES) {
   await p.waitForSelector("aside a[href]");
   const menu = await liensMenu(p);
   verifier(`2. ${nom} : aucun lien /compta dans le menu`, !menu.some((h) => h === "/compta" || h?.startsWith("/compta/")));
-  const aside = await p.locator("aside").innerText();
+  const aside = await p.locator(MENU).innerText();
   verifier(`2. ${nom} : aucune branche « Gestion Compta »`, !/Gestion Compta/.test(aside));
   const accueil = await p.locator("main").innerText();
   if (nom === "Admin") {
@@ -157,10 +158,13 @@ for (const [nom, email] of REFUSES) {
     verifier(`3. ${nom} : aucune carte « Gestion Compta » sur l'accueil du portail`, !/Gestion Compta/.test(accueil));
   }
   await p.goto(`${B}/compta`);
-  await p.waitForLoadState("networkidle");
+  // Jamais « networkidle » (le flux temps réel du portail garde une requête ouverte) : on attend la redirection puis son message.
+  await p.waitForURL((adresse) => adresse.pathname === "/");
+  const message = p.getByText("Vous n'avez pas accès au module Gestion Compta.").first();
+  const messageVu = await message.waitFor({ state: "visible" }).then(() => true, () => false);
   const u = new URL(p.url());
   verifier(`1. ${nom} : /compta redirige vers l'accueil avec l'erreur`, u.pathname === "/" && u.searchParams.get("error") === "acces_refuse_compta", u.pathname + u.search);
-  verifier(`5. ${nom} : le message « pas accès au module Gestion Compta » s'affiche`, await p.getByText("Vous n'avez pas accès au module Gestion Compta.").first().isVisible().catch(() => false));
+  verifier(`5. ${nom} : le message « pas accès au module Gestion Compta » s'affiche`, messageVu);
   await p.close();
 }
 

@@ -42,6 +42,8 @@ interface AppShellProps {
   hasPointageAccess?: boolean;
   /** Ajoute le groupe "RH" du Pointage (permissions RH uniquement). */
   canAccessPointageRH?: boolean;
+  /** Voir `NavFlags.canAccessOutilsCongesRH`. */
+  canAccessOutilsCongesRH?: boolean;
   /** Affiche "Déléguer des accès" (au moins une permission treso.x ou pointage.x via son propre rôle). */
   canDelegerAcces?: boolean;
   canReinitialiser?: boolean;
@@ -52,7 +54,6 @@ interface AppShellProps {
   canConsulterHistorique?: boolean;
   /** `feedback.moderer` : ajoute "Modération Feedbacks" (RH & DG). */
   canModererFeedback?: boolean;
-  canConsulterEncaissements?: boolean;
   /** Voir `NavFlags.canConsulterCompta`. */
   canConsulterCompta?: boolean;
   /** Voir `NavFlags.comptaRubriques`. */
@@ -98,13 +99,13 @@ export function AppShell({
   canGererCategories = false,
   hasPointageAccess = false,
   canAccessPointageRH = false,
+  canAccessOutilsCongesRH = false,
   canDelegerAcces = false,
   canReinitialiser = false,
   canReinitialiserPointage = false,
   canPointer = false,
   canConsulterHistorique = false,
   canModererFeedback = false,
-  canConsulterEncaissements = false,
   canConsulterCompta = false,
   comptaRubriques = [],
   demandesServiceAValider = null,
@@ -209,13 +210,13 @@ export function AppShell({
         canGererCategories={canGererCategories}
         hasPointageAccess={hasPointageAccess}
         canAccessPointageRH={canAccessPointageRH}
+        canAccessOutilsCongesRH={canAccessOutilsCongesRH}
         canDelegerAcces={canDelegerAcces}
         canReinitialiser={canReinitialiser}
         canReinitialiserPointage={canReinitialiserPointage}
         canPointer={canPointer}
         canConsulterHistorique={canConsulterHistorique}
         canModererFeedback={canModererFeedback}
-        canConsulterEncaissements={canConsulterEncaissements}
         canConsulterCompta={canConsulterCompta}
         comptaRubriques={comptaRubriques}
         demandesServiceAValider={demandesServiceAValider}

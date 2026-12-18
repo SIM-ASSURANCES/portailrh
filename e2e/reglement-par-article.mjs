@@ -269,6 +269,7 @@ const A6 = `${D6}-l1`;
 await q(`INSERT INTO "Reglement"(id, montant, mode, "estConfirme", "demandeId", "auteurId", "confirmeAt") VALUES ($1, 5000, 'BANQUE', true, $2, $3, now())`, [REG3, D3, idAssistant]);
 const lancer = (...args) =>
   execFileSync("npx", ["tsx", "prisma/recalculer-reglements-articles.ts", ...args], {
+    shell: process.platform === "win32",
     cwd: path.join(RACINE, "backend"),
     env: { ...process.env, DATABASE_URL: `${DB}?schema=public` },
     encoding: "utf8",
@@ -348,7 +349,7 @@ await q(`INSERT INTO "DepenseLigne"(id, montant, objet, date, justification, "re
     const fichier = path.join(dossier, nom);
     const { writeFileSync } = await import("node:fs");
     writeFileSync(fichier, await r.body());
-    return { statut: 200, texte: execFileSync("pdftotext", ["-layout", fichier, "-"], { encoding: "utf8" }).replace(/\s+/g, " ") };
+    return { statut: 200, texte: execFileSync("pdftotext", ["-enc", "UTF-8", "-layout", fichier, "-"], { encoding: "utf8" }).replace(/\s+/g, " ") };
   };
   const recu = await pdf(`/api/treso/reglements/${REG5}/recu`, "recu.pdf");
   verifier("6. reçu de règlement : 200, article, bénéficiaire, demandeur et service", recu.statut === 200 && recu.texte.includes("Article A5") && recu.texte.toUpperCase().includes("ARTICLE CONCERNÉ") && recu.texte.includes("Service") && recu.texte.includes("DEM-LOTD-5"), recu.texte.slice(0, 200));
