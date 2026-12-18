@@ -5933,7 +5933,7 @@ Distincte de la réinitialisation globale (« Réinitialisation avant mise en pr
 
 ### 21. Congés (fusionnés dans ce module — lots 1 à 6 du plan de fusion)
 
-> **Fusion Pointage/Congés : lots 0 à 6 faits (2026-12-17), lot 7 (recette finale) à faire ; rien n'est déployé avant la fin du lot 7 (plan : [docs/PLAN_FUSION_MODULE_RH.md](docs/PLAN_FUSION_MODULE_RH.md), recette : [docs/RECETTE_FUSION_MODULE_RH.md](docs/RECETTE_FUSION_MODULE_RH.md)).**
+> **Fusion Pointage/Congés : lots 0 à 7 faits (2026-12-18) ; **recette exécutée côté automatisé** (cas ★ : 50 réussis sur 55 ; ouverts : B3 et M2 manuels, N1 à cause de l'écart E-2 étranger à la fusion, P1 image Docker à refaire en pré-production, P5 après déploiement) — **le déploiement n'est pas décidé** : la décision GO / NO-GO et les signatures appartiennent aux responsables (plan : [docs/PLAN_FUSION_MODULE_RH.md](docs/PLAN_FUSION_MODULE_RH.md), recette : [docs/RECETTE_FUSION_MODULE_RH.md](docs/RECETTE_FUSION_MODULE_RH.md)).**
 > **Lot 1 fait (2026-12-17) : il n'existe plus de module « conges » ; ses 4 permissions sont sous le module `pointage` avec de NOUVELLES clés** —
 > `conges.soumettre` → `pointage.demander_conge`, `conges.valider_rh` → `pointage.valider_conge`, `conges.annuler` → `pointage.annuler_conge`,
 > `conges.consulter_tous` → `pointage.consulter_conges` (migration `20261217090000_fusion_conges_dans_pointage`, source unique

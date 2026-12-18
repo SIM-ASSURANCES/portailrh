@@ -1,6 +1,6 @@
 # Plan d'implémentation — fusion des Congés dans le module Pointage
 
-> Statut : **lots 0, 1, 2, 3, 4, 5 et 6 réalisés (2026-12-17)** ; lot 7 à faire. Voir §10 pour l'état d'avancement et les écarts constatés. Document associé : [RECETTE_FUSION_MODULE_RH.md](RECETTE_FUSION_MODULE_RH.md) (à exécuter à la fin, avant tout déploiement).
+> Statut : **lots 0 à 7 réalisés (2026-12-18)** ; décision GO / NO-GO de déploiement à prendre (voir la recette, § Q). Voir §10 pour l'état d'avancement et les écarts constatés. Document associé : [RECETTE_FUSION_MODULE_RH.md](RECETTE_FUSION_MODULE_RH.md) (à exécuter à la fin, avant tout déploiement).
 > Première rédaction le 2026-12-17, **révisée le même jour** : décision de garder le nom et la clé `pointage` (voir §3).
 > Nom du fichier conservé (`..._MODULE_RH`) pour ne pas casser les références ; le module s'appelle bien **Pointage**.
 
@@ -350,6 +350,14 @@ Le constat : l'écran réellement utilisé (`pointage/rh/calendrier`) vérifiait
 - **Documentation** : CLAUDE.md (congés = section 21 du module Pointage, renvois corrigés), `GUIDE_FONCTIONNEL_POINTAGE.md`, `POINTAGE_ARCHITECTURE.md` (14 permissions, §9 bis « Congés et noyau commun »), `GUIDE_CONGES_RH.md`, `mise-en-production.md` (section unique « Pointage & Congés », clés `pointage.*_conge`, jours fériés). `roles-et-permissions.md` régénéré : inchangé.
 - **Vérifié** : vitest backend 127 fichiers / 2 086 tests, tsc et eslint 0, `next build` OK ; e2e : conges-recette 48/48, purge-pointage-absences 4 OK, reinitialisation-pointage 43/43, pointage-jours-feries 12/12, pointage-a-decider 17/17, cloture-initiale 18/18, planificateur-journal 28/28, planificateur-retard 4/4. Le script de vérification exécuté sur une base seedée donne la sortie groupée attendue.
 - **À faire au lot 7** : `e2e/lot-n.mjs` (réinitialisation globale) n'a pas été rejoué (il exige son propre PostgreSQL sur le port 55497, réservé par Windows sur ce poste) ; à lancer avec une base adaptée.
+
+### Lot 7 — réalisé : recette complète (2026-12-18)
+- **Exécutée** : [RECETTE_FUSION_MODULE_RH.md](RECETTE_FUSION_MODULE_RH.md) renseignée cas par cas (154 cas) ; base de référence, registre des écarts, performance, bilan et avis de l'exécutant technique y figurent. Cas ★ : **50 / 55** ; autres : **71 / 99** ; les cas restants sont des cas manuels à dérouler à l'écran ou des contrôles après déploiement.
+- **Nouveaux outils** (committés) : `e2e/reference-fusion/repetition-generale.sh` (migration sur une base « type production » : instantané avant/après, rejeu, dérive, garde de collision, module inactif, sauvegarde/restauration, retour arrière réel — 24/24, sans Docker), `e2e/pointage-fusion-acces.mjs` (92/92), `e2e/pointage-fusion-liens.mjs` (41/41 : QR, liens anciens, redirections, session ouverte pendant la migration).
+- **Résultats** : vitest 2 086 (127 fichiers), tsc / eslint 0, `next build` 141 routes ; les 14 scripts du Pointage et des Congés identiques à la base de référence (decision-dg 19 au lieu de 18 : contrôle ajouté au lot 5) ; Trésorerie `lot-c` 55, `lot-j` 87, `lot-k` 101, `lot-l` 91, `lot-m` 89, `lot-n` 69 ; Compta 95 ; FeedbackApp OK ; **`lot-g` 59/60** (écart E-2, étranger à la fusion).
+- **Écarts** (registre de la recette) : E-1 un script dépend de l'heure, E-2 `lot-g`, E-3 deux attentes inexactes du document de recette, E-4 chaînes de permission sœur, E-5 trois scripts exécutés par copie temporaire (Docker / port réservé), E-6 141 routes au lieu de 142. **Aucun test existant n'a été assoupli.**
+- **Code applicatif** : aucune modification dans ce lot (seulement des scripts de recette et le document) — aucun écart n'a exigé de correctif.
+- **Ouvert** : B3 et M2 (manuels), N1 (décision sur E-2), P1 (image Docker en pré-production), P5 et P6 (après déploiement). Rien n'est déployé.
 
 ### Constat historique (lot 1, désormais résolu ci-dessus)
 Avant le lot 2 : `pointage.gerer_jours_feries` était contrôlée par du code mort et n'existait nulle part ; personne ne pouvait gérer les jours fériés par l'écran selon l'ancien libellé. En réalité l'écran utilisé acceptait `pointage.voir_dashboard_rh`.

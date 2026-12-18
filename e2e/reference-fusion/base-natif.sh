@@ -35,7 +35,7 @@ case "$1" in
     ;;
   neuve)
     arreter_serveur; sleep 1
-    psql_ -d postgres -c "DROP DATABASE IF EXISTS e2e WITH (FORCE)" -c "CREATE DATABASE e2e TEMPLATE e2e_tpl"
+    psql_ -d postgres -c "DROP DATABASE IF EXISTS e2e WITH (FORCE)" -c "CREATE DATABASE e2e TEMPLATE ${E2E_TEMPLATE:-e2e_tpl}"
     cd "$RACINE/frontend"
     export DATABASE_URL="postgresql://postgres:pw@localhost:$PORT/e2e?schema=public" AUTH_URL="http://localhost:3100" ALLOWED_OFFICE_IPS="10.9.9.9,127.0.0.1,::1" CRON_SECRET="secret-e2e"
     if [ "$2" = "true" ]; then export PLANIFICATEUR_ACTIF=true SMTP_HOST=127.0.0.1 SMTP_PORT=1 SMTP_USER=x SMTP_PASS=y; else export PLANIFICATEUR_ACTIF=false; fi
