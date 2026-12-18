@@ -138,6 +138,10 @@ async function main() {
   verifier("motif de 2 caractères refusé", !courtMotif.ok && courtMotif.champ === "motif", courtMotif);
   const inversee = await soumettre(collab.id, entree(lundi(7), plus(lundi(7), -1)));
   verifier("fin avant le début refusée", !inversee.ok && inversee.champ === "dateFin", inversee);
+  const permissionLongue = await soumettre(collab.id, { ...entree(lundi(20), plus(lundi(20), 1)), nature: "PERMISSION_EXCEPTIONNELLE" as never });
+  verifier("permission exceptionnelle sur deux jours refusée", !permissionLongue.ok && permissionLongue.champ === "dateFin" && permissionLongue.erreur.includes("une seule journée"), permissionLongue);
+  const permissionJour = await soumettre(collab.id, { ...entree(lundi(20), lundi(20)), nature: "PERMISSION_EXCEPTIONNELLE" as never });
+  verifier("permission exceptionnelle d'une journée acceptée", permissionJour.ok, permissionJour);
   if (suivant.ok) await agir(collab, suivant.valeur.id, { type: "ANNULER", motif: "Plus nécessaire" });
 
   // ── Refus avant le début : plages supprimées ─────────────────────────────────────────────────────────────────────────

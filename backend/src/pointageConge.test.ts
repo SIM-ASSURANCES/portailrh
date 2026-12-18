@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   ACTION_HISTORIQUE_CONGE,
   LIBELLE_NATURE_CONGE,
+  MESSAGE_PERMISSION_UN_SEUL_JOUR,
+  refusPeriodeSelonNature,
+  TEXTES_NATURE_CONGE,
   LIBELLE_STATUT_CONGE,
   MESSAGE_ANNULATION_NON_AUTORISEE,
   MESSAGE_AUCUN_DECIDEUR,
@@ -360,7 +363,7 @@ describe("destinataires ciblés", () => {
 
 describe("frise", () => {
   const etats = (statut: StatutCircuitConge, requise = true) =>
-    friseConge({ statut, etapeResponsableRequise: requise }).map((e) => e.etat);
+    friseConge({ statut, etapeResponsableRequise: requise, nature: "CONGE" }).map((e) => e.etat);
 
   it("en attente du responsable", () => {
     expect(etats("EN_ATTENTE_RESPONSABLE")).toEqual(["faite", "en_cours", "a_venir", "a_venir"]);
@@ -441,4 +444,26 @@ describe("points ouverts (décision de Thierry attendue, ne pas coder)", () => {
   it.todo(
     "O3 — saisie RH d'un congé déjà commencé ou passé : aujourd'hui refusée comme pour le salarié (R3, aucune régularisation). À confirmer"
   );
+});
+
+describe("période selon la nature", () => {
+  it("une permission exceptionnelle tient dans une seule journée", () => {
+    expect(refusPeriodeSelonNature("PERMISSION_EXCEPTIONNELLE", "2026-11-02", "2026-11-02")).toBeNull();
+    expect(refusPeriodeSelonNature("PERMISSION_EXCEPTIONNELLE", "2026-11-02", "2026-11-03")).toBe(MESSAGE_PERMISSION_UN_SEUL_JOUR);
+  });
+  it("un congé couvre une ou plusieurs journées", () => {
+    expect(refusPeriodeSelonNature("CONGE", "2026-11-02", "2026-11-02")).toBeNull();
+    expect(refusPeriodeSelonNature("CONGE", "2026-11-02", "2026-11-13")).toBeNull();
+  });
+});
+
+describe("libellés selon la nature", () => {
+  const derniere = (nature: "CONGE" | "PERMISSION_EXCEPTIONNELLE") => friseConge({ statut: "VALIDEE", etapeResponsableRequise: true, nature }).at(-1)?.libelle;
+  it("la frise annonce « Permission validée » pour une permission exceptionnelle", () => {
+    expect(derniere("CONGE")).toBe("Congé validé");
+    expect(derniere("PERMISSION_EXCEPTIONNELLE")).toBe("Permission validée");
+  });
+  it("aucun texte d'une permission ne parle de congé", () => {
+    for (const texte of Object.values(TEXTES_NATURE_CONGE.PERMISSION_EXCEPTIONNELLE)) expect(texte).not.toMatch(/cong[ée]/i);
+  });
 });

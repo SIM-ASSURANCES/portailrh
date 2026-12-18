@@ -37,6 +37,8 @@ import {
   type ActeurConge,
   type ContexteCircuitConge,
   type StatutCircuitConge,
+  refusPeriodeSelonNature,
+  TEXTES_NATURE_CONGE,
 } from "./pointageConge";
 import {
   ajouterJours,
@@ -156,7 +158,7 @@ export async function lireJoursFeries(db: Db, debut: JourCivil, fin: JourCivil):
 /** Une plage d'absence autorisée par jour de la période (le Pointage ne lit rien d'autre d'un congé), liées à la demande. */
 export async function creerPlagesConge(
   db: Db,
-  p: { userId: string; demandeId: string; reference: string; jours: readonly JourCivil[]; provisoire: boolean }
+  p: { userId: string; demandeId: string; reference: string; nature: NatureConge; jours: readonly JourCivil[]; provisoire: boolean }
 ): Promise<void> {
   const data = p.jours.map((jour) => {
     const d = parseJourCivil(jour)!;
@@ -166,7 +168,7 @@ export async function creerPlagesConge(
       heureDebut: "00:00",
       heureFin: "23:59",
       source: "CONGE" as const,
-      description: `Congé ${p.reference}`,
+      description: `${TEXTES_NATURE_CONGE[p.nature].nom} ${p.reference}`,
       demandeCongeId: p.demandeId,
       provisoire: p.provisoire,
     };
@@ -204,7 +206,7 @@ export async function joursPassesProteges(db: Db, p: { demandeId: string; aujour
  */
 export async function remplacerPlages(
   db: Db,
-  p: { userId: string; demandeId: string; reference: string; jours: readonly JourCivil[]; provisoire: boolean; aujourdhui: JourCivil }
+  p: { userId: string; demandeId: string; reference: string; nature: NatureConge; jours: readonly JourCivil[]; provisoire: boolean; aujourdhui: JourCivil }
 ): Promise<void> {
   await supprimerPlages(db, { demandeId: p.demandeId, aPartirDe: p.aujourdhui });
   await creerPlagesConge(db, { ...p, jours: p.jours.filter((j) => comparerJours(j, p.aujourdhui) >= 0) });
@@ -263,6 +265,8 @@ async function preparerConge(db: Db, p: { userId: string; entree: EntreeConge; m
   }
   const passe = refusDateDebutPassee(entree.dateDebut, formatJourCivil(p.maintenant));
   if (passe) throw new RefusConge(passe, "dateDebut");
+  const periode = refusPeriodeSelonNature(entree.nature, entree.dateDebut, entree.dateFin);
+  if (periode) throw new RefusConge(periode, "dateFin");
   if (comparerJours(entree.dateFin, ajouterJours(entree.dateDebut, MAX_JOURS_PERIODE - 1)) > 0) {
     throw new RefusConge(`La période ne peut pas dépasser ${MAX_JOURS_PERIODE} jours.`, "dateFin");
   }
@@ -356,7 +360,7 @@ export async function soumettreConge(db: Db, p: { userId: string; entree: Entree
       creeParId: p.userId,
     },
   });
-  await creerPlagesConge(db, { userId: p.userId, demandeId: demande.id, reference, jours: prepare.decompte.jours, provisoire: true });
+  await creerPlagesConge(db, { userId: p.userId, demandeId: demande.id, reference, nature: prepare.nature, jours: prepare.decompte.jours, provisoire: true });
   await noterHistorique(db, {
     demandeId: demande.id,
     action: ACTION_HISTORIQUE_CONGE.SOUMETTRE,
@@ -424,6 +428,7 @@ export async function resoumettreConge(
   if (count === 0) throw new RefusConge("Cette demande a déjà été traitée.");
   await remplacerPlages(db, {
     userId: demande.userId,
+    nature: prepare.nature,
     demandeId: demande.id,
     reference: demande.reference,
     jours: prepare.decompte.jours,
@@ -458,6 +463,7 @@ export type ActionDecisionConge =
 export interface DecisionConge {
   id: string;
   reference: string;
+  nature: NatureConge;
   demandeurId: string;
   ancienStatut: StatutCircuitConge;
   statut: StatutCircuitConge;
@@ -505,7 +511,7 @@ async function jourEntreeEnVigueur(db: Db, userId: string, creeLe: Date): Promis
  * départ (`dateDebutAbsences`), compte actif, et jamais le jour de création ou de (ré)activation du compte ni avant.
  * Renvoie le nombre créé.
  */
-async function compterJoursPassesAbsents(db: Db, p: { userId: string; reference: string; jours: readonly JourCivil[] }): Promise<number> {
+async function compterJoursPassesAbsents(db: Db, p: { userId: string; reference: string; nature: NatureConge; jours: readonly JourCivil[] }): Promise<number> {
   if (p.jours.length === 0) return 0;
   const user = await db.user.findUnique({ where: { id: p.userId }, select: { isActive: true, createdAt: true } });
   if (!user || !user.isActive) return 0;
@@ -537,7 +543,7 @@ async function compterJoursPassesAbsents(db: Db, p: { userId: string; reference:
         userId: p.userId,
         date: new Date(d.getFullYear(), d.getMonth(), d.getDate()),
         statut: "A_CONTROLER" as const,
-        motif: `Congé ${p.reference} rejeté : jour déjà passé compté comme absence.`,
+        motif: `${TEXTES_NATURE_CONGE[p.nature].nom} ${p.reference} ${TEXTES_NATURE_CONGE[p.nature].rejete} : jour déjà passé compté comme absence.`,
       };
     }),
   });
@@ -570,6 +576,7 @@ export async function deciderConge(
   const a = p.action;
   const r = transitionConge({
     statut: demande.statut,
+    nature: demande.nature,
     action: a.type === "APPROUVER" ? { type: "APPROUVER" } : a,
     acteur: p.acteur,
     demandeurId: demande.userId,
@@ -600,7 +607,7 @@ export async function deciderConge(
     joursPasses = a.compterJoursPassesAbsents === true;
     if (joursPasses) {
       await supprimerPlages(db, { demandeId: demande.id, avant: aujourdhui });
-      absencesCreees = await compterJoursPassesAbsents(db, { userId: demande.userId, reference: demande.reference, jours: passes });
+      absencesCreees = await compterJoursPassesAbsents(db, { userId: demande.userId, reference: demande.reference, nature: demande.nature, jours: passes });
     }
   }
 
@@ -660,6 +667,7 @@ export async function deciderConge(
   return {
     id: demande.id,
     reference: demande.reference,
+    nature: demande.nature,
     demandeurId: demande.userId,
     ancienStatut: demande.statut,
     statut: r.statut,
@@ -710,7 +718,7 @@ export async function saisirCongeRH(
       valideAt: p.maintenant,
     },
   });
-  await creerPlagesConge(db, { userId: p.userId, demandeId: demande.id, reference, jours: prepare.decompte.jours, provisoire: false });
+  await creerPlagesConge(db, { userId: p.userId, demandeId: demande.id, reference, nature: prepare.nature, jours: prepare.decompte.jours, provisoire: false });
   await noterHistorique(db, {
     demandeId: demande.id,
     action: ACTION_HISTORIQUE_CONGE.SAISIE_RH,

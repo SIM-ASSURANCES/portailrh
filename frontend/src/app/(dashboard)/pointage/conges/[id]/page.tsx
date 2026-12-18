@@ -9,7 +9,7 @@ import { VARIANTE_STATUT_CONGE } from "@/components/conges/statutConge";
 import { getSession } from "@/lib/auth";
 import { frDate, frDateHeure, libelleJours } from "@/lib/pointage/conges/format";
 import { chargerDetailConge } from "@/lib/pointage/conges/lecture";
-import { LIBELLE_NATURE_CONGE, LIBELLE_STATUT_CONGE } from "backend";
+import { LIBELLE_NATURE_CONGE, LIBELLE_STATUT_CONGE, TEXTES_NATURE_CONGE } from "backend";
 
 const LIBELLE_ACTION: Record<string, string> = {
   soumission: "Demande déposée",
@@ -20,7 +20,6 @@ const LIBELLE_ACTION: Record<string, string> = {
   demande_modification: "Modification demandée",
   resoumission: "Demande modifiée et renvoyée",
   annulation: "Annulée",
-  saisie_rh: "Congé enregistré par la RH",
   jours_passes: "Traitement des jours déjà passés",
 };
 
@@ -137,7 +136,7 @@ export default async function DetailCongePage({ params }: { params: Promise<{ id
           <ol className="space-y-3 border-l-2 border-border pl-4">
             {historique.map((entry) => (
               <li key={entry.id} className="text-sm">
-                <p className="font-semibold text-foreground">{LIBELLE_ACTION[entry.action] ?? entry.action}</p>
+                <p className="font-semibold text-foreground">{entry.action === "saisie_rh" ? `${TEXTES_NATURE_CONGE[demande.nature].enregistre} par la RH` : (LIBELLE_ACTION[entry.action] ?? entry.action)}</p>
                 <p className="text-xs text-muted-foreground">
                   {entry.user.fullName} · {frDateHeure(entry.createdAt)}
                 </p>

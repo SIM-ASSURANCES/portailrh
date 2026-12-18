@@ -23,6 +23,7 @@ Le portail ne gère ni les compteurs de congés, ni les soldes acquis ou restant
 Chaque demande suit un circuit simple :
 
 1. **Dépôt par le salarié** : le salarié choisit la nature (« Congé » ou « Permission exceptionnelle »), saisit un motif obligatoire et sélectionne sa période (du premier au dernier jour inclus, sur une période maximale de 366 jours, sans pouvoir choisir de date passée).
+   - *Permission exceptionnelle :* **une seule journée** (le formulaire ne demande qu'une date). Pour plusieurs jours, il faut choisir « Congé ».
 2. **Avis du responsable de service** : le responsable direct du salarié reçoit une notification et retrouve la demande dans son onglet « À décider ».
    - *Cas particulier :* si le salarié n'a pas de service rattaché, si le responsable n'est pas encore désigné (ou son compte désactivé), ou si le demandeur est lui-même le responsable du service, cette première étape est automatiquement sautée. La demande arrive directement à la RH.
 3. **Validation finale RH** : un membre de l'équipe RH valide définitivement la demande.

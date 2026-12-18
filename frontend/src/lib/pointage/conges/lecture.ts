@@ -200,6 +200,7 @@ export async function chargerDetailConge(id: string, session: SessionPortail) {
   const decideur = decideurPourStatutConge(statut, contexte);
   const acteur = { id: session.user.id, rolePermissions: session.rolePermissions };
   const actions = actionsPossiblesConge({
+    nature: demande.nature,
     statut,
     acteur,
     demandeurId: demande.userId,
@@ -212,6 +213,7 @@ export async function chargerDetailConge(id: string, session: SessionPortail) {
       friseConge({
         statut,
         etapeResponsableRequise: demande.etapeResponsableRequise,
+        nature: demande.nature,
       })
     ),
     joursPassesProteges(prisma, { demandeId: demande.id, aujourdhui: aujourdHui }),

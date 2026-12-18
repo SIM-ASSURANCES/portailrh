@@ -1,6 +1,7 @@
 import { routeConge } from "backend/client";
 import {
   chargerContexteCircuit,
+  TEXTES_NATURE_CONGE,
   destinatairesEtapeConge,
   jourCivilDepuisColonneDate,
   messageRappelConge,
@@ -95,7 +96,7 @@ export async function executerRappelsConges(): Promise<BilanRappelsConges> {
         destinataires.map((userId) =>
           notify({
             userId,
-            titre: "Demande de congé en attente",
+            titre: `${TEXTES_NATURE_CONGE[d.nature].demande} en attente`,
             message,
             lien: routeConge(d.id),
             priority,

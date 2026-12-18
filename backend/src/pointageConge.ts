@@ -41,6 +41,34 @@ export const PERMISSION_ETAPE_RH_CONGE = POINTAGE_PERM.validerConge;
 /** Dernier recours (O1, provisoire) : le DG, désigné par la même permission que l'étape DG de la Trésorerie. */
 export const PERMISSION_DG_CONGE = PERMISSION_DG_REPLI;
 
+/** Textes d'une demande selon sa nature (« permission » est féminin : accords compris). Aucun écran n'écrit « congé » pour une permission. */
+export const TEXTES_NATURE_CONGE = {
+  CONGE: {
+    nom: "Congé",
+    objet: "un congé",
+    votre: "votre congé",
+    demande: "Demande de congé",
+    valide: "Congé validé",
+    valideAnnule: "Congé validé annulé",
+    enregistre: "Congé enregistré",
+    enregistreValide: "Congé enregistré et validé.",
+    rejete: "rejeté",
+    dejaCommence: "Ce congé a déjà commencé : seule la RH peut l'annuler.",
+  },
+  PERMISSION_EXCEPTIONNELLE: {
+    nom: "Permission exceptionnelle",
+    objet: "une permission exceptionnelle",
+    votre: "votre permission",
+    demande: "Demande de permission",
+    valide: "Permission validée",
+    valideAnnule: "Permission validée annulée",
+    enregistre: "Permission enregistrée",
+    enregistreValide: "Permission enregistrée et validée.",
+    rejete: "rejetée",
+    dejaCommence: "Cette permission a déjà commencé : seule la RH peut l'annuler.",
+  },
+} as const satisfies Record<NatureConge, Record<string, string>>;
+
 export const MOTIF_CONGE_MIN = 3;
 export const MOTIF_CONGE_MAX = 500;
 export const OBSERVATION_RH_MAX = 500;
@@ -184,6 +212,8 @@ export type ActionCircuitConge =
 
 export interface ParamsTransitionConge {
   statut: StatutCircuitConge;
+  /** Nature de la demande, pour que les messages disent « permission » ou « congé » (défaut : congé). */
+  nature?: NatureConge;
   action: ActionCircuitConge;
   acteur: ActeurConge;
   demandeurId: string;
@@ -242,7 +272,7 @@ const MESSAGE_STATUT: Partial<Record<StatutCircuitConge, string>> = {
 };
 
 export const MESSAGE_ANNULATION_NON_AUTORISEE = "Vous n'avez pas l'autorisation d'annuler cette demande.";
-export const MESSAGE_CONGE_COMMENCE = "Ce congé a déjà commencé : seule la RH peut l'annuler.";
+export const MESSAGE_CONGE_COMMENCE: string = TEXTES_NATURE_CONGE.CONGE.dejaCommence;
 
 /**
  * Transitions permises (une seule fonction, utilisée par les écrans pour griser un bouton ET par le serveur pour
@@ -272,7 +302,7 @@ export function transitionConge(p: ParamsTransitionConge): ResultatTransitionCon
     if (statut === "REJETEE" || statut === "ANNULEE") return { ok: false, erreur: MESSAGE_STATUT[statut]! };
     if (!p.peutAnnulerApresDebut) {
       if (!estDemandeur) return { ok: false, erreur: MESSAGE_ANNULATION_NON_AUTORISEE };
-      if (p.adebute) return { ok: false, erreur: MESSAGE_CONGE_COMMENCE };
+      if (p.adebute) return { ok: false, erreur: TEXTES_NATURE_CONGE[p.nature ?? "CONGE"].dejaCommence };
     }
     return { ok: true, statut: "ANNULEE", motif: motif.motif, effet: "SUPPRIMER_PLAGES" };
   }
@@ -382,6 +412,14 @@ export const LIBELLE_NATURE_CONGE: Record<NatureConge, string> = {
   PERMISSION_EXCEPTIONNELLE: "Permission exceptionnelle",
 };
 
+export const MESSAGE_PERMISSION_UN_SEUL_JOUR =
+  "Une permission exceptionnelle porte sur une seule journée. Pour plusieurs jours, choisissez « Congé ».";
+
+/** Une permission exceptionnelle tient dans la journée ; seul un congé couvre une plage de jours. `null` si la période convient. */
+export function refusPeriodeSelonNature(nature: NatureConge, dateDebut: string, dateFin: string): string | null {
+  return nature === "PERMISSION_EXCEPTIONNELLE" && dateFin !== dateDebut ? MESSAGE_PERMISSION_UN_SEUL_JOUR : null;
+}
+
 /** Actions d'historique (`HistoriqueEntry.entity = "DemandeConge"`). */
 export const ACTION_HISTORIQUE_CONGE = {
   SOUMETTRE: "soumission",
@@ -411,8 +449,8 @@ export interface EtapeFrise {
  * Frise d'avancement : Dépôt → Responsable (ou « non requise ») → RH → Décision. Une demande rejetée, annulée ou en
  * attente de modification interrompt l'étape où elle se trouvait.
  */
-export function friseConge(params: { statut: StatutCircuitConge; etapeResponsableRequise: boolean }): EtapeFrise[] {
-  const { statut, etapeResponsableRequise } = params;
+export function friseConge(params: { statut: StatutCircuitConge; etapeResponsableRequise: boolean; nature: NatureConge }): EtapeFrise[] {
+  const { statut, etapeResponsableRequise, nature } = params;
   const validee = statut === "VALIDEE";
   const interrompue = statut === "REJETEE" || statut === "ANNULEE" || statut === "MODIFICATION_DEMANDEE";
   const position = statut === "EN_ATTENTE_RESPONSABLE" ? 1 : statut === "EN_ATTENTE_RH" ? 2 : validee ? 3 : 0;
@@ -428,7 +466,7 @@ export function friseConge(params: { statut: StatutCircuitConge; etapeResponsabl
     { cle: "DEPOT", libelle: "Dépôt", etat: "faite" },
     { cle: "RESPONSABLE", libelle: "Responsable du service", etat: etat(1, etapeResponsableRequise) },
     { cle: "RH", libelle: "RH", etat: etat(2) },
-    { cle: "DECISION", libelle: "Congé validé", etat: validee ? "faite" : interrompue ? "interrompue" : "a_venir" },
+    { cle: "DECISION", libelle: TEXTES_NATURE_CONGE[nature].valide, etat: validee ? "faite" : interrompue ? "interrompue" : "a_venir" },
   ];
 }
 

@@ -44,7 +44,10 @@ export function DemandeCongeForm({
   const [nature, setNature] = useState<ValeursConge["nature"]>(initial?.nature ?? "CONGE");
   const [motif, setMotif] = useState(initial?.motif ?? "");
   const [dateDebut, setDateDebut] = useState(initial?.dateDebut ?? "");
-  const [dateFin, setDateFin] = useState(initial?.dateFin ?? "");
+  const [dateFinSaisie, setDateFin] = useState(initial?.dateFin ?? "");
+  // Une permission exceptionnelle tient dans la journée : une seule date (le serveur l'exige aussi).
+  const unSeulJour = nature === "PERMISSION_EXCEPTIONNELLE";
+  const dateFin = unSeulJour ? dateDebut : dateFinSaisie;
   const [salarieId, setSalarieId] = useState("");
   const [erreurs, setErreurs] = useState<Partial<Record<string, string>>>({});
   const [apercu, setApercu] = useState<{
@@ -154,26 +157,28 @@ export function DemandeCongeForm({
         hint="Décrivez brièvement le motif de votre demande (3 à 500 caractères)."
       />
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className={unSeulJour ? "grid gap-4" : "grid gap-4 sm:grid-cols-2"}>
         <Input
-          label="Date de début"
+          label={unSeulJour ? "Date de la permission" : "Date de début"}
           type="date"
           required
           min={aujourdhui}
           value={dateDebut}
           onChange={(event) => setDateDebut(event.target.value)}
-          error={erreurs.dateDebut}
-          hint="La date du jour ou une date future."
+          error={erreurs.dateDebut ?? (unSeulJour ? erreurs.dateFin : undefined)}
+          hint={unSeulJour ? "Une seule journée : la date du jour ou une date future." : "La date du jour ou une date future."}
         />
-        <Input
-          label="Date de fin"
-          type="date"
-          required
-          min={dateDebut || aujourdhui}
-          value={dateFin}
-          onChange={(event) => setDateFin(event.target.value)}
-          error={erreurs.dateFin}
-        />
+        {unSeulJour ? null : (
+          <Input
+            label="Date de fin"
+            type="date"
+            required
+            min={dateDebut || aujourdhui}
+            value={dateFin}
+            onChange={(event) => setDateFin(event.target.value)}
+            error={erreurs.dateFin}
+          />
+        )}
       </div>
 
       <div aria-live="polite" className="rounded-xl border border-border bg-surface p-4">
@@ -181,7 +186,7 @@ export function DemandeCongeForm({
         {saisieRH ? (
           <p className="mt-1 text-sm text-muted-foreground">Le serveur calculera les jours ouvrés à l’enregistrement.</p>
         ) : !formulairePret ? (
-          <p className="mt-1 text-sm text-muted-foreground">Renseignez le motif et les deux dates pour calculer les jours ouvrés.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Renseignez le motif et {unSeulJour ? "la date" : "les deux dates"} pour calculer les jours ouvrés.</p>
         ) : apercuCourant?.erreur ? (
           <p className="mt-1 text-sm text-danger">{apercuCourant.erreur}</p>
         ) : apercuCourant?.valeur ? (

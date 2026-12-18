@@ -5962,6 +5962,12 @@ Règles pures : `backend/src/pointageConge.ts`, `pointageCongeCalcul.ts`, `point
 #### Règles R1 à R14
 
 - **R1 Nature** : `CONGE` ou `PERMISSION_EXCEPTIONNELLE` (`LIBELLE_NATURE_CONGE`), contrôlée par `preparerConge` (congesDb.ts, aussi pour R2 à R4).
+  **Une permission exceptionnelle porte sur UNE seule journée** (2026-12-18, `refusPeriodeSelonNature` : dépôt, modification, saisie RH et
+  aperçu) ; le formulaire n'affiche alors qu'une date. Seul un congé couvre une plage. Elle couvre encore la journée ENTIÈRE (R10), sans
+  heures (décision du 2026-12-18 : pas d'heures de début et de fin). Les demandes plus anciennes sur plusieurs jours restent telles quelles.
+  **Textes selon la nature** : frise (« Permission validée » / « Congé validé »), notifications, rappel, historique et messages d'une demande
+  lisent `TEXTES_NATURE_CONGE` (`pointageConge.ts`, accords au féminin) — ne jamais écrire « congé » en dur pour une demande. Les états de
+  journée (« En congé » dans Présence du jour, Mon équipe, reporting) ne distinguent pas la nature.
 - **R2 Motif** : 3 à 500 caractères, espaces réduits (`nettoyerMotifConge`, `MOTIF_CONGE_MIN` / `_MAX`).
 - **R3 Période** : début ≤ fin, **jamais avant aujourd'hui, même pour la RH** (`refusDateDebutPassee`, `MESSAGE_CONGE_DANS_LE_PASSE` partagé avec le
   formulaire), 366 jours au plus (`MAX_JOURS_PERIODE`).

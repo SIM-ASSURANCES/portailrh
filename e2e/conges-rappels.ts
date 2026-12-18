@@ -102,7 +102,7 @@ async function main() {
       userId: respCommercial.id,
       maintenant,
       entree: {
-        nature: "PERMISSION_EXCEPTIONNELLE",
+        nature: "CONGE",
         motif: "Demande déjà validée",
         dateDebut: ajouterJours(aujourdhui, 20),
         dateFin: ajouterJours(aujourdhui, 24),

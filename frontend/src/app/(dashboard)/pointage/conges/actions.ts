@@ -12,6 +12,7 @@ import {
   resoumettreConge,
   saisirCongeRH,
   soumettreConge,
+  TEXTES_NATURE_CONGE,
   transactionConge,
   type ActionDecisionConge,
   type ActionState,
@@ -295,7 +296,7 @@ export async function saisirCongeRHAction(
   revalider(resultat.valeur.id);
   return {
     status: "success",
-    message: "Congé enregistré et validé.",
+    message: TEXTES_NATURE_CONGE[entree.data.nature].enregistreValide,
     data: { id: resultat.valeur.id, reference: resultat.valeur.reference },
   };
 }
