@@ -230,7 +230,11 @@ export function ProfileClient({
 
     startTransition(async () => {
       try {
-        await updatePassword(currentPass, newPass);
+        const result = await updatePassword(currentPass, newPass);
+        if (!result.success) {
+          setMessage({ type: "error", text: result.error });
+          return;
+        }
         setMessage({ type: "success", text: "Votre mot de passe a été modifié avec succès." });
         setCurrentPass("");
         setNewPass("");
